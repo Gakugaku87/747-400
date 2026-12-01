@@ -3711,18 +3711,44 @@ end
 -- flight plan: its leg's, else the same waypoint's in the route X-Plane has
 -- (a modification's, the other route's); none there (a modification's new
 -- waypoint, a conditional leg not predicted): as it was
+-- (2026-12-01; the MOD audit's 4-3) the centre waypoint's own position too
+-- (laminar/B747/fms/plan_ctr_pos: 1, its latitude, its longitude), which
+-- the ND module centres PLAN on before the row: the centre moves to a
+-- modification's new waypoint and to the other route's own, which have no
+-- row in X-Plane's flight plan (FCOM p.1333 (11.41.9) items 9-10: <CTR>
+-- beside the waypoint PLAN is centred on, STEP recentres; FMSPG p.124
+-- (3.3-15)); before, the centre stayed at the last row found while <CTR>
+-- stepped on. A conditional leg (no fix of its own): its row as before
+-- (the position off), none: as it was
 B747DR_fms_plan_ctr_row=find_dataref("laminar/B747/fms/plan_ctr_row")
+B747DR_fms_plan_ctr_pos=find_dataref("laminar/B747/fms/plan_ctr_pos")
+do
+-- the position written last (the dataref holds floats: not read back)
+local ctrOn,ctrLat,ctrLon=nil,nil,nil
+local function plan_ctr_pos(on,lat,lon)
+  if on==1 and (lat~=ctrLat or lon~=ctrLon) then
+    B747DR_fms_plan_ctr_pos[1]=lat
+    B747DR_fms_plan_ctr_pos[2]=lon
+    ctrLat,ctrLon=lat,lon
+  end
+  if on~=ctrOn then
+    B747DR_fms_plan_ctr_pos[0]=on
+    ctrOn=on
+  end
+end
 function B747_fmc_plan_ctr_sync()
   if not B747_cdu_plan_ctr_update() then return end
-  if not routeMap or routePending then return end
   local st,r,i=B747_cdu_plan_ctr()
   if not st then return end
+  local l=r.legs[i]
+  local f=l and l.fix
+  if f then plan_ctr_pos(1,f.lat,f.lon) end
+  if not routeMap or routePending then return end
   local act=B747_fmc_route
   local k=nil
   if st==act and r==act.rte then
     k=routeMap.row[i]
   else
-    local l=r.legs[i]
     for j,a in ipairs(act.rte.legs) do
       if B747_route_model.same_leg(a,l) then k=routeMap.row[j] break end
     end
@@ -3730,6 +3756,8 @@ function B747_fmc_plan_ctr_sync()
   -- X-Plane's plan the one loaded last
   if not k or table.getn(fms_route())~=routeMap.n then return end
   if B747DR_fms_plan_ctr_row~=k then B747DR_fms_plan_ctr_row=k end
+  if not f then plan_ctr_pos(0) end
+end
 end
 
 -- each frame (6-1/6-2 step 6c; notes/ATA-34-61-FMC.md §29): LNAV on the

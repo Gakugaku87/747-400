@@ -1414,15 +1414,35 @@ end
 -- PLAN's centre: the FMC's row (laminar/B747/fms/plan_ctr_row; 6-1/6-2
 -- step 6d2: X-Plane keeps its displayed waypoint at or after its current
 -- one, its plan's last row now), else X-Plane's displayed waypoint
+-- (2026-12-01; the MOD audit's 4-3) first the centre waypoint's own
+-- position (laminar/B747/fms/plan_ctr_pos: [0] 1 with one, its latitude and
+-- longitude): the LEGS pages' centre on a waypoint with no row in X-Plane's
+-- flight plan, a modification's new one or the other route's own (FCOM
+-- p.1333 (11.41.9) items 9-10; FMSPG p.124 (3.3-15)); before, PLAN stayed
+-- centred on the last row found. Read every frame in every mode: another
+-- plugin's dataref gives the value of its read before, the first 0
 B747DR_fms_plan_ctr_row = find_dataref("laminar/B747/fms/plan_ctr_row")
+B747DR_fms_plan_ctr_pos = find_dataref("laminar/B747/fms/plan_ctr_pos")
 function updateNDLatLong()
   display_latitude_cpt=simDR_latitude
   display_longitude_cpt=simDR_longitude
   display_latitude_fo=simDR_latitude
   display_longitude_fo=simDR_longitude
+  local ctrOn, ctrLat, ctrLon=B747DR_fms_plan_ctr_pos[0], B747DR_fms_plan_ctr_pos[1], B747DR_fms_plan_ctr_pos[2]
   -- (2026-11-05 review) the plan's centre is used in PLAN only: before,
   -- X-Plane's FMS data was JSON-decoded every frame in every mode
   if simDR_map_mode~=4 and backport_map_mode_copilot~=4 then return end
+  if ctrOn==1 and ctrLat and ctrLon and not (ctrLat==0 and ctrLon==0) then
+    if simDR_map_mode==4 then
+      display_latitude_cpt=ctrLat
+      display_longitude_cpt=ctrLon
+    end
+    if backport_map_mode_copilot==4 then
+      display_latitude_fo=ctrLat
+      display_longitude_fo=ctrLon
+    end
+    return
+  end
   local dV=B747DR_fms_plan_ctr_row
   local n=table.getn(fmsTable)
   if dV<1 then

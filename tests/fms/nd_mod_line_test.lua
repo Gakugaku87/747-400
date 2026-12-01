@@ -11,6 +11,8 @@
 --      symbols (laminar/B747/fms/nd_wpts): the modification's new waypoints
 --      (FCOM p.1251 (11.31.17); FMSPG p.50 (2-38)) and the other route's
 --      own, no runway;
+--  4-3 PLAN's centre on them (laminar/B747/fms/plan_ctr_pos: FCOM p.1333
+--      (11.41.9) items 9-10; FMSPG p.124 (3.3-15));
 --  4-5 the modification's line's turns at the active route's predictions of
 --      the same legs, not of the legs of the same numbers;
 --  4-4 a direct-to not yet executed drawn from where the airplane is now
@@ -151,6 +153,7 @@ local function wpt(list, id)
     for _, w in ipairs(list) do if w[3] == id then return w end end
     return nil
 end
+local POS = "laminar/B747/fms/plan_ctr_pos"
 
 local ps = pieces()
 T.check(#of(ps, ACTIVE) == 1 and #of(ps, MOD) == 0 and #of(ps, OFFSET) == 0, "ACT: the active route's line alone")
@@ -273,6 +276,23 @@ do
         string.format("the modification's turns: the active route's predictions by the legs (%d calls; ZB001 none, the speed now)", byLeg))
     T.equal(byNumber, 0, "none by the legs' numbers (before: the modification's BRAVO at the active route's DELTA's speed)")
 end
+
+-- 4-3: PLAN, the LEGS pages' centre stepped to ZB001
+rt:set(CAPT, 3)
+frames(0.5)
+key("func_key/legs")
+T.check(line(3):find("ALPHA   <CTR>", 1, true), "PLN: <CTR> at ALPHA: " .. line(3))
+T.equal(rt:get(POS, 0), 1, "the centre's position given")
+T.check(math.abs(rt:get(POS, 1) - ALPHA.lat) < 1e-6 and math.abs(rt:get(POS, 2) - ALPHA.lon) < 1e-6, "ALPHA's")
+key("ls_key/R6")                 -- STEP
+T.check(line(5):find("ZB001   <CTR>", 1, true), "STEP: <CTR> at ZB001: " .. line(5))
+T.check(rt:get(POS, 0) == 1 and math.abs(rt:get(POS, 1) - ZB001.lat) < 1e-6 and math.abs(rt:get(POS, 2) - ZB001.lon) < 1e-6,
+    string.format("PLAN's centre at the modification's new waypoint (FCOM p.1333 items 9-10; before, it stayed): %.4f %.4f",
+    rt:get(POS, 1), rt:get(POS, 2)))
+key("ls_key/R6")                 -- STEP: over the discontinuity to BRAVO
+T.check(math.abs(rt:get(POS, 1) - BRAVO.lat) < 1e-6 and math.abs(rt:get(POS, 2) - BRAVO.lon) < 1e-6, "STEP: BRAVO")
+rt:set(CAPT, 2)
+frames(0.3)
 key("func_key/legs")
 key("ls_key/L6")                 -- ERASE
 frames(0.5)
@@ -280,7 +300,7 @@ T.check(st.mod == nil, "ERASE")
 list, s = wpts()
 T.equal(s, "[]", "the modification erased: its waypoint gone")
 
--- 4-1: RTE 2 with a waypoint of its own (CHARL is the active route's)
+-- 4-1, 4-3: RTE 2 with a waypoint of its own (CHARL is the active route's)
 key("func_key/fpln")
 key("ls_key/L6")                 -- <RTE 2
 enter("ZZAA", "L1")
@@ -307,6 +327,21 @@ list, s = wpts()
 T.check(#list == 1 and list[1][3] == "ZB002" and list[1][4] == 1, "ZB002 in the modification and in RTE 2: once, the modification's: " .. s)
 key("ls_key/L6")                 -- ERASE
 frames(0.5)
+-- PLAN on RTE 2 LEGS: the centre on its own waypoint
+rt:set(CAPT, 3)
+frames(0.5)
+key("func_key/legs")
+key("ls_key/L6")                 -- <RTE 2 LEGS
+T.check(line(1):find("RTE 2 LEGS"), "RTE 2 LEGS: " .. line(1))
+key("ls_key/R6")                 -- STEP: the centre to this route's first waypoint
+T.check(line(3):find("CHARL   <CTR>", 1, true), "STEP: its first waypoint the centre: " .. line(3))
+T.check(math.abs(rt:get(POS, 1) - CHARL.lat) < 1e-6 and math.abs(rt:get(POS, 2) - CHARL.lon) < 1e-6, "CHARL's position")
+key("ls_key/R6")                 -- STEP
+T.check(line(5):find("ZB002   <CTR>", 1, true), "STEP: ZB002: " .. line(5))
+T.check(rt:get(POS, 0) == 1 and math.abs(rt:get(POS, 1) - ZB002.lat) < 1e-6 and math.abs(rt:get(POS, 2) - ZB002.lon) < 1e-6,
+    "PLAN's centre at RTE 2's own waypoint (before, it stayed)")
+rt:set(CAPT, 2)
+frames(0.3)
 
 -- 4-4: a pending DIRECT TO CHARL from where the airplane is now
 key("func_key/legs")

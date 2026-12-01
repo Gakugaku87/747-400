@@ -1,5 +1,5 @@
 -- Run from the repository root with LuaJIT: luajit tests/displays/nd_route_wpts_test.lua
--- (2026-12-01; the MOD audit's 4-1, the ND: notes/ATA-34-61-FMC.md)
+-- (2026-12-01; the MOD audit's 4-1 and 4-3, the ND: notes/ATA-34-61-FMC.md)
 -- The ND module (plugins/xtlua_nd/scripts/B747.61.xt.nd/B747.61.xt.nd.lua)
 -- as XTLua runs it (tests/lib/xtlua.lua):
 --  - the route waypoints X-Plane's flight plan lacks, the FMC's
@@ -8,11 +8,14 @@
 --    symbol (icon 5) with its name in white (FCOM p.1251 (11.31.17):
 --    modified waypoints display in white; FMSPG p.50 (2-38)'s figure), one
 --    of the other, inactive route (kind 2) the same (its colour: estimate),
---    in MAP, MAP CTR and PLAN (FCOM p.1148 (10.40.40)), once by its name.
+--    in MAP, MAP CTR and PLAN (FCOM p.1148 (10.40.40)), once by its name;
+--  - PLAN's centre the FMC's position (laminar/B747/fms/plan_ctr_pos)
+--    before its row in X-Plane's flight plan (FCOM p.1333 (11.41.9) items
+--    9-10; FMSPG p.124 (3.3-15)).
 local T = dofile("tests/lib/check.lua")("nd_route_wpts")
 local xtlua = dofile("tests/lib/xtlua.lua")
 
-local WPTS = "laminar/B747/fms/nd_wpts"
+local WPTS, POS, ROW = "laminar/B747/fms/nd_wpts", "laminar/B747/fms/plan_ctr_pos", "laminar/B747/fms/plan_ctr_row"
 -- X-Plane's flight plan (xtlua/fms: [5] latitude, [6] longitude, [8] the
 -- identifier): AAA behind, BBB 30 NM north (the active waypoint), CCC 60 NM
 local ROUTE = '[[0,512,0,0,34.9,140.0,"AAA","AAA",0,false],[0,512,0,0,35.5,140.0,"BBB","BBB",12000,true],'
@@ -117,6 +120,43 @@ rt:set(WPTS, '[[35.2,"x","BAD01",1],[35.2,140.15,7,1],7,[35.25,140.1,"GOOD1",1]]
 run(rt, 0.5)
 T.check(slot(rt, "capt", "GOOD1") ~= nil and slot(rt, "capt", "BAD01") == nil, "entries of another shape left out, the others drawn")
 T.check(slot(rt, "capt", "BBB") ~= nil, "the module still running")
+
+-- PLAN's centre: the FMC's position before its row
+local function view(k) return rt:get("laminar/B747/nd/line/view[" .. k .. "]") end
+rt:set(WPTS, '[[35.2,140.15,"MODWP",1]]')
+rt:set("laminar/B747/nd/mode/capt/sel_dial_pos", 3)                   -- PLN
+rt:set("sim/cockpit2/EFIS/map_mode", 4)
+rt:set(ROW, 3)
+run(rt, 0.5)
+T.equal(view(0), 3, "PLAN")
+T.check(math.abs(view(1) - 36.0) < 1e-6 and math.abs(view(2) - 140.0) < 1e-6, "no position: the centre the row's (CCC), as before")
+rt:set(POS, 1, 35.2)
+rt:set(POS, 2, 140.15)
+rt:set(POS, 0, 1)
+run(rt, 0.2)
+T.check(math.abs(view(1) - 35.2) < 1e-6 and math.abs(view(2) - 140.15) < 1e-6,
+    "the FMC's centre position: PLAN centred on the modification's waypoint (FCOM p.1333 items 9-10; before, the row's)")
+T.equal(view(5), 1, "the F/O's ND in MAP")
+T.check(math.abs(view(6) - 35.0) < 1e-6 and math.abs(view(7) - 140.0) < 1e-6, "its centre the airplane")
+run(rt, 0.5)
+n = slot(rt, "capt", "MODWP")
+T.check(n ~= nil, "the waypoint drawn")
+T.near(rt:get("laminar/B747/nd/capt/text/distance", n), 0, 1e-3, "at the display's centre")
+rt:set("sim/cockpit2/EFIS/map_mode_copilot", 4)
+rt:set("laminar/B747/nd/mode/fo/sel_dial_pos", 3)
+run(rt, 0.2)
+T.check(math.abs(view(6) - 35.2) < 1e-6 and math.abs(view(7) - 140.15) < 1e-6, "the F/O's PLAN: the same centre (one for the FMC)")
+-- a position not there yet (another plugin's dataref reads 0 at first):
+-- not the equator's
+rt:set(POS, 1, 0)
+rt:set(POS, 2, 0)
+run(rt, 0.2)
+T.check(math.abs(view(1) - 36.0) < 1e-6 and math.abs(view(2) - 140.0) < 1e-6, "the position 0, 0: the row's")
+rt:set(POS, 1, 35.2)
+rt:set(POS, 2, 140.15)
+rt:set(POS, 0, 0)
+run(rt, 0.2)
+T.check(math.abs(view(1) - 36.0) < 1e-6 and math.abs(view(2) - 140.0) < 1e-6, "the position off (a conditional leg's row): the row's")
 
 -- as XTLua reads another plugin's string (a read gives the value of the
 -- read before): drawn by the second pass of the symbols

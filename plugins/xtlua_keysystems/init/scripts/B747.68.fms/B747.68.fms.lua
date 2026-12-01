@@ -193,6 +193,12 @@ B747DR_fms_fix_pred_text				= deferred_dataref("laminar/B747/fms/fix/pred_text",
 -- X-Plane's flight plan (xtlua/fms, from 1), 0 none. X-Plane keeps its
 -- displayed waypoint at or after its current one, its plan's last row now
 B747DR_fms_plan_ctr_row					= deferred_dataref("laminar/B747/fms/plan_ctr_row", "number")
+-- (2026-12-01; the MOD audit's 4-3) the PLAN centre's own position for the
+-- ND module: [0] 1 with one, [1] its latitude, [2] its longitude (the LEGS
+-- pages' centre waypoint: a modification's or the other route's own
+-- waypoint has no row in X-Plane's flight plan: FCOM p.1333 (11.41.9)
+-- items 9-10; FMSPG p.124 (3.3-15)); 0: the row above
+B747DR_fms_plan_ctr_pos					= deferred_dataref("laminar/B747/fms/plan_ctr_pos", "array[3]")
 -- (2026-12-01; the MOD audit's 4-1) the route waypoints X-Plane's flight
 -- plan (the active route's) does not have, for the ND module's symbols: a
 -- JSON array of [latitude, longitude, "identifier", kind], kind 1 a
