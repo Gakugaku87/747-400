@@ -3413,7 +3413,11 @@ end
 --    route's legs of the same numbers);
 --  - a direct-to not yet executed from where the airplane is now (the
 --    route model's dto_pending_from: estimate; before, from where it was
---    entered until EXEC)
+--    entered until EXEC);
+--  - its lateral offset's lines beside it in the modification's white
+--    dashes (FCOM p.1298 (11.40.22): the offset route a white dashed line
+--    until executed or erased; p.1148 (10.40.40); FMSPG p.51 (2-39):
+--    before, none until EXEC)
 B747DR_nd_line_n=find_dataref("laminar/B747/nd/line/n")
 B747DR_nd_line_lat=find_dataref("laminar/B747/nd/line/lat")
 B747DR_nd_line_lon=find_dataref("laminar/B747/nd/line/lon")
@@ -3558,6 +3562,21 @@ function B747_fmc_nd_line()
     o.style,o.prev,o.shape,o.shown=D.MOD,nil,P.shape(mp,HOLD_SYMBOL_KT),shown_in(m.legs)
     o.kt=function(i) return B747_fmc_turn_kt(i,mpts) end
     D.route(mp,o,pts)
+    -- (2026-12-01; 4-2) the modification's lateral offset: its lines
+    -- beside the modification's, white dashes as it (FCOM p.1298
+    -- (11.40.22): the offset route a white dashed line on the ND until the
+    -- offset modification is executed or erased; p.1148 (10.40.40): the
+    -- offset path of the modified route white; FMSPG p.51 (2-39)), as the
+    -- executed one's beside the route (the path model's offset, the legs it
+    -- reaches the route model's). Before, none until EXEC
+    if m.offset then
+      local off={}
+      for _,e in ipairs(P.offset(mp,m.offset,B747_route_model.offset_legs(m))) do
+        if e.offset then off[#off+1]=e else break end
+      end
+      o.shape=nil
+      D.route(off,o,pts)
+    end
     o.kt=B747_fmc_turn_kt
   end
   -- (2026-11-04) FIX INFO's radial lines; the circles, the fixes and the

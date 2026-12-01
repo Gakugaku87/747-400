@@ -3,6 +3,10 @@
 -- the ND gets while a route modification waits, in the FMS module as XTLua
 -- runs it (tests/lib/xtlua.lua), on the synthetic route ZZAA RW16R DIRECT
 -- ALPHA Z1 DELTA ZZBB, active, in the air:
+--  4-2 a pending OFFSET: its lines beside the route in the modification's
+--      white dashes (FCOM p.1298 (11.40.22): a white dashed line until
+--      executed or erased, a dashed magenta line after; p.1148 (10.40.40);
+--      FMSPG p.51 (2-39)); before, none until EXEC;
 --  4-5 the modification's line's turns at the active route's predictions of
 --      the same legs, not of the legs of the same numbers;
 --  4-4 a direct-to not yet executed drawn from where the airplane is now
@@ -118,9 +122,81 @@ local function of(list, style)
     for _, p in ipairs(list) do if p.style == style then out[#out + 1] = p end end
     return out
 end
+-- a piece's points north of ALPHA and south of DELTA: the least and the
+-- greatest distance east of the route's meridian 140.5 E (NM)
+local function east(piece)
+    local lo, hi = 1e9, -1e9
+    for _, p in ipairs(piece.pts) do
+        if p.lat > 35.6 and p.lat < 36.9 then
+            local e = (p.lon - 140.5) * 60 * math.cos(math.rad(p.lat))
+            lo, hi = math.min(lo, e), math.max(hi, e)
+        end
+    end
+    return lo, hi
+end
 
 local ps = pieces()
 T.check(#of(ps, ACTIVE) == 1 and #of(ps, MOD) == 0 and #of(ps, OFFSET) == 0, "ACT: the active route's line alone")
+
+-- 4-2: a pending OFFSET R10 (RTE page 1's 6R)
+key("func_key/fpln")
+enter("R10", "R6")
+frames(0.5)
+T.check(st.mod ~= nil and st.mod.offset == 10 and st.rte.offset == nil, "OFFSET R10 entered: the modification's, not yet the route's")
+ps = pieces()
+local mods = of(ps, MOD)
+T.equal(#mods, 2, "the modification's line and its offset's (before: the line alone)")
+T.equal(#of(ps, OFFSET), 0, "no executed offset's magenta dashes yet (FCOM p.1298)")
+local lo, hi = east(mods[1])
+T.check(math.abs(lo) < 0.05 and math.abs(hi) < 0.05, string.format("the modification's line on the route (%.2f..%.2f NM east)", lo, hi))
+lo, hi = east(mods[2] or mods[1])
+T.check(math.abs(lo - 10) < 0.1 and math.abs(hi - 10) < 0.1,
+    string.format("its offset's line 10 NM right of it, white dashes (FCOM p.1298 (11.40.22), p.1148): %.2f..%.2f NM east", lo, hi))
+-- the pending offset taken out again (L0): the modification stays, its
+-- line alone (s465's count of the line's points)
+local nR10 = rt:get("laminar/B747/nd/line/n")
+enter("L0", "R6")
+frames(0.5)
+ps = pieces()
+T.check(st.mod ~= nil and st.mod.offset == nil and #of(ps, MOD) == 1, "L0 on the pending offset: the modification's line alone")
+T.check(rt:get("laminar/B747/nd/line/n") < nR10, "fewer points without the offset's line")
+key("func_key/legs")
+key("ls_key/L6")                 -- ERASE
+frames(0.5)
+ps = pieces()
+T.check(st.mod == nil and #of(ps, MOD) == 0, "ERASE: the white dashes gone (FCOM p.1298: until executed or erased)")
+-- executed: the offset's magenta dashes as before, no white ones; a pending
+-- change of it (L5): white dashes 5 NM left, the executed one's still
+key("func_key/fpln")
+enter("R10", "R6")
+key("key/execute")
+frames(0.5)
+ps = pieces()
+T.check(st.rte.offset == 10 and #of(ps, MOD) == 0 and #of(ps, OFFSET) == 1, "EXEC: the offset's dashed magenta line (FCOM p.1298), no white")
+lo, hi = east(of(ps, OFFSET)[1])
+T.check(math.abs(lo - 10) < 0.1 and math.abs(hi - 10) < 0.1, string.format("10 NM right of the route (%.2f..%.2f)", lo, hi))
+enter("L5", "R6")
+frames(0.5)
+ps = pieces()
+mods = of(ps, MOD)
+T.check(#mods == 2 and #of(ps, OFFSET) == 1, "a pending L5 over the executed R10: both")
+lo, hi = east(mods[2] or mods[1])
+T.check(math.abs(lo + 5) < 0.1 and math.abs(hi + 5) < 0.1, string.format("the pending one's white dashes 5 NM left (%.2f..%.2f)", lo, hi))
+lo, hi = east(of(ps, OFFSET)[1])
+T.check(math.abs(lo - 10) < 0.1, "the executed one's magenta dashes still 10 NM right")
+-- the pending deletion: no white offset line
+key("func_key/legs")
+key("ls_key/L6")                 -- ERASE
+key("func_key/fpln")
+enter("L0", "R6")
+frames(0.5)
+ps = pieces()
+T.check(st.mod ~= nil and st.mod.offset == nil and #of(ps, MOD) == 1 and #of(ps, OFFSET) == 1,
+    "a pending deletion (L0): the modification's line without an offset's, the executed one's until EXEC")
+key("key/execute")
+frames(0.5)
+ps = pieces()
+T.check(st.rte.offset == nil and #of(ps, OFFSET) == 0 and #of(ps, MOD) == 0, "EXEC: no offset")
 
 -- 4-5: a waypoint not in the active route into the modification at 2L:
 -- ALPHA ZB001 (discontinuity) BRAVO CHARL DELTA
