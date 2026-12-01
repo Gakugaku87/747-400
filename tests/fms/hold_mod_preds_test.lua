@@ -5,6 +5,11 @@
 --  - 1-2: RTE LEGS HOLD AT (the HOLD key without a hold, NEXT HOLD) shows
 --    the waypoints' predictions as the LEGS page does (FCOM p.1414
 --    (11.43.26)'s figure: .710/17000 on each line); before, none.
+--  - 1-3: MOD RTE 1 HOLD's FIX ETA and HOLD AVAIL from the modification's
+--    own predictions (FMSPG p.158 (3.4-29)'s figure; FMSPG p.147), dashes
+--    while they are made (FMSPG p.125); before, the active route's: a new
+--    hold's dashed until EXEC, a hold's FIX ETA during a DIRECT TO the
+--    active route's.
 B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("hold_mod_preds")
 local xtlua = dofile("tests/lib/xtlua.lua")
@@ -111,5 +116,68 @@ for k = 1, 5 do
     if legsSmall[k]:find("%d") then n = n + 1 end
 end
 T.check(n >= 3, "predictions on " .. n .. " lines (FCOM p.1414's figure: on each waypoint's)")
+
+-- (1-3) MOD RTE 1 HOLD: FIX ETA and HOLD AVAIL from the modification's own
+-- predictions (FMSPG p.158 (3.4-29)'s figure: FIX ETA 2044.5z on MOD RTE 1
+-- HOLD), dashes while they are made (FMSPG p.125); before, dashes until
+-- EXEC (the hold not in the active route)
+local function eta(t)
+    local _, h, m, f = P.get_ETA_for_Distance(0, t)
+    return string.format("%02d%02d.%d", h, m, math.min(9, math.floor(f * 10)))
+end
+local function hold_i(r, ident)
+    for i, l in ipairs(r.legs) do
+        if R.is_hold(l) and l.fix and l.fix.ident == ident then return i end
+    end
+end
+enter("DELTA", "L6")
+T.check(line(1):find("MOD RTE 1 HOLD") and line(3):find("^DELTA"), "HOLD AT DELTA: MOD RTE 1 HOLD: " .. line(1))
+local hi = hold_i(st.mod, "DELTA")
+T.check(hi ~= nil, "the modification's hold at DELTA")
+-- at once: dashes while the modification's predictions are made
+local pg = P.fmsPages["RTEHOLD"]:getPage(1, "fmsL")
+local mp0, making0 = P.B747_fms_mod_preds()
+if making0 then
+    T.equal(pg[5]:sub(-7), "----.- ", "dashes while the predictions are made (FMSPG p.125)")
+end
+frames(0.2)
+local mp = P.B747_fms_mod_preds()
+T.check(mp ~= nil and mp.pts[hi] ~= nil, "the modification's predictions at its hold")
+local modEta = eta(mp.pts[hi].t)
+T.equal(right(5), modEta, "FIX ETA the modification's crossing of DELTA " .. modEta .. " (before: ----.-)")
+local avail = right(9)
+T.check(avail and avail:find("^%d+%+%d%d$"), "HOLD AVAIL from the modification's (before: -+--): " .. tostring(avail))
+-- a change: dashes again until they are made
+st.edits = st.edits + 1
+pg = P.fmsPages["RTEHOLD"]:getPage(1, "fmsL")
+T.equal(pg[5]:sub(-7), "----.- ", "a change: FIX ETA dashed while they are made")
+T.equal(pg[9]:sub(-4), "-+--", "HOLD AVAIL too")
+frames(0.2)
+T.equal(right(5), eta(P.B747_fms_mod_preds().pts[hi].t), "made again")
+-- EXEC: the active route's, as the modification's were (within a minute)
+key("key/execute")
+frames(11)
+T.check(st.mod == nil and line(1):find("ACT RTE 1 HOLD"), "EXEC: ACT RTE 1 HOLD: " .. line(1))
+local ai = hold_i(st.rte, "DELTA")
+local pred = P.B747_fms_preds()
+T.equal(right(5), eta(pred.pts[ai].t), "FIX ETA the active route's")
+T.check(math.abs(pred.pts[ai].t - mp.pts[hi].t) < 60,
+    string.format("as the modification's was (%.0f, %.0f s)", pred.pts[ai].t, mp.pts[hi].t))
+local actEta = right(5)
+
+-- a DIRECT TO DELTA pending (right CDU): this hold's page, MOD, its FIX ETA
+-- the modification's (direct), not the active route's (along the route)
+keyR("func_key/legs")
+enterR("DELTA", "L1")
+frames(0.5)
+T.check(st.mod ~= nil and line(1):find("MOD RTE 1 HOLD") and line(3):find("^DELTA"), "DIRECT TO DELTA: MOD RTE 1 HOLD at DELTA: " .. line(1))
+mp = P.B747_fms_mod_preds()
+hi = hold_i(st.mod, "DELTA")
+T.check(mp and hi and mp.pts[hi], "the modification's predictions at the hold")
+T.equal(right(5), eta(mp.pts[hi].t), "FIX ETA the modification's (FMSPG p.147)")
+T.check(right(5) ~= actEta, "not the active route's " .. actEta .. " (before)")
+keyR("ls_key/L6")                -- ERASE (right CDU)
+frames(0.3)
+T.check(st.mod == nil and right(5) == actEta, "ERASE: the active route's again")
 
 T.done()

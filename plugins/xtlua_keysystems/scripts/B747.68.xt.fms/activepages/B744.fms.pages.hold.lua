@@ -123,16 +123,19 @@ end
 -- the FMC's predictions and performance data; dashes without them. Before,
 -- dashes always.
 local KT = 1.94384
--- the shown hold's leg in the active route (a modification's copies its
--- legs: orig), for the predictions' points; nil
-local function active_index(l)
+-- (2026-12-01, MOD audit 1-3) the predictions of the route shown (its leg
+-- i their point i): the active route's, or on a modification its own
+-- (B747_fms_mod_preds; FMSPG p.158 (3.4-29)'s MOD RTE 1 HOLD with FIX ETA
+-- 2044.5z; FMSPG p.147: a modification's predictions relative to the
+-- modified route), nil and true while they are being made (dashes: FMSPG
+-- p.125); nil without the active route. Before, the active route's at the
+-- shown hold's leg in the active route (by its orig): a new hold's dashed
+-- until EXEC, a hold's FIX ETA the active route's during a DIRECT TO
+local function shown_preds()
   local st = B747_fmc_route
-  if not st.active then return nil end
-  local o = l.orig or l
-  for j, x in ipairs(st.rte.legs) do
-    if x == o then return j end
-  end
-  return nil
+  if not st.active then return nil, false end
+  if st.mod then return B747_fms_mod_preds() end
+  return B747_fms_preds(), false
 end
 -- the speed limits of the phase's speed transition and restriction below
 -- their altitudes at ft (the climb's in the climb, else the descent's)
@@ -206,8 +209,8 @@ local function fix_eta(i, l)
   if h and h.t and h.phase ~= "to" then
     s, loop = in_hold_s(h)
   else
-    local pred, j = B747_fms_preds(), active_index(l)
-    local q = pred and j and pred.pts[j]
+    local pred = shown_preds()
+    local q = pred and pred.pts[i]
     if not (q and q.t) then return nil end
     s = q.t
     local inp = B747_fms_pred_input_last()
@@ -240,10 +243,10 @@ end
 local RESERVES_DEFAULT_KG = 4000 / 2.20462
 local function hold_avail(i, l)
   if l.pt ~= "HM" then return nil end
-  local pred, j, inp = B747_fms_preds(), active_index(l), B747_fms_pred_input_last()
-  local q = pred and j and pred.pts[j]
+  local pred, inp = shown_preds(), B747_fms_pred_input_last()
+  local q = pred and pred.pts[i]
   if not (q and inp and pred.dest and pred.dest.fuel) or pred.no_fuel then return nil end
-  if pred.ed_i and j > pred.ed_i then return nil end
+  if pred.ed_i and i > pred.ed_i then return nil end
   local kg, ft = inp.gw - ((inp.fuel or 0) - (q.fuel or inp.fuel or 0)), q.h
   local h = flown(i, l)
   if h and h.phase ~= "to" then
