@@ -16,8 +16,10 @@ local BLANK = "                        "
 local function pad(s) return string.sub(s .. BLANK, 1, 24) end
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - #l - #r)) .. r end
 local function rows_on(pg) return (pg - 2) * 5 end
--- the route of the page a CDU shows (its keys' route)
-local PAGE_NUM = {RTE1 = 1, RTE2 = 2}
+-- the route of the page a CDU shows (its keys' route); (2026-12-01) the
+-- LEGS pages' too, for their ERASE (rteerase: before, the active route's
+-- on RTE 2 LEGS as well)
+local PAGE_NUM = {RTE1 = 1, RTE2 = 2, LEGS = 1, LEGS2 = 2}
 local function st_of(fmsO) return B747_fmc_route_num(PAGE_NUM[fmsO.targetPage] or B747_fmc_route.num) end
 
 -- the number of pages: page 1 and the segments with the dashes line, five
@@ -59,9 +61,12 @@ local function six_right(st)
   if not perf_init_complete() then return "PERF INIT>", {"setpage", "PERFINIT"} end
   return "TAKEOFF>", {"setpage", "TAKEOFF"}
 end
--- 6L: ERASE on a modification, else the other route's pages
+-- 6L: ERASE on a modification, else the other route's pages; (2026-12-01,
+-- MOD audit 1-5) on a pending activation too (FMSPG p.92 (3.2-32): after
+-- ACTIVATE the ERASE prompt at 6L, deleting the pending activation; p.120
+-- (3.3-11)'s NOTE; FCOM silent); before, <RTE 2 until EXEC
 local function six_left(st)
-  if st.mod then return "<ERASE", {"rteerase", ""} end
+  if st.mod or st.activating then return "<ERASE", {"rteerase", ""} end
   local o = 3 - st.num
   return "<RTE " .. o, {"setpage", "RTE" .. o}
 end

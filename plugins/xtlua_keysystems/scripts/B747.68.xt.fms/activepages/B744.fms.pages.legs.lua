@@ -280,10 +280,15 @@ local function legs_page(st, pgNo, defs, hold_at, fmsID)
     return lines
   end
   local d = dto_mod(st)
-  -- 6L: ERASE on a modification, else the other route's LEGS pages
+  -- 6L: ERASE on a modification, else the other route's LEGS pages;
+  -- (2026-12-01, MOD audit 1-5) on a pending activation too (FMSPG p.120
+  -- (3.3-11)'s NOTE: ERASE at 6L with an activation or a modification
+  -- pending; p.92 (3.2-32)): ERASE drops the activation of this page's
+  -- route (rteerase: B744.fms.pages.rte.lua). Before, <RTE 2 LEGS until EXEC
   local o = 3 - st.num
-  defs["L6"] = st.mod and {"rteerase", ""} or {"setpage", o == 2 and "LEGS2" or "LEGS"}
-  local left = st.mod and "<ERASE" or ("<RTE " .. o .. " LEGS")
+  local erase = st.mod ~= nil or st.activating
+  defs["L6"] = erase and {"rteerase", ""} or {"setpage", o == 2 and "LEGS2" or "LEGS"}
+  local left = erase and "<ERASE" or ("<RTE " .. o .. " LEGS")
   local right = ""
   -- 6R as the CDU pressing it has it (the three CDUs share the page's keys)
   defs["R6"] = {"legsr6", ""}
