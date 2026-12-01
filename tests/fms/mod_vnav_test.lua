@@ -308,4 +308,30 @@ T.check(line(13):find("DES DIR>$"), "DES DIR> on the MOD page from its ZZV 10000
 key("ls_key/L6")
 T.check(st.mod == nil and line(1):find("ACT .* DES") and line(3):find("/11000AFL150B$"), "ERASE: the active page's ALPHA again: " .. line(3))
 
+-- (2026-12-01; X-Plane's s451) the MCP at 2,000 ft: DES DIR deletes the
+-- STAR's and the approach's constraints down to it (ZA001 3000A the last);
+-- the runway's own leg (the E/D's) is left, below the MCP, and is no
+-- constraint between the airplane and the E/D (FCOM p.1393 (11.43.5)): no
+-- DES DIR> on the MOD page. Before, the runway's leg kept it up: RJBB's
+-- CIFP in X-Plane gives RW06L 63 ft over an E/D of 59 ft (the threshold's
+-- elevation + 50), so here the runway's leg 4 ft over the E/D too
+for _, l in ipairs(st.rte.legs) do
+    if l.fix and l.fix.kind == "RWY" and l.proc ~= "SID" then l.alt = l.alt + 4 end
+end
+rt:set(MCPA, 2000)
+frames(0.5)
+key("func_key/des")
+T.check(line(13):find("DES DIR>$"), "the MCP at 2,000 ft: DES DIR> (ALPHA's window, ZZV, ZA002 and ZA001 ahead): " .. line(13))
+key("ls_key/R6")
+frames(0.5)
+T.check(line(1):find("MOD .* DES"), "DES DIR to 2,000 ft: MOD ... DES: " .. line(1))
+local left = {}
+for _, l in ipairs(st.mod and st.mod.legs or {}) do
+    if l.alt and l.fix and l.fix.kind == "RWY" then left[#left + 1] = l.fix.ident end
+end
+T.check(#left == 1, "the runway's leg left (below the MCP): " .. table.concat(left, " "))
+T.check(not line(13):find("DES DIR>"), "no DES DIR> with only the runway's leg (the E/D's) left before the E/D: " .. line(13))
+key("ls_key/L6")
+T.check(st.mod == nil, "ERASE")
+
 T.done()

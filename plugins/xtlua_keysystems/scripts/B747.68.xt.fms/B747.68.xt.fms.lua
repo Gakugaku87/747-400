@@ -2641,7 +2641,17 @@ function B747_fms_vnav_prompt(pg, mod)
   elseif pg == 3 then
     if active == 3 then
       local ed = vnavGeo and vnavGeo.hed or 0
-      local any = vnav_con_legs(r, function(i, l, clb, lo, hi) return not clb and lo < alt and hi > ed end)
+      -- (2026-12-01; X-Plane's s451) the E/D's own leg and those after it (the
+      -- missed approach) are not constraints between the airplane and the
+      -- E/D (FCOM p.1393 (11.43.5)): before, the runway's leg (RW06L 63 ft
+      -- over an E/D of 59 ft) kept DES DIR> up after DES DIR had deleted
+      -- every constraint down to it
+      local edp, past = vnavGeo and vnavGeo.ed_p, false
+      local any = vnav_con_legs(r, function(i, l, clb, lo, hi)
+        if past or (l.fix and l.fix.kind == "RWY" and l.proc ~= "SID") then past = true return false end
+        if edp and l.fix == edp then past = true return false end
+        return not clb and lo < alt and hi > ed
+      end)
       return any and "DES DIR>" or nil
     end
     local td = B747_fms_vnav_td()
