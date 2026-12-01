@@ -125,7 +125,9 @@ enter("1740.0B", "R1")
 T.check(line(3):find("1740%.0zB$"), "1R 1740.0zB: " .. line(3))
 T.equal(rt:get(EXEC_LIGHT), 1, "the EXEC light")
 -- ALT/ETA: the predictions' at DELTA
-T.check(line(5):find("%d/%d%d%d%d%.%dz$"), "2R ALT/ETA: " .. line(5))
+-- (2026-12-01, MOD audit group 6) ending at column 23 under the RTA's
+-- time, column 24 blank (FCOM p.1383's ".878      FL370/1734.5z ")
+T.check(line(5):find("%d/%d%d%d%d%.%dz $"), "2R ALT/ETA: " .. line(5))
 -- EXEC: ACT
 key("key/execute")
 T.check(line(1):find("ACT RTA PROGRESS"), "EXEC: ACT RTA PROGRESS: " .. line(1))
@@ -216,7 +218,7 @@ local function alt_eta(p)
         or string.format("%d", math.floor(p.h / 10 + 0.5) * 10)
     return string.format("%s/%02d%02d.%dz", alt, h, mi, math.min(9, math.floor(frac * 10)))
 end
-local function ends(text, tail) return text:sub(-#tail) == tail end
+local function ends(text, tail) return text:sub(-#tail - 1) == tail .. " " end
 local st = fms.ns.B747_fmc_route
 enter("DELTA", "L1")
 enter("1740", "R1")

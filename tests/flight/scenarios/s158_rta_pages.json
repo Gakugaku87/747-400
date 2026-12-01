@@ -59,7 +59,7 @@
     { "do": "sleep", "seconds": 1 },
     { "do": "check", "note": "ACT RTA PROGRESS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT RTA PROGRESS" },
     { "do": "check", "note": "EXEC の灯は消える", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 0 },
-    { "do": "check", "note": "2R は ALT/ETA（予測の SPENS の高度と時刻）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]/[0-9]{4}[.][0-9]z$" },
+    { "do": "check", "note": "2R は ALT/ETA（予測の SPENS の高度と時刻）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]/[0-9]{4}[.][0-9]z $", "cite": "FCOM p.1383 (ends at column 23 since the MOD audit group 6, 2026-12-01)" },
     { "do": "snapshot", "note": "RTA PROGRESS", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line02_S", "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line04_S", "laminar/B747/fms3/Line05_L", "laminar/B747/fms3/Line11_S", "laminar/B747/fms3/Line13_L" ] },
     { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },
     { "do": "shot", "name": "cdu_rta_progress" },

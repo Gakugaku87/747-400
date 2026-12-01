@@ -244,8 +244,11 @@ end
 T.check(row_ok(5, legsR[to].fix.ident, r.pts[to]), "TO " .. legsR[to].fix.ident .. ": its distance, ETA and fuel predicted: " .. line(5))
 T.check(row_ok(7, legsR[nxt].fix.ident, r.pts[nxt]), "NEXT " .. legsR[nxt].fix.ident .. ": " .. line(7))
 T.check(row_ok(9, "ZZAA", r.dest), "DEST ZZAA: " .. line(9))
-local tcText = string.format("%sz/%dNM", eta4(r.tc_t), math.floor(r.tc + 0.5))
-T.check(small(10):find("TO T/C$") and line(11):sub(-#tcText) == tcText,
+-- (2026-12-01, MOD audit group 6) the time in 13-16, z at 17, the slash at
+-- 18, the distance right-aligned in 19-22, NM small at 23-24 (FCOM p.1371's
+-- ".780        1402z/  82NM"); before, right-aligned to 24, NM large
+local tcText = string.format("%sz/%4d  ", eta4(r.tc_t), math.floor(r.tc + 0.5))
+T.check(small(10):find("TO T/C$") and line(11):sub(-#tcText) == tcText and small(11) == string.rep(" ", 22) .. "NM",
     "TO T/C: its ETA and distance: " .. small(10) .. "|" .. line(11))
 T.check(small(10):find("^ ECON SPD"), "the speed's mode: ECON SPD: " .. small(10))
 

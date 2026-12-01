@@ -71,7 +71,11 @@ local function rta_page(small)
   S[4] = lr(" RTA SPD", r and "ALT/ETA" or "")
   -- (step 9h5b) RTA SPD: the active RTA's cruise Mach
   local rm = B747_fms_rta_mach()
-  L[5] = lr((rm and s.mod == nil) and string.format(".%03d", math.floor(rm * 1000 + 0.5)) or "", altEta)
+  -- (2026-12-01, MOD audit group 6) ALT/ETA ending at column 23 under
+  -- the RTA's time, column 24 blank (".878      FL370/1734.5z ": FCOM
+  -- p.1383's figure, small there, large in FMSPG p.181: the font kept);
+  -- before, to column 24
+  L[5] = lr((rm and s.mod == nil) and string.format(".%03d", math.floor(rm * 1000 + 0.5)) or "", altEta ~= "" and (altEta .. " ") or "")
   S[10] = lr(" MAX SPD", "")
   local mach = string.format(".%03d", math.floor(R.max(s) * 1000 + 0.5))
   if s.max then L[11] = lr(mach, "") else S[11] = lr(mach, "") end
@@ -205,7 +209,10 @@ function prog2(mult)
   S[6] = " TAS    FUEL USED    SAT"
   L[7] = put(L[7], 1, string.format("%3d", math.floor(B747DR_TAS_pilot + 0.5)))
   S[7] = put(S[7], 4, "KT")
-  if o.show_calc and o[5] then S[7] = put(S[7], 9, string.format("TOT %4.1f", o[5] * mult / 1000)) end
+  -- (2026-12-01, MOD audit group 6) TOT's value right-aligned in 13-17
+  -- ("470KT   TOT  51.3  -25`C": FCOM p.1380's figure, FMSPG p.149's "TOT
+  -- 24.7"); before, in 13-16
+  if o.show_calc and o[5] then S[7] = put(S[7], 9, string.format("TOT %5.1f", o[5] * mult / 1000)) end
   local sat = string.format("%d`", math.floor(simDR_air_temp + 0.5))
   L[7] = put(L[7], 24 - #sat, sat)
   S[7] = put(S[7], 24, "C")
@@ -288,6 +295,13 @@ end
 -- over the greater of 275 kt and the ground speed, the present fuel flow,
 -- the A/P's T/D)
 local progEvent, progSpdLabel = "T/D", " SEL SPD"
+-- (2026-12-01, MOD audit group 6) 5R's NM in small font at 23-24 (FCOM
+-- p.1371's figure ".780        1402z/  82NM": the time in 13-16, z at
+-- 17, the slash at 18, the distance right-aligned in 19-22; FMSPG p.146's
+-- "1313z/1129NM"); before, right-aligned to 24 with NM large. True while
+-- page 1's 5R shows a time and distance
+local progEvNM = false
+local PROG_NM_SMALL = "                      NM"
 local function progress_pred(pred, mult)
   local legs = B747_fmc_route.rte.legs
   local to, nxt
@@ -343,7 +357,8 @@ local function progress_pred(pred, mult)
   elseif pred.ed then
     progEvent, ex, et = "E/D", pred.ed, pred.ed_t
   end
-  local evText = ex and string.format("%sz/%dNM", eta(et), math.floor(ex + 0.5)) or ""
+  local evText = ex and string.format("%sz/%4d", eta(et), math.floor(ex + 0.5)) or ""
+  progEvNM = ex ~= nil
   -- the speed: the A/P's target, its mode's label by the FMC's phase (step
   -- 9d3; before, the AP's old flightPhase), MCP SPD in speed intervention
   -- (ATA34_2 p.568)
@@ -370,7 +385,7 @@ local function progress_pred(pred, mult)
     "                        ",
     destRow,
     "                        ",
-    selSpd .. string.rep(" ", math.max(1, 24 - #selSpd - #evText)) .. evText,
+    selSpd .. string.rep(" ", math.max(1, 22 - #selSpd - #evText)) .. evText .. "  ",
     "------------------------",
     "<POS REPORT     POS REF>"
   }
@@ -451,7 +466,8 @@ fmsPages["PROGRESS"].getPage=function(self,pgNo,fmsID)
       nextFuel=string.format("%5.1f",((simDR_fueL_tank_weight_total_kg-f_used_toNext)*mult/1000))
       --print("time_next_waypoint "..time_to_waypoint)
     end
-    local todText="----z/----NM"
+    local todText="----z/----  "
+    progEvNM = true
     if B747BR_tod>0 and B747BR_totalDistance>B747BR_tod then
       local dist=B747BR_totalDistance-B747BR_tod
       -- (2026-11-09's audit) T/C by the FMC's phase, as with the
@@ -464,7 +480,7 @@ fmsPages["PROGRESS"].getPage=function(self,pgNo,fmsID)
       local secs = 0
       local time_to_TOD =0
       time_to_TOD,hours,mins,secs = get_ETA_for_Distance(dist,0)
-      todText=string.format("%12s",string.format("%02d%02dz/%dNM", hours, mins,dist))
+      todText=string.format("%02d%02dz/%4d  ", hours, mins,dist)
     end
     local destText=" --- ----   --.-"
     if B747BR_totalDistance>0 then
@@ -561,7 +577,7 @@ string.format("%-5s  %5s %sz %s", last, altText, string.sub(B747DR_waypoint_ata,
 string.format("%-24s", (B747_fmc_route.mod and B747_fms_preds()) and " MOD" or " DEST"),
 "                 Z      ",
 label,
-"                        ", 
+progEvNM and PROG_NM_SMALL or "                        ",
 "                        ",
 "                        "
 }

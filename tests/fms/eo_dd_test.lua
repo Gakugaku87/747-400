@@ -156,8 +156,11 @@ T.equal(tonumber(at and at:match("/ *(%d+)$")), math.floor(pred.lvl + 0.5), "its
 key("func_key/prog")
 T.check(small(10):find("^ E/O SPD") and small(10):find("LEVEL AT$") and not small(10):find("TO LEVEL"),
     "5L E/O SPD, 5R LEVEL AT: " .. small(10))
-local lv = line(11):match("(%d%d%d%dz/%d+NM)$")
-T.check(lv ~= nil and tonumber(lv:match("/(%d+)NM")) == math.floor(pred.lvl + 0.5), "LEVEL AT's ETA and distance: " .. line(11))
+-- (2026-12-01, MOD audit group 6) the distance right-aligned in 19-22, NM
+-- small at 23-24 (FCOM p.1371's "1402z/  82NM")
+local lv = line(11):match("(%d%d%d%dz/ *%d+)  $")
+T.check(lv ~= nil and tonumber(lv:match("/ *(%d+)$")) == math.floor(pred.lvl + 0.5) and small(11) == string.rep(" ", 22) .. "NM",
+    "LEVEL AT's ETA and distance, NM small: " .. line(11) .. "|" .. small(11))
 -- 5L's Mach as .XXX (FCOM p.1371; before, 0.827)
 rt:set("sim/cockpit2/autopilot/airspeed_is_mach", 1)
 rt:set("sim/cockpit2/autopilot/airspeed_dial_kts_mach", 0.8274)

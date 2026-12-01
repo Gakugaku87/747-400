@@ -81,7 +81,9 @@ T.check(small(3):sub(4, 5) == "KT" and small(3):sub(23, 24) == "KT", "KT small")
 T.check(line(5):find("^%s*$") ~= nil, "no active route: XTK blank; no descent: VTK blank")
 T.check(line(7):find("^%s*%d+ ") ~= nil and small(7):sub(4, 5) == "KT" and line(7):find("%-25` $") ~= nil and small(7):sub(24, 24) == "C",
     "TAS and KT small, SAT -25`C (the FMS's TAS from the Mach): " .. line(7))
-T.check(small(7):find("TOT 10%.0") ~= nil, "FUEL USED TOT 10.0 small: " .. small(7))
+-- (2026-12-01, MOD audit group 6) the value right-aligned in 13-17
+-- ("TOT  51.3": FCOM p.1380; FMSPG p.149); before, 13-16
+T.check(small(7):sub(9, 17) == "TOT  10.0", "FUEL USED TOT 10.0 small, its value in 14-17: " .. small(7))
 T.equal(line(9), "  2.5   2.5    2.5   2.5", "each engine 2.5")
 T.check(line(13):find("^140%.0") ~= nil and line(13):find("140%.0$") ~= nil, "TOTALIZER 140.0, CALCULATED 140.0: " .. line(13))
 T.check(not line(11):find("USE", 1, true), "no <USE without a disagreement")

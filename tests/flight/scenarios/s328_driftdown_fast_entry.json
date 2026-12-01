@@ -94,7 +94,7 @@
     { "do": "sleep", "seconds": 2 },
     { "do": "snapshot", "note": "PROGRESS", "drefs": [ "laminar/B747/fms3/Line10_S", "laminar/B747/fms3/Line11_L", "laminar/B747/fms3/Line09_L" ] },
     { "do": "check", "note": "5L E/O SPD、5R LEVEL AT（FCOM p.1372–1373、FMSPG p.3.4-19）", "dref": "laminar/B747/fms3/Line10_S", "op": "matches", "value": "^ E/O SPD +LEVEL AT$" },
-    { "do": "check", "note": "LEVEL AT の時刻と距離", "dref": "laminar/B747/fms3/Line11_L", "op": "matches", "value": "[0-9]{4}z/[0-9]+NM$" },
+    { "do": "check", "note": "LEVEL AT の時刻と距離", "dref": "laminar/B747/fms3/Line11_L", "op": "matches", "value": "[0-9]{4}z/ *[0-9]+ {2}$", "cite": "FCOM p.1371 (NM small since the MOD audit group 6, 2026-12-01)" },
     { "do": "shot", "name": "cdu_progress_level_at" },
     { "do": "cdu", "note": "VNAV（CRZ のページ）", "keys": ["VNAV"] },
     { "do": "sleep", "seconds": 180, "note": "初めの版（2026-11-01 1:40）はここで −130 fpm まで浅くなった（A/T がレバーを全開の帯まで進め、戻るのに 8 分）" },
