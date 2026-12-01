@@ -70,7 +70,7 @@
     { "do": "cdu", "keys": ["30000", "R1"] },
     { "do": "sleep", "seconds": 1.5 },
     { "do": "check", "note": "MOD RTE 1 HOLD", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "MOD RTE 1 HOLD" },
-    { "do": "check", "note": "1R の大きい字は /30000 か /FL300（LEGS の行と同じ書き方）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "/(30000|FL300)$" },
+    { "do": "check", "note": "1R の大きい字は /30000 か /FL300（LEGS の行と同じ書き方。2026-12-01 の組 6 から高度は 19〜23 桁、接尾の無い 24 桁は空白：FCOM p.1415 の図）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "/(30000|FL300) $" },
     { "do": "check", "note": "その前に予測の速さ（小さい字）", "dref": "laminar/B747/fms3/Line03_S", "op": "matches", "value": "[.]?[0-9]{3} +$" },
     { "do": "shot", "name": "cdu_mod_hold_tgt_alt" },
     { "do": "cdu", "note": "ERASE", "keys": ["L6"] },

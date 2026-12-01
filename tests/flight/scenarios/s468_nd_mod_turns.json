@@ -35,7 +35,7 @@
     { "do": "sleep", "seconds": 12, "note": "予測（10 秒ごと、入力ですぐ）" },
     { "do": "cdu", "keys": ["LEGS"] },
     { "do": "check", "note": "ACT RTE 1 LEGS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT RTE 1 LEGS", "stop": true },
-    { "do": "check", "note": "AKAGI の予測の速さと高度（予測がある）", "dref": "laminar/B747/fms3/Line03_S", "op": "matches", "value": "[.][0-9]{3}/FL3[0-9]{2}$" },
+    { "do": "check", "note": "AKAGI の予測の速さと高度（予測がある。2026-12-01 の組 6 から高度は 19〜23 桁で、24 桁は空白：FCOM p.1333 の図）", "dref": "laminar/B747/fms3/Line03_S", "op": "matches", "value": "[.][0-9]{3}/FL3[0-9]{2} $" },
     { "do": "snapshot", "note": "実行中の経路の LEGS 1 ページ目", "drefs": [ "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line05_L", "laminar/B747/fms3/Line07_L", "laminar/B747/fms3/Line09_L", "laminar/B747/fms3/Line11_L" ] },
 
     { "do": "mark", "note": "4-5：DIRECT TO ATMUG（EXEC しない）。変更の線の旋回は、同じ脚の予測の速さ" },

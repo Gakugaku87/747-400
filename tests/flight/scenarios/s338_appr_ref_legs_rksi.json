@@ -46,7 +46,7 @@
     { "do": "check", "note": "3 ページ目の 2R が ILS34R", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "ILS34R$", "stop": true },
     { "do": "cdu", "note": "ILS34R（2R）", "keys": ["R2"] },
     { "do": "wait", "note": "GUKD2E と ILS34R", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^GUKD2E<SEL> +<SEL>ILS34R$", "timeout": 10, "stop": true },
-    { "do": "check", "note": "遷移の 2R が ENPIL", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "ENPIL$", "stop": true },
+    { "do": "check", "note": "遷移の 2R が ENPIL（2026-12-01 の MOD の監査の組 5 から、進入の遷移は 19 桁目から左詰め：FCOM p.1404 の図）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": " ENPIL *$", "stop": true },
     { "do": "cdu", "note": "ENPIL（2R）、EXEC", "keys": ["R2", "EXEC"] },
     { "do": "sleep", "seconds": 2 },
     { "do": "cdu", "note": "INIT REF、<INDEX、PERF：ZFW 200、CRZ ALT FL180、COST INDEX 100、EXEC", "keys": ["INITREF", "L6", "L3", "200", "L3", "180", "R1", "100", "L5", "EXEC"] },

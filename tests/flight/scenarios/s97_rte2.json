@@ -79,7 +79,7 @@
     { "do": "mark", "note": "DEP/ARR INDEX の RTE 2 の行（FCOM p.1299-1300）" },
     { "do": "cdu", "note": "DEP ARR キー：アクティブな RTE 2 の DEPARTURES", "keys": ["DEPARR"] },
     { "do": "check", "note": "RJAA DEPARTURES", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "RJAA DEPARTURES" },
-    { "do": "check", "note": "RTE 2 の SID", "dref": "laminar/B747/fms3/Line02_S", "op": "contains", "value": "RTE 2" },
+    { "do": "check", "note": "RTE 2 の SID（2026-12-01 の MOD の監査の組 5 から、RTE 2 は大きい字で 10〜14 桁：FCOM p.1401 の図）", "dref": "laminar/B747/fms3/Line02_L", "op": "contains", "value": "RTE 2" },
     { "do": "cdu", "note": "<INDEX", "keys": ["L6"] },
     { "do": "check", "note": "RTE 1", "dref": "laminar/B747/fms3/Line02_S", "op": "contains", "value": "RTE 1" },
     { "do": "check", "note": "RTE 2 (ACT)（2026-11-05 から FCOM p.1299 の図の桁：RTE 2 の後に空白 2 つ、(ACT) は 16 桁目から。dbfeae8a）", "dref": "laminar/B747/fms3/Line06_S", "op": "contains", "value": "RTE 2  (ACT)" },

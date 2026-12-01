@@ -35,6 +35,9 @@
     { "do": "check", "note": "ACT RTE 1", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT RTE 1", "stop": true },
 
     { "do": "mark", "note": "ATMUG へ DIRECT TO（変更中のまま）" },
+    { "do": "cdu", "note": "CLR を 2 回：RTE REQUEST の後の FLT NUMBER UPLINK と、CO ROUTE の入力の NOT IN DATA BASE（会社の経路は手元に無い）の 2 つのメッセージが重なっている（2026-12-01 の 1・2 回目はこれで打てなかった）", "keys": ["CLR", "CLR"] },
+    { "do": "cmd", "note": "CLR の長押しで全部消す", "name": "laminar/B747/fms1/key/clear", "duration": 1.5 },
+    { "do": "check", "note": "スクラッチパッドが空", "dref": "laminar/B747/fms3/Line14_L", "op": "matches", "value": "^ *$", "stop": true },
     { "do": "cdu", "note": "LEGS、ATMUG を 1L（経路の点なので XAC が消える）", "keys": ["LEGS", "ATMUG", "L1", "?SEL"] },
     { "do": "sleep", "seconds": 1 },
     { "do": "check", "note": "MOD RTE 1 LEGS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "MOD RTE 1 LEGS", "stop": true },

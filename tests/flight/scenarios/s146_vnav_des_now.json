@@ -38,6 +38,7 @@
     { "do": "cdu", "note": "PERF INIT：ZFW 200、COST INDEX 100、CRZ ALT FL300", "keys": ["INITREF", "L6", "L3", "200", "L3", "100", "L5", "300", "R1"] },
     { "do": "sleep", "seconds": 12, "note": "予測と VNAV" },
     { "do": "check", "note": "FMC の VNAV は有効", "dref": "laminar/B747/fms/vnav/valid", "op": "==", "value": 1 },
+    { "do": "wait", "note": "FMC の段階が巡航（2）になるのを待つ（CRZ ALT の 50 ft 下で変わる。2026-12-01：同じ所から始める s144 は、29,944 ft で VNAV を入れて上昇のまま VNAV SPD で入った）", "dref": "laminar/B747/fms/vnav/phase", "op": "==", "value": 2, "timeout": 90 },
     { "do": "cmd", "note": "VNAV", "name": "laminar/B747/autopilot/button_switch/VNAV" },
     { "do": "wait", "note": "VNAV PTH で engage（巡航）", "dref": "laminar/B747/autopilot/FMA/active_pitch_mode", "op": "==", "value": 6, "timeout": 10 },
     { "do": "check", "note": "FMC は巡航（2）", "dref": "laminar/B747/fms/vnav/phase", "op": "==", "value": 2 },
