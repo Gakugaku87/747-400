@@ -30,13 +30,30 @@ local function crs_text(crs, active)
   return string.format("%03d`%s", n == 0 and 360 or n, ref)
 end
 
--- a waypoint's line: its identifier and coordinates (one space less when
--- a long identifier needs it: estimate)
+-- (2026-12-01, MOD audit group 6) a latitude or longitude as the IRS
+-- pages show it: degrees and whole minutes large, the minutes' tenth small
+-- after them, no point ("N39`13" and a small 9: FCOM p.1423's and p.1425's
+-- figures, FMSPG p.248, p.249). The large text with the tenth's place
+-- blank, the small with the tenth alone
+local function dms_parts(value, isLat)
+  local s = toDMS(value, isLat)
+  local big = s:sub(1, -3)
+  return big .. " ", string.rep(" ", #big) .. s:sub(-1)
+end
+-- the coordinates' large and small texts: the latitude, a space, the
+-- longitude (16 characters)
+local function coord_parts(lat, lon)
+  local aL, aS = dms_parts(lat, true)
+  local oL, oS = dms_parts(lon, false)
+  return aL .. " " .. oL, aS .. " " .. oS
+end
+-- a waypoint's line: its identifier and coordinates in columns 9-24 (FCOM
+-- p.1423: "ENO     N39`139 W075`310", the tenths small); the large and the
+-- small lines. Before, "N35`30.0 E140`30.0" right-aligned, all large. A
+-- longer identifier than 8 characters cut (none in the route: estimate)
 local function wpt_line(ident, lat, lon)
-  local c = toDMS(lat, true) .. " " .. toDMS(lon, false)
-  if #ident + 1 + #c > 24 then c = toDMS(lat, true) .. toDMS(lon, false) end
-  if #ident + #c > 24 then return string.sub(ident .. c, 1, 24) end
-  return ident .. string.rep(" ", 24 - #ident - #c) .. c
+  local cL, cS = coord_parts(lat, lon)
+  return string.format("%-8s", string.sub(ident, 1, 8)) .. cL, string.rep(" ", 8) .. cS
 end
 
 local function title(s)
@@ -61,7 +78,7 @@ fmsPages["IRSLEGS"].getPage = function(self, pgNo, fmsID)
     if row and row.disc then
       lines[#lines + 1] = pad("*****")
     elseif row then
-      lines[#lines + 1] = wpt_line(row.ident, row.lat, row.lon)
+      lines[#lines + 1] = (wpt_line(row.ident, row.lat, row.lon))
     elseif i == #r.legs + 1 then
       lines[#lines + 1] = pad("-----")
     else
@@ -77,7 +94,10 @@ fmsPages["IRSLEGS"].getSmallPage = function(self, pgNo, fmsID)
   local r = AN.shown(s)
   local first = leg_index(pgNo, 1)
   local rows = AN.rows(s, first, AN.ROWS)
-  local lines = {string.format("%23s ", pgNo .. "/" .. num_pages(s))}
+  -- (2026-12-01, MOD audit group 6) no page number (FCOM p.1423's and
+  -- FMSPG p.248's ACT IRS LEGS); before, 1/1 and on. NEXT and PREV PAGE
+  -- still turn the pages
+  local lines = {BLANK}
   for k = 1, AN.ROWS do
     local i = first + k - 1
     local row = rows[k]
@@ -92,7 +112,9 @@ fmsPages["IRSLEGS"].getSmallPage = function(self, pgNo, fmsID)
       t = pad(string.format(" %-7s%6s", crs_text(row.crs, i == 1), dist))
     end
     lines[#lines + 1] = pad(t)
-    lines[#lines + 1] = BLANK
+    local _, cS = nil, BLANK
+    if row and not row.disc then _, cS = wpt_line(row.ident, row.lat, row.lon) end
+    lines[#lines + 1] = cS
   end
   lines[12] = BLANK
   lines[13] = BLANK
@@ -135,22 +157,78 @@ end
 -- ERROR, DTK and TK by the heading reference (TK X-Plane's ground track:
 -- the F/O's for the right CDU, estimate). 4L takes an alternate, gone
 -- when the page is left
-local function nm_text(d) return d and string.format("%dNM", math.floor(d + 0.5)) or "" end
 local function ttg_text(d, gs)
   if not d or not gs or gs < 1 then return "" end
   local m = math.floor(d / gs * 60 + 0.5)
   return string.format("%02d:%02d", math.floor(m / 60), m % 60)
 end
--- a true course by the heading reference ("250`M", "248`T")
+-- a true course by the heading reference: its degrees ("250`") and M or T
 local function ref_crs(c)
-  if not c then return "" end
+  if not c then return "", "" end
   local ref = "T"
   if B747DR_fms_hdg_ref_true <= 0.5 then c, ref = (c + simDR_variation) % 360, "M" end
   local n = math.floor(c + 0.5) % 360
-  return string.format("%03d`%s", n == 0 and 360 or n, ref)
+  return string.format("%03d`", n == 0 and 360 or n), ref
 end
-local function row(a, b, c) return string.format("%-7s%9s%8s", a or "", b or "", c or "") end
 local function trans_alt() return tonumber(fmsModules["data"]["transalt"]) or 18000 end
+-- (2026-12-01, MOD audit group 6) the columns and fonts of FCOM p.1425's
+-- figure (FMSPG p.249 the same):
+--  - LAST in small font, its ALT right-aligned to column 14 ("CYN
+--    FL240"); before, large and to 16;
+--  - TO, NEXT, DEST: DTG right-aligned to column 13, NM small at 14-15,
+--    TTG to 24 ("ENO        81NM    00:16"; the labels " TO       DTG
+--    TTG" and " LAST     ALT"); before, DTG with a large NM to 16;
+--  - the position: the minutes' tenths small, no point ("N45`372
+--    W119`185", the latitude in 1-7, the longitude in 9-16), GS to 22
+--    with KT small; before, "N45`37.2 W119`18.5" and KT large;
+--  - XTK ERROR's NM small; DTK's degrees in 13-16 with its M or T small
+--    at 17, TK's in 20-23 with its M or T small at 24; before, all large
+--    and DTK one column left.
+-- The large and the small lines (prog_lines); the page's own state (the
+-- alternate's) in getPage
+local function dtg_row(ident, dtg, gs)
+  local d = dtg and tostring(math.floor(dtg + 0.5)) or ""
+  return string.format("%-7s%6s  %9s", ident or "", d, ttg_text(dtg, gs)),
+    dtg and (string.rep(" ", 13) .. "NM" .. string.rep(" ", 9)) or BLANK
+end
+local function prog_lines(s, fmsID)
+  local pos = B747_fms_altn_pos(fmsID)
+  local gs = pos and pos.gs or nil
+  local p = AN.progress(s, pos)
+  local L, S = {}, {}
+  for n = 1, 13 do L[n], S[n] = BLANK, BLANK end
+  L[1] = pad("      IRS PROGRESS")
+  local alt = s.last_alt and B747_cdu_model.format_alt(math.floor(s.last_alt + 0.5), trans_alt()) or ""
+  S[2] = pad(" LAST     ALT")
+  S[3] = pad(string.format("%-7s%7s", s.last and s.last.ident or "", alt))
+  S[4] = " TO       DTG        TTG"
+  if p.to then L[5], S[5] = dtg_row(p.to.ident, p.to.dtg, gs) end
+  S[6] = pad(" NEXT")
+  if p.next then L[7], S[7] = dtg_row(p.next.ident, p.next.dtg, gs) end
+  S[8] = pad(" " .. (p.dest and p.dest.title or "DEST"))
+  if p.dest then L[9], S[9] = dtg_row(p.dest.ident, p.dest.dtg, gs) end
+  local h = " IRS " .. B747_fms_altn_iru(fmsID)
+  S[10] = h .. string.rep(" ", 24 - #h - 2) .. "GS"
+  if pos then
+    local cL, cS = coord_parts(pos.lat, pos.lon)
+    L[11] = cL .. string.format("%6d  ", math.floor(gs + 0.5))
+    S[11] = cS .. string.rep(" ", 6) .. "KT"
+  end
+  S[12] = string.format("%-10s%6s%8s", " XTK ERROR", "DTK", "TK")
+  local xtk = p.xtk and string.format("%s %.1f", p.xtk < 0 and "L" or "R", math.abs(p.xtk)) or ""
+  local tk = B747_fms_altn_track(fmsID)
+  if tk and B747DR_fms_hdg_ref_true > 0.5 then tk = (tk - simDR_variation) % 360 end
+  local tkDeg, tkRef = "", ""
+  if tk and pos then
+    local n = math.floor(tk + 0.5) % 360
+    tkDeg, tkRef = string.format("%03d`", n == 0 and 360 or n), B747DR_fms_hdg_ref_true > 0.5 and "T" or "M"
+  end
+  local dtkDeg, dtkRef = ref_crs(p.dtk)
+  L[13] = string.format("%-12s%4s   %4s ", xtk, dtkDeg, tkDeg)
+  S[13] = string.format("%-12s", xtk ~= "" and (string.rep(" ", #xtk) .. "NM") or "")
+    .. string.format("    %1s      %1s", dtkRef, tkRef)
+  return L, S
+end
 
 fmsPages["IRSPROG"] = createPage("IRSPROG")
 fmsPages["IRSPROG"].getNumPages = function(self) return 1 end
@@ -161,47 +239,11 @@ fmsPages["IRSPROG"].getPage = function(self, pgNo, fmsID)
   local f = B747_fms_frame_no()
   if s.prog_f and f - s.prog_f > 1 then s.alt = nil end
   s.prog_f = f
-  local pos = B747_fms_altn_pos(fmsID)
-  local gs = pos and pos.gs or nil
-  local p = AN.progress(s, pos)
-  local lines = {pad("      IRS PROGRESS")}
-  local alt = s.last_alt and B747_cdu_model.format_alt(math.floor(s.last_alt + 0.5), trans_alt()) or ""
-  lines[2], lines[3] = BLANK, row(s.last and s.last.ident or "", alt, "")
-  lines[4], lines[5] = BLANK, p.to and row(p.to.ident, nm_text(p.to.dtg), ttg_text(p.to.dtg, gs)) or BLANK
-  lines[6], lines[7] = BLANK, p.next and row(p.next.ident, nm_text(p.next.dtg), ttg_text(p.next.dtg, gs)) or BLANK
-  lines[8], lines[9] = BLANK, p.dest and row(p.dest.ident, nm_text(p.dest.dtg), ttg_text(p.dest.dtg, gs)) or BLANK
-  lines[10] = BLANK
-  if pos then
-    local at = toDMS(pos.lat, true) .. " " .. toDMS(pos.lon, false)
-    local g = string.format("%dKT", math.floor(gs + 0.5))
-    lines[11] = at .. string.rep(" ", math.max(1, 24 - #at - #g)) .. g
-  else
-    lines[11] = BLANK
-  end
-  lines[12] = BLANK
-  local xtk = p.xtk and string.format("%s %.1fNM", p.xtk < 0 and "L" or "R", math.abs(p.xtk)) or ""
-  local tk = B747_fms_altn_track(fmsID)
-  if tk and B747DR_fms_hdg_ref_true > 0.5 then tk = (tk - simDR_variation) % 360 end
-  local tk_text = ""
-  if tk and pos then
-    local n = math.floor(tk + 0.5) % 360
-    tk_text = string.format("%03d`%s", n == 0 and 360 or n, B747DR_fms_hdg_ref_true > 0.5 and "T" or "M")
-  end
-  lines[13] = string.format("%-10s%6s%8s", xtk, ref_crs(p.dtk), tk_text)
-  return lines
+  return (prog_lines(s, fmsID))
 end
 fmsPages["IRSPROG"].getSmallPage = function(self, pgNo, fmsID)
-  local s = B747_fms_altn(fmsID)
-  local p = AN.progress(s, B747_fms_altn_pos(fmsID))
-  local lines = {BLANK}
-  lines[2], lines[3] = row(" LAST", "ALT", ""), BLANK
-  lines[4], lines[5] = row(" TO", "DTG", "TTG"), BLANK
-  lines[6], lines[7] = pad(" NEXT"), BLANK
-  lines[8], lines[9] = pad(" " .. (p.dest and p.dest.title or "DEST")), BLANK
-  local h = " IRS " .. B747_fms_altn_iru(fmsID)
-  lines[10], lines[11] = h .. string.rep(" ", 24 - #h - 2) .. "GS", BLANK
-  lines[12], lines[13] = string.format("%-10s%6s%8s", " XTK ERROR", "DTK", "TK"), BLANK
-  return lines
+  local _, S = prog_lines(B747_fms_altn(fmsID), fmsID)
+  return S
 end
 fmsFunctionsDefs["IRSPROG"] = {}
 fmsFunctionsDefs["IRSPROG"]["L4"] = {"altnprogdest", ""}
