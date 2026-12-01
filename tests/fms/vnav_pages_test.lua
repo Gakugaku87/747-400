@@ -385,6 +385,20 @@ do
         "and 2L its own speed: " .. line(5) .. "|" .. small(4))
 end
 
+-- (2026-12-01, the MOD audit 2-5) 4L's title SPD RESTR on the CLB and DES
+-- pages (FCOM p.1327 (11.41.3), p.1390 (11.43.2), p.1391 (11.43.3)
+-- figures; before, SPD REST); the 570's FPA V/B V/S where it was
+vnav(1)
+T.equal(small(8), " SPD RESTR     MAX ANGLE", "CLB 4L: SPD RESTR (FCOM p.1327)")
+vnav(3)
+T.equal(small(8), " SPD RESTR              ", "DES 4L: SPD RESTR (the 109's: FCOM p.1390)")
+rt:set("laminar/B747/engines/type", 1)
+frames(0.1)
+vnav(3)
+T.equal(small(8), " SPD RESTR  FPA V/B  V/S", "the 570's DES 4L: SPD RESTR, FPA at column 13 (FCOM p.1391)")
+rt:set("laminar/B747/engines/type", 0)
+frames(0.1)
+
 -- every line of the three pages 24 characters
 for _, pg in ipairs({1, 2, 3}) do
     vnav(pg)

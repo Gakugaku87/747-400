@@ -727,6 +727,8 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
     end
     if pgNo==1 then
 
+      -- (2026-12-01, the MOD audit 2-5) 4L's title SPD RESTR (FCOM p.1327
+      -- (11.41.3) and p.1328's figure and text; before, SPD REST)
       return{
       "                    1/3 ",
       lr(" CRZ ALT", nxWpt and ("AT " .. nxWpt) or ""),
@@ -735,7 +737,7 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       "                        ",
       " SPD TRANS     TRANS ALT",
       "                        ",
-      " SPD REST      MAX ANGLE",
+      " SPD RESTR     MAX ANGLE",
       "                        ",
       "                        ",
       "                        ", 
@@ -764,7 +766,10 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       -- (FCOM p.1392; ATA34_2 p.564: as the large page's 2L)
       local dLbl = spd_label("desspdmode")
       if vnav_active(3) and des_segment(tonumber(fmsModules["data"]["desspd"])) then dLbl = " SEL SPD " end
-      -- (CDU-3) WPT/ALT and FPA V/B V/S the 570's only (FCOM p.1390-1391)
+      -- (CDU-3) WPT/ALT and FPA V/B V/S the 570's only (FCOM p.1390-1391);
+      -- (2026-12-01, the MOD audit 2-5) 4L's title SPD RESTR (FCOM p.1390
+      -- (11.43.2), p.1391 (11.43.3), p.1392's figures and text; before, SPD
+      -- REST), FPA where it was (column 13)
       local ge = B747DR_fms_engine_type == 1
       return{
       "                    3/3 ",
@@ -774,7 +779,7 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       "                        ",
       ge and " SPD TRANS       WPT/ALT" or " SPD TRANS              ",
       "                        ",
-      ge and " SPD REST   FPA V/B  V/S" or " SPD REST               ",
+      ge and " SPD RESTR  FPA V/B  V/S" or " SPD RESTR              ",
       "                        ",
       "                        ",
       "                        ", 
