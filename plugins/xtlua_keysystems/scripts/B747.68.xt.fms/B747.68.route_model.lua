@@ -622,6 +622,18 @@ function start_of_dto(st, l, ppos)
     local var = st.N.variation and st.N.variation(st.db, l.fix.lat, l.fix.lon) or 0
     return course_point(l.fix, (l.crs + (var or 0) + 180) % 360, math.max(d, 5))
 end
+-- (2026-12-01; the MOD audit's 4-4) a direct-to not yet executed (the
+-- modification's first leg, `dto_exec`): where its path would start were it
+-- executed now, EXEC's own start_of_dto (the airplane's position; with an
+-- INTC CRS the point on the course into the waypoint), for the ND's line;
+-- nil without one. The leg's `from` stays the position at the entry until
+-- EXEC. Estimate: FMSPG p.141 (3.4-12) has the modified path verified on
+-- the ND before EXEC, no source says where the pending line starts
+function M.dto_pending_from(st, ppos)
+    local l = st.mod and st.mod.legs[1]
+    if not (l and l.dto_exec and l.fix and ppos) then return nil end
+    return start_of_dto(st, l, ppos)
+end
 
 -- INTC CRS (FMSPG p.143-144): the course into the direct-to waypoint (a
 -- course to intercept, 0-360); the direct-to modification only

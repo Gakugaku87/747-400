@@ -3410,7 +3410,10 @@ end
 -- modification's line:
 --  - its turns at the active route's predicted speeds at the same legs
 --    (B747_fms_mod_active_pts: before, at the predictions of the active
---    route's legs of the same numbers)
+--    route's legs of the same numbers);
+--  - a direct-to not yet executed from where the airplane is now (the
+--    route model's dto_pending_from: estimate; before, from where it was
+--    entered until EXEC)
 B747DR_nd_line_n=find_dataref("laminar/B747/nd/line/n")
 B747DR_nd_line_lat=find_dataref("laminar/B747/nd/line/lat")
 B747DR_nd_line_lon=find_dataref("laminar/B747/nd/line/lon")
@@ -3537,7 +3540,20 @@ function B747_fmc_nd_line()
     -- legs of the same numbers: after a DIRECT TO or an inserted waypoint
     -- another leg's speed
     local mpts=B747_fms_mod_active_pts(m) or false
-    local mp=P.build(m.legs,B747_route_model.leg_from(m,1),{var=lnav_var,alt=simDR_pressureAlt1,
+    -- (2026-12-01; 4-4) a direct-to not yet executed: from where EXEC
+    -- would start it now (estimate; the leg itself keeps the position at
+    -- its entry until EXEC). Before, from where the airplane was at its
+    -- entry: the line fell behind the airplane
+    local legs=m.legs
+    local from=B747_route_model.dto_pending_from(st,{lat=simDR_latitude,lon=simDR_longitude})
+    if from then
+      local l1={}
+      for k,v in pairs(legs[1]) do l1[k]=v end
+      l1.dto,l1.from=true,from
+      legs={l1}
+      for i=2,#m.legs do legs[i]=m.legs[i] end
+    end
+    local mp=P.build(legs,from or B747_route_model.leg_from(m,1),{var=lnav_var,alt=simDR_pressureAlt1,
       kt=function(i) return B747_fmc_turn_kt_into(i,mpts) end,prev=B747_fmc_nd_line_prev_of()})
     o.style,o.prev,o.shape,o.shown=D.MOD,nil,P.shape(mp,HOLD_SYMBOL_KT),shown_in(m.legs)
     o.kt=function(i) return B747_fmc_turn_kt(i,mpts) end

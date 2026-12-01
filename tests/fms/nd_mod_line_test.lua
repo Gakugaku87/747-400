@@ -5,6 +5,8 @@
 -- ALPHA Z1 DELTA ZZBB, active, in the air:
 --  4-5 the modification's line's turns at the active route's predictions of
 --      the same legs, not of the legs of the same numbers;
+--  4-4 a direct-to not yet executed drawn from where the airplane is now
+--      (estimate), its leg's start left to EXEC.
 B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("nd_mod_line")
 local xtlua = dofile("tests/lib/xtlua.lua")
@@ -159,5 +161,47 @@ key("func_key/legs")
 key("ls_key/L6")                 -- ERASE
 frames(0.5)
 T.check(st.mod == nil, "ERASE")
+
+-- 4-4: a pending DIRECT TO CHARL from where the airplane is now
+key("func_key/legs")
+T.check(line(1):find("ACT RTE 1 LEGS"), "ACT RTE 1 LEGS: " .. line(1))
+enter("CHARL", "L1")
+frames(0.5)
+T.check(st.mod ~= nil and st.mod.legs[1].dto_exec and st.mod.legs[1].fix.ident == "CHARL", "DIRECT TO CHARL: the modification")
+local function gap(a, b) local _, d = PM.course(a, b) return d end
+ps = pieces()
+local dto = of(ps, MOD)
+T.check(#dto == 1 and gap(dto[1].pts[1], START) < 0.05, "its white dashes from the airplane (the entry's place)")
+-- the airplane flies on 12 NM east of there before EXEC
+local NOW = PM.point(START, 90, 12)
+at(NOW, 90)
+ps = pieces()
+dto = of(ps, MOD)
+T.check(#dto == 1 and gap(dto[1].pts[1], NOW) < 0.05,
+    string.format("12 NM on: the line from the airplane now (estimate; before, from the entry's place: %.2f NM off)",
+    dto[1] and gap(dto[1].pts[1], NOW) or -1))
+T.check(gap(st.mod.legs[1].from, START) < 0.05, "the leg's own start still the entry's (EXEC sets it)")
+T.check(gap(dto[1].pts[#dto[1].pts], DELTA) < 0.05, "and on to DELTA")
+-- an INTC CRS: the line as EXEC would make it, on the course into CHARL
+-- as far from it as the airplane (the route model's start at EXEC)
+key("func_key/legs")
+enter("360", "R6")
+frames(0.5)
+T.equal(st.mod.legs[1].crs, 0, "INTC CRS 360")
+ps = pieces()
+dto = of(ps, MOD)
+do
+    local var = P.B747_navdb.variation(P.B747_fmc_navdb, CHARL.lat, CHARL.lon) or 0
+    local want = PM.point(CHARL, (0 + var + 180) % 360, math.max(gap(NOW, CHARL), 5))
+    T.check(#dto == 1 and gap(dto[1].pts[1], want) < 0.1,
+        string.format("INTC CRS: the line along the course into CHARL from as far as the airplane is (%.2f NM off)",
+        dto[1] and gap(dto[1].pts[1], want) or -1))
+end
+-- EXEC: the active leg from there, the line the active route's
+key("key/execute")
+frames(0.5)
+T.check(st.mod == nil and st.rte.legs[1].fix.ident == "CHARL" and st.rte.legs[1].dto, "EXEC: CHARL the active waypoint")
+ps = pieces()
+T.check(#of(ps, MOD) == 0 and #of(ps, ACTIVE) >= 1, "the magenta line alone")
 
 T.done()
