@@ -9,7 +9,9 @@
 -- company's winds (FCOM p.1361, p.1363-1364; FMSPG p.377-378): 6R REQUEST
 -- SEND> (not in the descent or on approach; SENT), WIND DATA LOAD> with
 -- an uplink, loading it the modification's MOD RTE DATA with <ERASE at 6L
--- (EXEC applies it).
+-- (EXEC applies it). (2026-12-01, MOD audit 1-1) Any modification's MOD
+-- RTE DATA: its waypoints with its own predictions and WIND pages, <ERASE
+-- at 6L on both layouts (rd_rows, rtedatawind).
 local R = B747_route_model
 local BLANK = string.rep(" ", 24)
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - #l - #r)) .. r end
@@ -24,10 +26,21 @@ fmsPages["RTEDATA"].getNumPages = function(self)
 end
 
 -- a page's five rows: the large (WPT at the 7th place, ">" at the 24th) and
--- the small (the ETA at the 1st to 5th, FUEL at the 15th to 19th) parts
+-- the small (the ETA at the 1st to 5th, FUEL at the 15th to 19th) parts.
+-- (2026-12-01, MOD audit 1-1) On a modification (MOD RTE DATA) its own
+-- predictions (B747_fms_mod_preds: FMSPG p.120 (3.3-11), FCOM p.1360
+-- (11.42.16): the data of each waypoint on the LEGS pages, which show the
+-- modification; FMSPG p.147: during a modification the predictions are
+-- relative to the modified route), dashes while they are being made (FMSPG
+-- p.125; their form "----z" and "---.-": estimate), none after its E/D.
+-- Before, the active route's predictions by the row's number: another
+-- waypoint's (DIRECT TO DELTA: DELTA's row the first waypoint's 0000z/40.0)
+local MAKING = "----z         ---.-     "
 local function rd_rows(pgNo)
-  local r = R.shown(B747_fmc_route)
-  local pred = B747_fms_preds()
+  local st = B747_fmc_route
+  local r = R.shown(st)
+  local pred, making = B747_fms_preds(), false
+  if st.mod then pred, making = B747_fms_mod_preds() end
   local large, small = {}, {}
   for k = 1, 5 do
     local i = (pgNo - 1) * 5 + k
@@ -38,7 +51,9 @@ local function rd_rows(pgNo)
     elseif l then
       large[k] = lr(string.format("      %-8s", R.leg_name(l)), B747_wind_model.entered(l) and "W>" or ">")
       local p = pred and not (pred.ed_i and i > pred.ed_i) and pred.pts[i]
-      if p then
+      if making then
+        small[k] = MAKING
+      elseif p then
         local _, h, m = get_ETA_for_Distance(0, p.t)
         -- the fuel blank with CRZ ALT at or above MAX (ATA34_2 p.611;
         -- 2026-11-05 review 4)
@@ -65,7 +80,11 @@ fmsPages["RTEDATA"].getPage = function(self, pgNo, fmsID)
   local large = rd_rows(pgNo)
   local ge = is570()
   local st = B747_fmc_route
-  local six = ge and lr("<LEGS", "") or lr("", "LEGS>")
+  -- (2026-12-01, MOD audit 1-1) <ERASE at 6L on every MOD RTE DATA page
+  -- (ATA34_2 p.578 (34-61 p.152): "shown on all MOD pages"; the 570's in
+  -- place of <LEGS as with the wind uplink's: FCOM p.1362-1363 item 3);
+  -- before, on the 570's datalink only
+  local six = ge and lr(st.mod and "<ERASE" or "<LEGS", "") or lr(st.mod and "<ERASE" or "", "LEGS>")
   local dashes = ge and "----------------        " or "--------------          "
   if ge and B747_fms_datalink() then
     local r6 = six_r()
@@ -101,10 +120,11 @@ end
 
 -- LEGS: the active route's LEGS pages (6R on the 109, 6L on the 570);
 -- (step 12h2) 6L ERASE on the wind uplink's modification, 6R the
--- datalink's SEND and LOAD
+-- datalink's SEND and LOAD; (2026-12-01, MOD audit 1-1) 6L ERASE on any
+-- modification, on the 109 too (ATA34_2 p.578)
 function fmsFunctions.rtedatalegs(fmsO, value)
   local dl = is570() and B747_fms_datalink()
-  if dl and value == "L" and B747_fmc_route.mod then
+  if value == "L" and B747_fmc_route.mod then
     B747_route_model.erase(B747_fmc_route)
     B747_fmc_route_changed()
     return
@@ -117,10 +137,13 @@ function fmsFunctions.rtedatalegs(fmsO, value)
   end
   if (value == "L") == is570() then B747_cdu_legs_page(fmsO) end
 end
--- 1R-5R: that row's waypoint's WIND page (FCOM p.1363)
+-- 1R-5R: that row's waypoint's WIND page (FCOM p.1363); (2026-12-01, MOD
+-- audit 1-1) the waypoint of the route shown (the WIND pages show it too:
+-- B744.fms.pages.wind.lua); before, the active route's leg of the same
+-- number, another waypoint's page on MOD RTE DATA
 function fmsFunctions.rtedatawind(fmsO, value)
   local i = (fmsO.pgNo - 1) * 5 + tonumber(value)
-  local l = B747_fmc_route.rte.legs[i]
+  local l = R.shown(B747_fmc_route).legs[i]
   if l and not (l.disc or l.pending) then B747_cdu_wind_page(fmsO, i) end
 end
 fmsFunctionsDefs["RTEDATA"] = {}
