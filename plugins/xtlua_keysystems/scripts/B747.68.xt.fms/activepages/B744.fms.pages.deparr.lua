@@ -1,15 +1,18 @@
 -- DEP/ARR INDEX, DEPARTURES and ARRIVALS (6-1/6-2 step 5d;
 -- notes/ATA-34-61-FMC.md §18): the origin's SIDs, runways and transitions,
--- the destination's STARs, approaches and transitions from its CIFP
--- (B747.68.proc_model.lua), selected into the FMC's route (FCOM
--- p.1299-1302, p.1400-1405). A selection shows <SEL> inboard of it, the
+-- the destination's STARs, approaches, runways and transitions from its
+-- CIFP (B747.68.proc_model.lua), selected into the FMC's route (FCOM
+-- p.1299-1302, p.1400-1408). A selection shows <SEL> inboard of it, the
 -- others of its kind no longer show and the route has a modification
 -- (on the inactive route the change itself); after EXEC <SEL> is <ACT>;
 -- executing or erasing the modification, or leaving the page and coming
 -- back, shows all the options again with the prompts. RTE 2's from the
 -- INDEX's RTE 2 lines (step 7e4; FCOM p.1299-1300). (2026-12-01) The
--- INDEX's origin ARR> and OTHER (FCOM p.1299-1300), the columns of FCOM's
--- figures. Before: X-Plane's DEP ARR page.
+-- destination's runways under its approaches, a runway alone with VFR
+-- APPR, RWY EXT and FPA (FCOM p.1406-1408), the approach intercept at 6R
+-- in flight (FCOM p.1404-1405), the INDEX's origin ARR> and OTHER (FCOM
+-- p.1299-1300), the columns of FCOM's figures. Before: X-Plane's DEP ARR
+-- page.
 local R = B747_route_model
 local P = B747_proc_model
 local BLANK = "                        "
@@ -81,8 +84,10 @@ local function SID_TRANS(r) return r.sid and r.sid.trans end
 local function DEP_RWY(r) return r.runway and r.runway.ident end
 local function STAR(r) return r.star and r.star.name end
 local function STAR_TRANS(r) return r.star and r.star.trans end
-local function APPR(r) return r.appr and r.appr.id end
-local function APPR_TRANS(r) return r.appr and r.appr.trans end
+local function APPR(r) return r.appr and not r.appr.kind and r.appr.id end
+local function APPR_TRANS(r) return r.appr and not r.appr.kind and r.appr.trans end
+local function ARR_RWY(r) return r.appr and r.appr.kind and r.appr.rwy end
+local function VFR(r) return r.appr and r.appr.kind == "VFR" and r.appr.id end
 
 -- the rows of a column: items five a page; an item {text, mark, act, group
 -- (its title: shown over the first of its group and on each page's first
@@ -100,13 +105,14 @@ end
 -- the columns of FCOM's figures (2026-12-01; before, the right column's
 -- items right-aligned with <SEL> against them, a left <SEL> against its
 -- item): a left item from the 1st column, its <SEL> from the 7th (FCOM
--- p.1404: EAT    <SEL>; FMSPG p.90: SXC5  <SEL>); an approach and a
--- transition from the 19th, a runway from the 22nd, the right <SEL> in
--- the 14th-18th (FCOM p.1301, p.1404, p.1407); the titles small, the
--- left's from the 2nd column, the right's to the 24th (TRANS over BATUM:
--- p.1404); "RTE 1" large in the 10th-14th of the first title line
--- (p.1301, p.1401), on every page (FMSPG p.89: page 2/2), not on OTHER's
--- (no route's: estimate). `n` the pages
+-- p.1404: EAT    <SEL>; FMSPG p.90: SXC5  <SEL>); an approach, a
+-- transition and VFRxxx from the 19th, a runway from the 22nd, the right
+-- <SEL> in the 14th-18th (FCOM p.1301, p.1404, p.1407-1408); RWY EXT's
+-- distance to the 22nd with NM small after it (p.1407-1408); the titles
+-- small, the left's from the 2nd column, the right's to the 24th (TRANS
+-- over BATUM: p.1404); "RTE 1" large in the 10th-14th of the first title
+-- line (p.1301, p.1401), on every page (FMSPG p.89: page 2/2), not on
+-- OTHER's (no route's: estimate). `n` the pages
 local function render(title, left, right, pgNo, n)
   local L = {pad("   " .. title)}
   local S = {string.format("%23s ", pgNo .. "/" .. n)}
@@ -185,13 +191,35 @@ local function dep_columns()
   return left, right
 end
 
--- 6L and 6R: ERASE on a modification, else INDEX (FCOM p.1302); ROUTE>
+-- 6L and 6R: ERASE on a modification, else INDEX (FCOM p.1302); ROUTE> on
+-- DEPARTURES (p.1302); on ARRIVALS (2026-12-01) ROUTE> only on the ground
+-- or for an inactive route (FCOM p.1403 item 5; FMSPG p.194's figure in
+-- flight: none; before, always), in flight the approach intercept's
+-- "<fix> INTC>" when the route has an approach or a runway (FCOM
+-- p.1404-1405; FMSPG p.196: blank without one, and on another airport's
+-- page)
+local function arr_r6()
+  local st = st_cur()
+  if simDR_onGround == 1 or not st.active then return "route" end
+  if curV.mode then return nil end
+  local r = route()
+  local j, crs = R.approach_intc_point(st, r)
+  if j then return "intc", j, crs, r.legs[j].fix.ident end
+  return nil
+end
 local function six(page)
   local st = st_cur()
   local defs = fmsFunctionsDefs[page]
   defs["L6"] = st.mod and {"rteerase", ""} or {"setpage", "DEPARRINDEX"}
-  defs["R6"] = {"setpage", "RTE" .. curNum}
-  return lr(st.mod and "<ERASE" or "<INDEX", "ROUTE>")
+  local right = "ROUTE>"
+  if page == "DEPARTURES" then
+    defs["R6"] = {"setpage", "RTE" .. curNum}
+  else
+    defs["R6"] = {"arrr6", ""}
+    local what, _, _, ident = arr_r6()
+    right = what == "route" and "ROUTE>" or (what == "intc" and (ident .. " INTC>")) or ""
+  end
+  return lr(st.mod and "<ERASE" or "<INDEX", right)
 end
 
 fmsPages["DEPARTURES"]=createPage("DEPARTURES")
@@ -298,7 +326,7 @@ local function arr_columns()
       left[#left + 1] = {text = name, mark = marker(STAR, name), act = {"star", name}, group = "STARS"}
     end
   end
-  if narrow and appr then
+  if narrow and appr and not appr.kind then
     right[#right + 1] = {text = P.approach_name(appr.id), mark = marker(APPR, appr.id), act = {"appr", appr.id},
       group = "APPROACHES", col = 19}
     for _, t in ipairs(P.transitions(B747_navdb, B747_fmc_navdb, icao, P.APPCH, appr.id).trans) do
@@ -306,9 +334,34 @@ local function arr_columns()
         right[#right + 1] = {text = t, mark = marker(APPR_TRANS, t), act = {"apprtrans", t}, group = "TRANS", col = 19}
       end
     end
+  elseif narrow and appr then
+    -- (2026-12-01) a runway selected (FCOM p.1406-1408): the runway (its
+    -- VFR approach VFRxxx once selected) under RUNWAYS, VFR APPR> at 2R
+    -- while neither it nor a runway extension is entered, RWY EXT at 3R
+    -- (dashes, or its distance; the VFR approach's 8.0), FPA at 4R with
+    -- the VFR approach
+    if appr.kind == "VFR" then
+      right[1] = {text = appr.id, mark = marker(VFR, appr.id), group = "RUNWAYS", col = 19}
+    else
+      right[1] = {text = short_rwy(appr.rwy), mark = marker(ARR_RWY, appr.rwy), act = {"arwy", appr.rwy},
+        group = "RUNWAYS", col = 22}
+    end
+    right[2] = (appr.kind == "RWY" and not appr.ext) and {text = "VFR APPR>", act = {"vfr"}} or {}
+    local ext = appr.kind == "VFR" and R.VFR_FAF_NM or appr.ext
+    right[3] = {text = ext and string.format("%4.1f", ext) or "--.-", small = "NM", act = {"rwyext"},
+      group = "RWY EXT", endcol = 22}
+    if appr.kind == "VFR" then
+      right[4] = {text = string.format("%.1f", appr.fpa or R.VFR_FPA), act = {"fpa"}, group = "FPA"}
+    end
   else
+    -- the approaches, then (2026-12-01) the runways (FCOM p.1343, p.1406:
+    -- RUNWAYS under the approaches; FMSPG p.195: a complete list of the
+    -- runways under the approaches' header). Before, no runways
     for _, id in ipairs(P.list(B747_navdb, B747_fmc_navdb, icao, P.APPCH)) do
       right[#right + 1] = {text = P.approach_name(id), mark = marker(APPR, id), act = {"appr", id}, group = "APPROACHES", col = 19}
+    end
+    for _, id in ipairs(P.runways(B747_navdb, B747_fmc_navdb, icao, P.STAR, nil)) do
+      right[#right + 1] = {text = short_rwy(id), mark = marker(ARR_RWY, id), act = {"arwy", id}, group = "RUNWAYS", col = 22}
     end
   end
   return left, right
@@ -342,21 +395,42 @@ end
 fmsFunctionsDefs["ARRIVALS"]={}
 fmsFunctionsDefs["ARRIVALS"]["exec"]={"rteexec", ""}
 
--- (6-1/6-2 step 11c4) whether the STAR serves the approach's runway: its
--- legs' runway, else its name's (D16R's MAP is the VOR NRE: 16R); an
--- approach to no runway (circling) any STAR (estimate)
-local function star_serves(icao, star, appr)
+-- (6-1/6-2 step 11c4) the runway an approach lands on: its legs' runway,
+-- else its name's (D16R's MAP is the VOR NRE: 16R); nil for an approach to
+-- no runway (circling)
+local function appr_rwy(icao, appr)
   local _, rwy = P.approach_legs(B747_navdb, B747_fmc_navdb, icao, appr)
   if not rwy then
     local d = appr:match("^%u(%d%d[LCRT]?)")
     rwy = d and "RW" .. d or nil
   end
+  return rwy
+end
+-- whether the STAR serves the runway; any STAR an approach to no runway
+-- (estimate)
+local function star_serves(icao, star, rwy)
   if not rwy then return true end
   for _, id in ipairs(P.runways(B747_navdb, B747_fmc_navdb, icao, P.STAR, star)) do
     if id == rwy then return true end
   end
   return false
 end
+-- (2026-12-01) RWY EXT's entry: one or two digits, tenths optional, 1.0 to
+-- 25.0 nm (FMSPG p.200; FCOM p.1407); FPA's 2.4 to 3.7 degrees (FCOM
+-- p.1408), tenths (the figure's 3.0)
+local function parse_ext(s)
+  local d = s:match("^%d%d?$") or s:match("^%d%d?%.%d$")
+  local v = d and tonumber(d)
+  if not v or v < R.RWY_EXT_MIN - 1e-9 or v > R.RWY_EXT_MAX + 1e-9 then return nil end
+  return v
+end
+local function parse_fpa(s)
+  local d = s:match("^%d$") or s:match("^%d?%.%d$")
+  local v = d and tonumber(d)
+  if not v or v < R.FPA_MIN - 1e-9 or v > R.FPA_MAX + 1e-9 then return nil end
+  return math.floor(v * 10 + 0.5) / 10
+end
+
 function fmsFunctions.arrsel(fmsO, value)
   use(fmsO.id)
   if curV.mode then return end
@@ -385,12 +459,17 @@ function fmsFunctions.arrsel(fmsO, value)
   -- going. Before (step 11c4) the selection was rejected: where every STAR
   -- is for one end's runways alone (WSSS: the A's for 02, the B's for 20)
   -- neither a STAR nor an approach of the other end could be selected once
-  -- both were in the route (the user's flight, 2026-11-12)
+  -- both were in the route (the user's flight, 2026-11-12). (2026-12-01) A
+  -- runway selected alone the same as an approach to it
   local other = nil
-  if a[1] == "star" or a[1] == "appr" then
+  if a[1] == "star" or a[1] == "appr" or a[1] == "arwy" then
     local star = a[1] == "star" and a[2] or (r.star and r.star.name)
-    local appr = a[1] == "appr" and a[2] or (r.appr and r.appr.id)
-    if star and appr and not star_serves(icao, star, appr) then other = false end
+    local rwy = nil
+    if a[1] == "appr" then rwy = appr_rwy(icao, a[2])
+    elseif a[1] == "arwy" then rwy = a[2]
+    elseif r.appr then rwy = r.appr.kind and r.appr.rwy or appr_rwy(icao, r.appr.id) end
+    local has_appr = a[1] ~= "star" or r.appr ~= nil
+    if star and has_appr and not star_serves(icao, star, rwy) then other = false end
   end
   if a[1] == "star" then
     err = R.set_arrival(st, {name = a[2]}, other)
@@ -398,12 +477,59 @@ function fmsFunctions.arrsel(fmsO, value)
     err = R.set_arrival(st, {name = r.star.name, trans = a[2]}, nil)
   elseif a[1] == "appr" then
     err = R.set_arrival(st, other, {id = a[2]})
-  else
+  elseif a[1] == "apprtrans" then
     err = R.set_arrival(st, nil, {id = r.appr.id, trans = a[2]})
+  elseif a[1] == "arwy" then
+    -- (2026-12-01) a runway: into the route, the approach selected before
+    -- deleted (FCOM p.1406); its name the CDU's RW32R (FCOM p.1407)
+    err = R.set_arrival(st, other, {kind = "RWY", id = a[2], rwy = a[2]})
+  elseif a[1] == "vfr" then
+    -- VFR APPR> (FCOM p.1407): the straight-in VFR approach after a
+    -- discontinuity, FPA 3.0 (FCOM p.1408)
+    if not (r.appr and r.appr.kind == "RWY" and not r.appr.ext) then return end
+    err = R.set_arrival(st, nil, {kind = "VFR", id = "VFR" .. short_rwy(r.appr.rwy), rwy = r.appr.rwy, fpa = R.VFR_FPA})
+  else
+    -- RWY EXT (FCOM p.1407-1408; FMSPG p.200) and FPA (FCOM p.1408): the
+    -- scratchpad's entry. The VFR approach's distance cannot be changed
+    -- (p.1408); DELETE not accepted (the sources give it none: estimate)
+    local sp = fmsO["scratchpad"]
+    if sp == "" then return end
+    if sp == "DELETE" then fmsO["notify"] = "INVALID DELETE" return end
+    local ap = r.appr
+    if a[1] == "rwyext" then
+      local d = ap and ap.kind == "RWY" and parse_ext(sp)
+      if not d then fmsO["notify"] = "INVALID ENTRY" return end
+      err = R.set_arrival(st, nil, {kind = "RWY", id = ap.id, rwy = ap.rwy, ext = d})
+    else
+      local f = ap and ap.kind == "VFR" and parse_fpa(sp)
+      if not f then fmsO["notify"] = "INVALID ENTRY" return end
+      err = R.set_arrival(st, nil, {kind = "VFR", id = ap.id, rwy = ap.rwy, fpa = f})
+    end
+    if not err then fmsO["scratchpad"] = "" end
   end
   if err then fmsO["notify"] = err return end
   if other == false then fmsO["notify"] = "ARR N/A FOR RUNWAY" end
   selected(fmsO.id)
+end
+
+-- (2026-12-01) ARRIVALS' 6R as the CDU pressing it has it: ROUTE> the
+-- route's RTE page; "<fix> INTC>" the approach intercept (FCOM p.1405;
+-- FMSPG p.197-198): the modification with the fix the active waypoint and
+-- the approach course its intercept course, the RTE LEGS page shown
+function fmsFunctions.arrr6(fmsO, value)
+  use(fmsO.id)
+  local what, j, crs = arr_r6()
+  if what == "route" then
+    fmsFunctions.setpage(fmsO, "RTE" .. curNum)
+  elseif what == "intc" then
+    local st = st_cur()
+    local err = R.approach_intc(st, j, crs, {lat = simDR_latitude, lon = simDR_longitude})
+    if err then fmsO["notify"] = err return end
+    B747_fmc_route_changed()
+    fmsO.targetCustomFMC = true
+    fmsO.targetPage = st.num == 2 and "LEGS2" or "LEGS"
+    fmsO.targetpgNo = 1
+  end
 end
 
 -------------------------------------------------------------------------
