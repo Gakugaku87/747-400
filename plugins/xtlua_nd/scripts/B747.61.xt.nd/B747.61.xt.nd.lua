@@ -311,6 +311,31 @@ function decodeFlightPlan()
     transAlt=(type(d)=="string" and tonumber(d:match('"translvl"%s*:%s*"?(%d+)'))) or transAlt
   end
 end
+-- (2026-12-01; the MOD audit's 4-1) the route waypoints X-Plane's flight
+-- plan (xtlua/fms: the active route's) lacks, from the FMC
+-- (laminar/B747/fms/nd_wpts, B747.68.xt.fms.lua's B747_fmc_nd_line): a JSON
+-- array of [latitude, longitude, "identifier", kind], kind 1 a waypoint of
+-- the active route's modification, 2 one of the other, inactive route;
+-- decoded when the string changed (read with the symbols, every 0.2 s:
+-- another plugin's dataref gives the value of its read before), each kept
+-- as {latitude, longitude, identifier, makeIcon's type}; a string that
+-- does not decode: none (an error here would stop this plugin's modules)
+B747DR_nd_fms_wpts = find_dataref("laminar/B747/fms/nd_wpts")
+local routeWpts, lastWptsJSON={}, nil
+local function decodeRouteWpts()
+  local s=B747DR_nd_fms_wpts
+  if s==lastWptsJSON then return end
+  lastWptsJSON=s
+  routeWpts={}
+  if type(s)~="string" or string.len(s)<3 then return end
+  local ok, t=pcall(json.decode, s)
+  if not ok or type(t)~="table" then return end
+  for _, w in ipairs(t) do
+    if type(w)=="table" and type(w[1])=="number" and type(w[2])=="number" and type(w[3])=="string" and w[3]~="" then
+      routeWpts[#routeWpts+1]={w[1], w[2], w[3], w[4]==2 and 3012 or 3011}
+    end
+  end
+end
 -- (2026-11-05 review) these three's working values local: as globals each
 -- write went through the module's namespace (a Lua call), for every
 -- symbol in every newIcons, and getHeadingDifference's replaced the
@@ -458,6 +483,17 @@ function makeIcon(iconTextData,navtype,text,latitude,longitude,distance,routeInd
     -- (2026-11-04) PRED ETA-ALT's point: a green profile circle (FCOM
     -- p.1149, p.1359: MAP and MAP CTR)
     if map then icon, color=8, "green" end
+  elseif navtype==3011 or navtype==3012 then
+    -- (2026-12-01; the MOD audit's 4-1) a route waypoint X-Plane's flight
+    -- plan lacks (the FMC's laminar/B747/fms/nd_wpts), in MAP, MAP CTR and
+    -- PLAN as the route's: 3011 the modification's, the waypoint symbol and
+    -- its name in white (FCOM p.1251 (11.31.17): modified waypoints
+    -- display in white; FMSPG p.50 (2-38)'s figure: the modified route's
+    -- waypoints in their symbols with their names); 3012 the other,
+    -- inactive route's (the same figure has its waypoints' symbols and
+    -- names; their colour is in no source: white as the route's inactive
+    -- waypoints, FCOM p.1148 (10.40.40): estimate)
+    if map or mode==3 then icon, color=5, "white" end
   elseif bit_and(navtype,4)>0 then
     if map and (text==simDR_radio_nav03_ID or text==simDR_radio_nav04_ID) then
       icon, color=10, "green"
@@ -1165,6 +1201,21 @@ function newIcons()
       else
 	      makeIcon(iconTextDataFO,3005,fmsTable[n][8],fmsTable[n][5],fmsTable[n][6],distance,n)
       end
+    end
+  end
+  -- (2026-12-01; the MOD audit's 4-1) the waypoints of the active route's
+  -- modification and of the other route that X-Plane's flight plan lacks
+  -- (decodeRouteWpts), after the flight plan's: a name it has shown already
+  -- is left (makeIcon)
+  decodeRouteWpts()
+  for _,w in ipairs(routeWpts) do
+    local distance = getDistance(display_latitude_cpt,display_longitude_cpt,w[1],w[2])
+    if distance < ranges[simDR_range_dial_capt + 1] and (simDR_map_mode==2 or simDR_map_mode==4) then
+      makeIcon(iconTextDataCapt,w[4],w[3],w[1],w[2],distance)
+    end
+    distance = getDistance(display_latitude_fo,display_longitude_fo,w[1],w[2])
+    if distance < ranges[simDR_range_dial_fo + 1] and (backport_map_mode_copilot==2 or backport_map_mode_copilot==4) then
+      makeIcon(iconTextDataFO,w[4],w[3],w[1],w[2],distance)
     end
   end
   -- the FMC's altitude profile points (FCOM p.1149; 6-1/6-2 step 8d3): the

@@ -3417,7 +3417,11 @@ end
 --  - its lateral offset's lines beside it in the modification's white
 --    dashes (FCOM p.1298 (11.40.22): the offset route a white dashed line
 --    until executed or erased; p.1148 (10.40.40); FMSPG p.51 (2-39):
---    before, none until EXEC)
+--    before, none until EXEC);
+--  - the waypoints of the modification and of the other route that
+--    X-Plane's flight plan (the active route's) lacks, for the ND module's
+--    symbols (laminar/B747/fms/nd_wpts: FCOM p.1251 (11.31.17), FMSPG p.50
+--    (2-38): before, the lines' corners had no symbol and no name)
 B747DR_nd_line_n=find_dataref("laminar/B747/nd/line/n")
 B747DR_nd_line_lat=find_dataref("laminar/B747/nd/line/lat")
 B747DR_nd_line_lon=find_dataref("laminar/B747/nd/line/lon")
@@ -3505,6 +3509,67 @@ local ndLineT=-100
 -- change a turn made again)
 local ndLineCache,ndLineAge,ndLineGen={},{},0
 local ndLineOld={n=0,lat={},lon={},pen={}}
+-- (2026-12-01; the MOD audit's 4-1) the route waypoints for the ND module's
+-- symbols that X-Plane's flight plan, the active route's, lacks
+-- (laminar/B747/fms/nd_wpts, a JSON array of [latitude, longitude,
+-- "identifier", kind]; written when it changes): the waypoints of the
+-- active route's modification that are not the active route's (kind 1:
+-- FCOM p.1251 (11.31.17) "modified waypoints display in white"; FMSPG p.50
+-- (2-38)'s figure: the modified and the inactive routes' waypoints in their
+-- symbols with their names), then the other route's that are in neither
+-- (kind 2: the same figure; their colour is in no source: estimate, the ND
+-- module's). A conditional leg's end where the path model predicts it, as
+-- X-Plane's flight plan has the active route's; no hold's own (its fix is
+-- the leg before's), no missed approach's unless drawn, no airport nor
+-- runway (the ND module's airports, from X-Plane's flight plan: a
+-- modification's new runway has no symbol); at most ND_WPTS_MAX (the ND's
+-- 60 symbols a side)
+B747DR_fms_nd_wpts=find_dataref("laminar/B747/fms/nd_wpts")
+local ND_WPTS_MAX=60
+local ndWptsOld=nil
+local function nd_wpts_name(l) return (l.fix and l.fix.ident) or l.name or "" end
+-- the legs by their waypoints' names (for the route model's same_leg)
+local function nd_wpts_index(legs)
+  local by={}
+  for _,l in ipairs(legs) do
+    local id=nd_wpts_name(l)
+    local t=by[id]
+    if not t then t={} by[id]=t end
+    t[#t+1]=l
+  end
+  return by
+end
+-- `legs`' waypoints that `by` lacks into `out` (JSON rows) and into `by`
+local function nd_wpts_add(out,by,legs,shape,kind,shown)
+  local R=B747_route_model
+  for i,l in ipairs(legs) do
+    if #out>=ND_WPTS_MAX then return end
+    local id,at=nil,nil
+    local none=l.disc or l.pending or R.is_hold(l) or (l.missed and not (shown and shown(l)))
+    if none then
+      -- no waypoint of its own, or not drawn
+    elseif l.fix then
+      if l.fix.kind~="APT" and l.fix.kind~="RWY" then id,at=l.fix.ident,l.fix end
+    elseif l.name and l.name~="" then
+      local sh=shape and shape[i]
+      if sh and sh.at then id,at=l.name,sh.at end
+    end
+    if id then
+      local t=by[id]
+      local has=false
+      if t then
+        for _,a in ipairs(t) do
+          if R.same_leg(a,l) then has=true break end
+        end
+      end
+      if not has then
+        out[#out+1]=string.format('[%.5f,%.5f,"%s",%d]',at.lat,at.lon,(string.gsub(id,'["\\]','')),kind)
+        if not t then t={} by[id]=t end
+        t[#t+1]=l
+      end
+    end
+  end
+end
 function B747_fmc_nd_line()
   if not B747_nd_line_dirty and simDRTime-ndLineT<ND_LINE_S then return end
   B747_nd_line_dirty,ndLineT=false,simDRTime
@@ -3536,6 +3601,12 @@ function B747_fmc_nd_line()
     end
   end
   local m=st.active and st.mod or nil
+  -- (2026-12-01; the MOD audit's 4-1) the waypoints X-Plane's flight plan
+  -- (the active route's legs) lacks: the modification's, the other route's
+  local st2=B747_fmc_route2
+  local r2=st2.rte
+  local wpts,wptsBy={},nil
+  if (m and #m.legs>0) or #r2.legs>0 then wptsBy=nd_wpts_index(r.legs) end
   if m and #m.legs>0 then
     -- (2026-12-01; 4-5) the turns' speeds: the active route's predictions
     -- at the same legs (a modification's legs keep theirs as orig; a new
@@ -3559,7 +3630,8 @@ function B747_fmc_nd_line()
     end
     local mp=P.build(legs,from or B747_route_model.leg_from(m,1),{var=lnav_var,alt=simDR_pressureAlt1,
       kt=function(i) return B747_fmc_turn_kt_into(i,mpts) end,prev=B747_fmc_nd_line_prev_of()})
-    o.style,o.prev,o.shape,o.shown=D.MOD,nil,P.shape(mp,HOLD_SYMBOL_KT),shown_in(m.legs)
+    local mshape=P.shape(mp,HOLD_SYMBOL_KT)
+    o.style,o.prev,o.shape,o.shown=D.MOD,nil,mshape,shown_in(m.legs)
     o.kt=function(i) return B747_fmc_turn_kt(i,mpts) end
     D.route(mp,o,pts)
     -- (2026-12-01; 4-2) the modification's lateral offset: its lines
@@ -3578,6 +3650,7 @@ function B747_fmc_nd_line()
       D.route(off,o,pts)
     end
     o.kt=B747_fmc_turn_kt
+    nd_wpts_add(wpts,wptsBy,m.legs,mshape,1,B747_fms_missed_shown)
   end
   -- (2026-11-04) FIX INFO's radial lines; the circles, the fixes and the
   -- PRED points
@@ -3586,19 +3659,28 @@ function B747_fmc_nd_line()
   -- under these (its points first, as many as they leave); its turns at
   -- the speed now (no predictions of its own), in the air from its first
   -- waypoint (a copy has no legs passed: not from the origin; estimate)
-  local st2=B747_fmc_route2
-  local r2=st2.rte
   if #r2.legs>0 and #pts<D.MAXP then
     local kt2=math.max(B747_fmc_turn_kt(0),150)
     local p2=P.build(r2.legs,simDR_onGround==1 and B747_route_model.leg_from(r2,1) or nil,{var=lnav_var,alt=simDR_pressureAlt1,
       kt=function() return kt2 end})
     local under={}
+    local shape2=P.shape(p2,HOLD_SYMBOL_KT)
     o.style=st2.activating and D.ACTIVATING or D.INACTIVE
-    o.prev,o.shape,o.kt,o.shown=nil,P.shape(p2,HOLD_SYMBOL_KT),kt2,nil
+    o.prev,o.shape,o.kt,o.shown=nil,shape2,kt2,nil
     D.route(p2,o,under)
     for k=#under,D.MAXP-#pts+1,-1 do under[k]=nil end
     for _,p in ipairs(pts) do under[#under+1]=p end
     pts=under
+    -- (2026-12-01; 4-1) its waypoints that neither the active route nor
+    -- its modification has
+    nd_wpts_add(wpts,wptsBy,r2.legs,shape2,2,nil)
+  end
+  do
+    local s="["..table.concat(wpts,",").."]"
+    if s~=ndWptsOld then
+      B747DR_fms_nd_wpts=s
+      ndWptsOld=s
+    end
   end
   -- the turns this line used kept, the others until TURN_KEEP lines
   -- have gone without them (the model adds new ones to the cache)

@@ -7,6 +7,10 @@
 --      white dashes (FCOM p.1298 (11.40.22): a white dashed line until
 --      executed or erased, a dashed magenta line after; p.1148 (10.40.40);
 --      FMSPG p.51 (2-39)); before, none until EXEC;
+--  4-1 the waypoints X-Plane's flight plan lacks for the ND module's
+--      symbols (laminar/B747/fms/nd_wpts): the modification's new waypoints
+--      (FCOM p.1251 (11.31.17); FMSPG p.50 (2-38)) and the other route's
+--      own, no runway;
 --  4-5 the modification's line's turns at the active route's predictions of
 --      the same legs, not of the legs of the same numbers;
 --  4-4 a direct-to not yet executed drawn from where the airplane is now
@@ -15,6 +19,7 @@ B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("nd_mod_line")
 local xtlua = dofile("tests/lib/xtlua.lua")
 local PM = dofile("plugins/xtlua_keysystems/scripts/B747.68.xt.fms/B747.68.path_model.lua")
+local json = dofile("plugins/xtlua/scripts/B747.05.xt.simconfig/json/json.lua")
 
 local types = {["xtlua/loadtoFMS"] = "string", ["xtlua/fms"] = "string"}
 for _, cdu in ipairs({"cdu1", "cdu2"}) do
@@ -90,6 +95,7 @@ frames(1.2)
 local RW = {lat = 35.01, lon = 140.005}
 local ALPHA, BRAVO, CHARL, DELTA = {lat = 35.5, lon = 140.5}, {lat = 36.0, lon = 140.5}, {lat = 36.5, lon = 140.5},
     {lat = 37.0, lon = 140.5}
+local ZB001, ZB002 = {lat = 36.0, lon = 140.8264}, {lat = 35.95, lon = 140.7646}
 local c1 = PM.course(RW, ALPHA)
 rt:set("sim/flightmodel/failures/onground_any", 0)
 rt:set("laminar/B747/gear/air_ground/pri_gnd", 0)
@@ -134,9 +140,22 @@ local function east(piece)
     end
     return lo, hi
 end
+-- the waypoints for the ND module's symbols: the list decoded, the string
+local WPTS = "laminar/B747/fms/nd_wpts"
+local function wpts()
+    frames(1.5)
+    local s = rt:get(WPTS)
+    return json.decode(s), s
+end
+local function wpt(list, id)
+    for _, w in ipairs(list) do if w[3] == id then return w end end
+    return nil
+end
 
 local ps = pieces()
 T.check(#of(ps, ACTIVE) == 1 and #of(ps, MOD) == 0 and #of(ps, OFFSET) == 0, "ACT: the active route's line alone")
+local list, s = wpts()
+T.equal(s, "[]", "no modification, no other route: no waypoints beside X-Plane's flight plan's")
 
 -- 4-2: a pending OFFSET R10 (RTE page 1's 6R)
 key("func_key/fpln")
@@ -152,6 +171,7 @@ T.check(math.abs(lo) < 0.05 and math.abs(hi) < 0.05, string.format("the modifica
 lo, hi = east(mods[2] or mods[1])
 T.check(math.abs(lo - 10) < 0.1 and math.abs(hi - 10) < 0.1,
     string.format("its offset's line 10 NM right of it, white dashes (FCOM p.1298 (11.40.22), p.1148): %.2f..%.2f NM east", lo, hi))
+T.equal(rt:get(WPTS), "[]", "an offset adds no waypoint")
 -- the pending offset taken out again (L0): the modification stays, its
 -- line alone (s465's count of the line's points)
 local nR10 = rt:get("laminar/B747/nd/line/n")
@@ -198,12 +218,32 @@ frames(0.5)
 ps = pieces()
 T.check(st.rte.offset == nil and #of(ps, OFFSET) == 0 and #of(ps, MOD) == 0, "EXEC: no offset")
 
--- 4-5: a waypoint not in the active route into the modification at 2L:
--- ALPHA ZB001 (discontinuity) BRAVO CHARL DELTA
+-- 4-1: a pending approach at ZZBB (RNV09: ZB002, ZB001, RW09): its
+-- waypoints for the ND's symbols, not its runway (the ND module's airports)
+key("func_key/clb")              -- DEP ARR: ZZBB ARRIVALS in the air
+key("ls_key/R1")                 -- RNV09
+frames(0.5)
+T.check(st.mod ~= nil and st.mod.legs[#st.mod.legs].fix.kind == "RWY", "RNV09 selected: the modification ends at RW09")
+list, s = wpts()
+T.check(#list == 2 and wpt(list, "ZB002") ~= nil and wpt(list, "ZB001") ~= nil,
+    "the approach's waypoints ZB002 and ZB001, no runway: " .. s)
+key("ls_key/L6")                 -- ERASE
+frames(0.5)
+T.check(st.mod == nil, "ERASE")
+
+-- 4-1, 4-5: a waypoint not in the active route into the modification at
+-- 2L: ALPHA ZB001 (discontinuity) BRAVO CHARL DELTA
 key("func_key/legs")
 enter("ZB001", "L2")
 frames(0.5)
 T.check(st.mod ~= nil and st.mod.legs[2].fix.ident == "ZB001" and st.mod.legs[4].fix.ident == "BRAVO", "ZB001 at 2L: the modification")
+list, s = wpts()
+T.equal(#list, 1, "one waypoint X-Plane's flight plan lacks: " .. s)
+local w = wpt(list, "ZB001")
+T.check(w ~= nil and math.abs(w[1] - ZB001.lat) < 1e-4 and math.abs(w[2] - ZB001.lon) < 1e-4,
+    "ZB001 at its place for the ND's symbol (FCOM p.1251 (11.31.17): modified waypoints display in white)")
+T.equal(w and w[4], 1, "kind 1: the modification's")
+T.check(wpt(list, "ALPHA") == nil and wpt(list, "BRAVO") == nil, "not the active route's own (X-Plane's flight plan has them)")
 -- 4-5: the line's turns ask the speeds with the active route's predictions
 -- at the same legs (the modification's BRAVO is its leg 4, the active
 -- route's leg 2)
@@ -237,6 +277,36 @@ key("func_key/legs")
 key("ls_key/L6")                 -- ERASE
 frames(0.5)
 T.check(st.mod == nil, "ERASE")
+list, s = wpts()
+T.equal(s, "[]", "the modification erased: its waypoint gone")
+
+-- 4-1: RTE 2 with a waypoint of its own (CHARL is the active route's)
+key("func_key/fpln")
+key("ls_key/L6")                 -- <RTE 2
+enter("ZZAA", "L1")
+enter("ZZBB", "R1")
+key("func_key/next_pg")
+enter("CHARL", "R1")
+enter("ZB002", "R2")
+frames(0.5)
+local st2 = P.B747_fmc_route2
+T.check(#st2.rte.legs == 2 and st2.rte.legs[2].fix.ident == "ZB002", "RTE 2: CHARL ZB002")
+ps = pieces()
+T.check(#of(ps, INACTIVE) == 1, "its long cyan dashes (FCOM p.1148)")
+list, s = wpts()
+w = wpt(list, "ZB002")
+T.check(#list == 1 and w ~= nil and math.abs(w[1] - ZB002.lat) < 1e-4 and math.abs(w[2] - ZB002.lon) < 1e-4,
+    "RTE 2's own waypoint for the ND's symbol (FMSPG p.50 (2-38)'s figure): " .. s)
+T.equal(w and w[4], 2, "kind 2: the inactive route's")
+-- with a modification too: its waypoint first, each once
+key("func_key/legs")
+T.check(line(1):find("ACT RTE 1 LEGS"), "the LEGS key: the active route's: " .. line(1))
+enter("ZB002", "L2")
+frames(0.5)
+list, s = wpts()
+T.check(#list == 1 and list[1][3] == "ZB002" and list[1][4] == 1, "ZB002 in the modification and in RTE 2: once, the modification's: " .. s)
+key("ls_key/L6")                 -- ERASE
+frames(0.5)
 
 -- 4-4: a pending DIRECT TO CHARL from where the airplane is now
 key("func_key/legs")

@@ -193,6 +193,13 @@ B747DR_fms_fix_pred_text				= deferred_dataref("laminar/B747/fms/fix/pred_text",
 -- X-Plane's flight plan (xtlua/fms, from 1), 0 none. X-Plane keeps its
 -- displayed waypoint at or after its current one, its plan's last row now
 B747DR_fms_plan_ctr_row					= deferred_dataref("laminar/B747/fms/plan_ctr_row", "number")
+-- (2026-12-01; the MOD audit's 4-1) the route waypoints X-Plane's flight
+-- plan (the active route's) does not have, for the ND module's symbols: a
+-- JSON array of [latitude, longitude, "identifier", kind], kind 1 a
+-- waypoint of the active route's modification (FCOM p.1251 (11.31.17):
+-- modified waypoints display in white; FMSPG p.50 (2-38)), 2 one of the
+-- other, inactive route (its colour: estimate); written when it changes
+B747DR_fms_nd_wpts						= deferred_dataref("laminar/B747/fms/nd_wpts", "string")
 -- VNAV (6-1/6-2 step 9b): the FMC's vertical guidance for the AFDS and the
 -- A/T: valid (1: VNAV may engage), the phase (1 climb, 2 cruise, 3
 -- descent), the sub-mode asked for (1 VNAV SPD, 2 VNAV PTH), the target

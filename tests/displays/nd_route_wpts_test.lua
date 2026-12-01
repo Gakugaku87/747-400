@@ -1,0 +1,132 @@
+-- Run from the repository root with LuaJIT: luajit tests/displays/nd_route_wpts_test.lua
+-- (2026-12-01; the MOD audit's 4-1, the ND: notes/ATA-34-61-FMC.md)
+-- The ND module (plugins/xtlua_nd/scripts/B747.61.xt.nd/B747.61.xt.nd.lua)
+-- as XTLua runs it (tests/lib/xtlua.lua):
+--  - the route waypoints X-Plane's flight plan lacks, the FMC's
+--    laminar/B747/fms/nd_wpts ([latitude, longitude, "identifier", kind]):
+--    a waypoint of the active route's modification (kind 1) in the waypoint
+--    symbol (icon 5) with its name in white (FCOM p.1251 (11.31.17):
+--    modified waypoints display in white; FMSPG p.50 (2-38)'s figure), one
+--    of the other, inactive route (kind 2) the same (its colour: estimate),
+--    in MAP, MAP CTR and PLAN (FCOM p.1148 (10.40.40)), once by its name.
+local T = dofile("tests/lib/check.lua")("nd_route_wpts")
+local xtlua = dofile("tests/lib/xtlua.lua")
+
+local WPTS = "laminar/B747/fms/nd_wpts"
+-- X-Plane's flight plan (xtlua/fms: [5] latitude, [6] longitude, [8] the
+-- identifier): AAA behind, BBB 30 NM north (the active waypoint), CCC 60 NM
+local ROUTE = '[[0,512,0,0,34.9,140.0,"AAA","AAA",0,false],[0,512,0,0,35.5,140.0,"BBB","BBB",12000,true],'
+    .. '[0,512,0,0,36.0,140.0,"CCC","CCC",35000,false]]'
+local function start(opts)
+    local rt = xtlua.new(opts)
+    local nd = rt:load("plugins/xtlua_nd/scripts/B747.61.xt.nd/B747.61.xt.nd.lua")
+    rt:set("laminar/B747/debug/nd", -2)     -- the symbols, not the navigation data files (none here)
+    rt:set("sim/version/xplane_internal_version", 121000)             -- X-Plane 12: the F/O's own map mode
+    rt:set("sim/flightmodel/position/latitude", 35.0)
+    rt:set("sim/flightmodel/position/longitude", 140.0)
+    rt:set("sim/cockpit2/EFIS/map_mode", 2)
+    rt:set("sim/cockpit2/EFIS/map_mode_copilot", 2)
+    rt:set("laminar/B747/nd/mode/capt/sel_dial_pos", 2)               -- MAP
+    rt:set("laminar/B747/nd/mode/fo/sel_dial_pos", 2)
+    rt:set("laminar/B747/nd/range/capt/sel_dial_pos", 3)              -- 80 NM
+    rt:set("laminar/B747/nd/range/fo/sel_dial_pos", 1)                -- 20 NM
+    rt:set("laminar/B747/pfd/capt/irs", 1)
+    rt:set("laminar/B747/pfd/fo/irs", 1)
+    rt:set("laminar/B747/autopilot/ap_monitor/fmscurrentIndex", 2)
+    rt:set("xtlua/fms", ROUTE)
+    rt:callout("flight_start")
+    nd.ns.decodeFlightPlan()
+    return rt, nd
+end
+local function run(rt, seconds) for _ = 1, math.floor(seconds * 30 + 0.5) do rt:frame(1 / 30) end end
+-- the slot showing a name on a side ("capt", "fo"): its index, its text's
+-- colour and its symbol, or nil
+local function slot(rt, side, text)
+    local C = "laminar/B747/nd/" .. side .. "/text/"
+    for n = 0, 59 do
+        if rt:get(C .. "show", n) < 0.5 then return nil end
+        for _, c in ipairs({"whitetext", "bluetext", "redtext", "greentext"}) do
+            if rt:get(C .. c .. n) == text then return n, c, rt:get(C .. "icon", n) end
+        end
+    end
+    return nil
+end
+local function count(rt, side, text)
+    local C, k = "laminar/B747/nd/" .. side .. "/text/", 0
+    for n = 0, 59 do
+        if rt:get(C .. "show", n) < 0.5 then break end
+        for _, c in ipairs({"whitetext", "bluetext", "redtext", "greentext"}) do
+            if rt:get(C .. c .. n) == text then k = k + 1 end
+        end
+    end
+    return k
+end
+
+local rt = start()
+run(rt, 0.5)
+T.check(slot(rt, "capt", "BBB") ~= nil, "the flight plan's BBB as before")
+T.equal(slot(rt, "capt", "MODWP"), nil, "no modification's waypoint yet")
+
+-- the FMC's: MODWP 15 NM north-east (the modification's), RTE2W 45 NM
+-- north (the other route's), FARWP 200 NM away, BBB again (X-Plane's flight
+-- plan shows it already)
+rt:set(WPTS, '[[35.2,140.15,"MODWP",1],[35.75,140.0,"RTE2W",2],[38.3,140.0,"FARWP",1],[35.5,140.0,"BBB",1]]')
+run(rt, 0.5)
+local n, c, icon = slot(rt, "capt", "MODWP")
+T.check(n ~= nil, "MAP: the modification's waypoint drawn (before: none, the white dashes' corner alone)")
+T.equal(c, "whitetext", "its name in white (FCOM p.1251 (11.31.17): modified waypoints display in white)")
+T.equal(icon, 5, "in the waypoint symbol (icon 5: FMSPG p.50 (2-38)'s figure)")
+n, c, icon = slot(rt, "capt", "RTE2W")
+T.check(n ~= nil and c == "whitetext" and icon == 5, "the other route's waypoint: the waypoint symbol and its name (white: estimate)")
+T.equal(slot(rt, "capt", "FARWP"), nil, "beyond the range: none")
+T.equal(count(rt, "capt", "BBB"), 1, "a name the flight plan shows already: once")
+local _, cb = slot(rt, "capt", "BBB")
+T.equal(cb, "redtext", "the flight plan's own (the active waypoint, magenta)")
+T.check(slot(rt, "fo", "MODWP") ~= nil, "the F/O's ND at 20 NM: the modification's waypoint 15 NM away")
+T.equal(slot(rt, "fo", "RTE2W"), nil, "not the one 45 NM away")
+-- the first slots' route data lines stay the flight plan's
+T.equal(rt:get("laminar/B747/nd/capt/text/rdata_color", n), 0, "no route data on it (not X-Plane's flight plan's)")
+
+-- MAP CTR, PLAN (FCOM p.1148: the route's waypoints in MAP, MAP CTR and
+-- PLAN); not VOR
+rt:set("laminar/B747/nd/capt/centred", 1)
+run(rt, 0.5)
+T.check(slot(rt, "capt", "MODWP") ~= nil, "MAP CTR: drawn")
+rt:set("laminar/B747/nd/capt/centred", 0)
+rt:set("laminar/B747/nd/mode/capt/sel_dial_pos", 3)                   -- PLN
+rt:set("sim/cockpit2/EFIS/map_mode", 4)
+run(rt, 0.5)
+T.check(slot(rt, "capt", "MODWP") ~= nil and slot(rt, "capt", "RTE2W") ~= nil, "PLAN: both drawn")
+rt:set("laminar/B747/nd/mode/capt/sel_dial_pos", 1)                   -- VOR
+rt:set("sim/cockpit2/EFIS/map_mode", 1)
+run(rt, 0.5)
+T.equal(slot(rt, "capt", "MODWP"), nil, "VOR: none")
+rt:set("laminar/B747/nd/mode/capt/sel_dial_pos", 2)
+rt:set("sim/cockpit2/EFIS/map_mode", 2)
+
+-- the list emptied (ERASE, EXEC): gone; a string that does not decode or
+-- an entry of another shape: none, the module still running
+rt:set(WPTS, "[]")
+run(rt, 0.5)
+T.equal(slot(rt, "capt", "MODWP"), nil, "the list empty: gone")
+T.check(slot(rt, "capt", "BBB") ~= nil, "the flight plan's stay")
+rt:set(WPTS, '[[35.2,140.15,"MODWP",1],[35.3,')
+run(rt, 0.5)
+T.equal(slot(rt, "capt", "MODWP"), nil, "a string that does not decode: none")
+rt:set(WPTS, '[[35.2,"x","BAD01",1],[35.2,140.15,7,1],7,[35.25,140.1,"GOOD1",1]]')
+run(rt, 0.5)
+T.check(slot(rt, "capt", "GOOD1") ~= nil and slot(rt, "capt", "BAD01") == nil, "entries of another shape left out, the others drawn")
+T.check(slot(rt, "capt", "BBB") ~= nil, "the module still running")
+
+-- as XTLua reads another plugin's string (a read gives the value of the
+-- read before): drawn by the second pass of the symbols
+local rl = start{lagged = {WPTS}}
+run(rl, 0.5)
+rl:set(WPTS, '[[35.2,140.15,"MODWP",1]]')
+run(rl, 0.7)
+T.check(slot(rl, "capt", "MODWP") ~= nil, "the FMC's string read a pass late: drawn")
+rl:set(WPTS, "[]")
+run(rl, 0.7)
+T.equal(slot(rl, "capt", "MODWP"), nil, "and gone")
+
+T.done()
