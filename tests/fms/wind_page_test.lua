@@ -177,7 +177,9 @@ local function legs_row(proc)
         if l.fix and l.fix.ident == "ZZV" and l.proc == proc then return math.ceil(i / 5), (i - 1) % 5 + 1 end
     end
 end
-for _, c in ipairs({{"STAR", "FL135$", "FL135 above the transition level"}, {"SID", "/13500$", "13500 below TRANS ALT"}}) do
+-- (2026-12-01, MOD audit group 6) the altitude in the LEGS field's
+-- columns 19-23, column 24 blank without A or B (FCOM p.1330)
+for _, c in ipairs({{"STAR", "/FL135 $", "FL135 above the transition level"}, {"SID", "/13500 $", "13500 below TRANS ALT"}}) do
     local page, row = legs_row(c[1])
     key("func_key/legs")
     for _ = 2, page do key("func_key/next_pg") end

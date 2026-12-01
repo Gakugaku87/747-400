@@ -764,7 +764,7 @@ GPS・IRS の EICAS は各担当（FCOM p.1429–1430）。
   - オフセットが終わったら、次の脚（元の経路）へ切込んで戻る（戻り方は推定：資料に無い）。
   - PROGRESS 2 の XTK ERROR はオフセットの線から。
 - RTE ページ：空中でオフセットのかかる脚の上なら、全ページの 6R に OFFSET（6L の上の線の右端に小字の OFFSET、値は R20・L5、無ければダッシュ：FCOM p.1298 の図）。1 ページ目では PERF INIT>・TAKEOFF> の代わり（推定）。
-- ND：X-Plane の線は 1 本なので、元の経路（マゼンタの実線）だけを描く。オフセットの線（修正中は白の破線、実行後はマゼンタの破線：FCOM p.1298）は描かない。
+- ND：X-Plane の線は 1 本なので、元の経路（マゼンタの実線）だけを描く。オフセットの線（修正中は白の破線、実行後はマゼンタの破線：FCOM p.1298）は描かない。（2026-12-01 追記：古い記述。実行後のマゼンタの破線は §132 の自前の線から描いている。修正中の白の破線も §196 から描く。）
 - 前の LNAV のオフセット（`lnoffs` と `laminar/B747/autopilot/lnav/xtk_target`）は、どのページからも使われていない（段 6c から効かない）。そのまま残す。
 - 試験：新しい `tests/fms/lnav_offset_test.lua`（16 件：R5 で右へ回り 150 秒以内に捕捉、25° まで、経路の 5 nm 右、角の二等分線で順送り、5 nm 手前で END OF OFFSET、オフセットの終わりで消えて D へ戻る、40 nm のオフセットで B を線から 21 nm を超えて順送り）、`path_model_test.lua`（126 件：オフセットの線と角、wide）、`route_model_test.lua`（199 件：かかる脚の範囲、入力と消え方）、`rte_pages_test.lua`（63 件：空中の 6R の OFFSET、R20・L0・X5・DELETE、地上では出ない）、`lnav_glue_test.lua`（24 件：R5 で XTK が 4 nm 左、右へのバンク、OFST 灯、L0 で戻る）。試験用の機体（`tests/lib/lnav_sim.lua`）が LNAV の経路を変える関数を受ける。
 - X-Plane：新しい `s93_offset` 25/25（RJAA→XAC の脚の上で LNAV、空中の RTE の 6R に OFFSET と小字の見出し、R5 で EXEC：XTK がオフセットの線から 5.1 nm 左、右へのバンクの指令、OFST 灯、オフセットの線を捕まえて XAC の角を 0.14 nm 以内で回り、SPENS の横（経路の終わり）の手前で END OF OFFSET、DIRECT TO SPENS で OFST 灯が消え、RTE の OFFSET はダッシュ、SPENS へ直行。CDU と ND の写真：RTE の OFFSET R5、ND は元の経路の線で機体はその 5 nm 右）、`s86_rte_pages` 19/19、`s90_lnav` 30/30、`s89_route_sync` 26/26。Lua の誤りなし。初めの 2 回の `s93` の不合格は、シナリオの作り（LEGS を出さずに現用点を待った）と、DIRECT TO の脚にオフセットを入れられなかったこと（直した）。
@@ -885,7 +885,7 @@ GPS・IRS の EICAS は各担当（FCOM p.1429–1430）。
   - LEGS キー・NEXT PAGE・PREV PAGE：表示したページの最初の点が中心（FMSPG p.124）。ページに点が無ければ（経路の終わりの破線だけのページ）、中心は動かない（推定）。NEXT は最後のページで 1 ページ目へ（前と同じ）。6L の <RTE x LEGS では中心を動かさない。
   - ND を PLN にしたとき（`B747_cdu_plan_ctr_update`、毎フレーム）：その CDU に LEGS が出ていれば、そのページの最初の点（推定。副操縦士の側でも中心を動かす）。中心がまだ無ければ、アクティブな経路の最初の点。
   - 中心の点が通過や削除で消えたら、その位置からの次の点（推定）。修正（MOD）の写しや、修正が消えたあとは同じ点（経路のモデルの `same_leg` を外に出した）。
-- X-Plane の行（`B747.68.xt.fms.lua` の `B747_fmc_plan_ctr_sync`、`after_physics` で `B747_fmc_route_sync` の次）：中心の脚の行（`routeMap.row`）。MOD やもう一つの経路の中心では、X-Plane の計画（アクティブな経路）にある同じ点の行を使い、無ければそのまま。進入復行の脚と、終点を予測していない条件の脚には行が無い（§22：X-Plane の計画に書かない）ので、それを中心にしても ND の PLAN の中心は前の点のまま（違い）。ND のどちらかが PLN で、ブリッジがあり、最後に流した計画を X-Plane が持っているときだけ書く。違うときだけ書き、同じ値の書き直しは 1 秒あける。
+- X-Plane の行（`B747.68.xt.fms.lua` の `B747_fmc_plan_ctr_sync`、`after_physics` で `B747_fmc_route_sync` の次）：中心の脚の行（`routeMap.row`）。MOD やもう一つの経路の中心では、X-Plane の計画（アクティブな経路）にある同じ点の行を使い、無ければそのまま。進入復行の脚と、終点を予測していない条件の脚には行が無い（§22：X-Plane の計画に書かない）ので、それを中心にしても ND の PLAN の中心は前の点のまま（違い。2026-12-01 の §196 から、中心の点の位置を `laminar/B747/fms/plan_ctr_pos` で渡すので、修正やもう一つの経路だけの点、進入復行の点でも中心が動く）。ND のどちらかが PLN で、ブリッジがあり、最後に流した計画を X-Plane が持っているときだけ書く。違うときだけ書き、同じ値の書き直しは 1 秒あける。
 - 試験：新しい `tests/fms/legs_plan_ctr_test.lua`（63 件：MAP では前のまま・X-Plane に書かない、副操縦士の PLN で現用の経路の最初の点、機長の PLN で表示中のページの最初の点、PREV で 1 ページ目、9 桁目の <CTR>・STEP>・17 桁目までの区切り線・小字の MAP CTR、右の CDU はそのまま、STEP で次の点と表示中の行、ページ送り、最後の点、NEXT と LEGS キー、制限つきの <CTR>、block の制約、両席の PLN で 1 つの中心と右の STEP、機長の MAP、空中で右の CDU から ACTIVATE と EXEC、DIRECT TO の INTC CRS と修正の中の中心、ERASE、現用点の順送り）。`tests/run.sh` は 120 ファイルとも合格。
 - X-Plane（2026-10-29）：新しい `s111_legs_plan_ctr`（s110 と同じ EDDM 26R の進入路の上、EDDF 25C から EDDM・ILS26R を EXEC）。1 回目 46/47：この経路は 5 点（FI26R・RW26R・D261A・(1900)・MIQ）で 2 ページ目が終わりの破線だけになり、NEXT で中心が動かないのを作りどおりと確かめた（シナリオの期待の誤り。点の無いページの扱いを推定として書いた）。2 回目 51/51：MAP では <CTR> も STEP> も無い、機長の ND を PLN にすると X-Plane の地図が PLN、`FI26R   <CTR>     /5000A`・STEP>・17 桁目までの区切り線と小字の MAP CTR、表示中の点は現用点の行 4、STEP で RW26R と行 5、もう一度の STEP で進入復行の D261A（行は 5 のまま）、NEXT で 2 ページ目（中心は動かない）、PREV と LEGS キーで FI26R と行 4、副操縦士の ND を PLN にして右の CDU にも <CTR> と STEP>、右の STEP で両方の CDU の <CTR> が RW26R へ、ND を MAP に戻すと STEP> が消える。ND の写真で、PLAN の中心が FI26R、STEP の後は RW26R に移り、点の記号と X-Plane の地図の経路の線がそろうことを確かめた。CDU の写真は FCOM p.1330 の図の配置。`s87_legs_pages` 29/29、`s89_route_sync` 26/26、`s95_abeam` 26/26、`s97_rte2` 31/31、`s110_nd_map_ctr` 45/45、`s70_nd_airports` 39/39。Lua の誤りなし。
 
@@ -3747,3 +3747,418 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
     - 1 回目はシナリオの誤りで止まった：AKAGI の次が経路の切れ目なので、2L から点を写せない。ATMUG を名前で入れる形に直した。
   - `s131` 21/0、`s95` 26/0、`s87` 29/0、`s306` 2/0。XTLua の誤りは無い。
 
+## 193. 経路の CDU のページの変更（MOD）の直し（2026-12-01：MOD 監査の組 1。利用者の決定「全部かまして」。worktree `D:/b747_mod_g1`）
+
+- きっかけ：§192 の後の監査（`D:\b747_review\mod_audit\findings.md` の組 1）。7 項目とも資料とコードで確かめ、全部直した。
+
+- 1-5 ACTIVATE の後の ERASE（`rte.lua`、`legs.lua`）：
+  - 有効化の保留中も、RTE と LEGS の 6L を <ERASE にした。押すと有効化が消える。
+  - 資料：FMSPG p.92 (3.2-32)（ACTIVATE の後に 6L が ERASE になり、ERASE は保留中の有効化を消す）、p.120 (3.3-11) の NOTE。FCOM には記述が無い。
+  - LEGS のページの ERASE は、そのページの経路を消す（`st_of` に LEGS と LEGS2 を足した）。
+  - RTE 1 の変更と RTE 2 の有効化が同時に保留されているときは、押したページの経路の分だけを消す（**推定**。EXEC が経路ごとなのに合わせた）。
+
+- 1-1 MOD RTE DATA（`rtedata.lua`、`wind.lua`）：
+  - 資料：
+    - FMSPG p.120 (3.3-11)、FCOM p.1360 (11.42.16)：RTE DATA は LEGS の各点のデータ。
+    - FMSPG p.147、p.125。
+    - ATA34_2 p.578 (34-61 p.152)：ERASE はすべての MOD のページに出る。
+  - 直す前は、実行中の経路の予測を行番号で当てていた（DIRECT TO DELTA で DELTA の行が `0000z/40.0`、変更後の経路では `0019z/35.7`）。
+  - 直し：
+    - 各行は変更後の経路の予測（`B747_fms_mod_preds`）。計算中は `----z`・`---.-`（形は**推定**）。E/D の後は出さない。
+    - 6L の <ERASE は、109 の配置（右は LEGS>）でも出す。570 では <LEGS の代わり。
+    - 1R〜5R と WIND ページは、表示中の経路の点を使う。入力は両方の経路の同じ脚（`orig`）に入れ、変更にしか無い点は変更だけに入れる（**推定**：変更中の WIND ページについて資料は何も書いていない）。RTE DATA> は同じ行へ戻る。
+
+- 1-7 HOLD と RTE DATA の ERASE（`hold.lua`、`rtedata.lua`）：
+  - ほかのページと同じ `rteerase` にした（経路・VNAV・ENG OUT・RTA の変更を全部消す）。資料：FMSPG p.160 (3.4-31)、p.132、p.182、ATA34_2 p.553、p.578。
+  - 直す前は、ENG OUT の変更が残り、EXEC の灯が点いたままだった。
+  - HOLD のページは、ERASE の後に同じホールドのページを出す（FCOM p.1418 項目 6 の NEXT HOLD）。そのホールドが変更と一緒に消えたときは、RTE LEGS のページへ戻る（FMSPG p.160）。
+
+- 1-6 MOD LEGS の 6R（`legs.lua`）：
+  - 実行中の経路の変更でも、6R に RTE DATA> を出す（ATA34_2 p.577 (34-61 p.151)）。DIRECT TO の INTC CRS と PLN の STEP> の方が優先。
+  - ACTIVATE の後（EXEC の前）の 6R は空白のまま（FCOM p.1332 項目 8 は、EXEC の後と読んだ）。
+
+- 1-2 RTE LEGS HOLD AT（`legs.lua`）：LEGS のページと同じ予測を出す（FCOM p.1414 (11.43.26) の図）。
+
+- 1-3 MOD RTE HOLD（`hold.lua`）：
+  - FIX ETA と HOLD AVAIL は、表示中の経路の予測から出す（変更中は変更後の経路の予測、計算中は破線）。資料：FMSPG p.158 (3.4-29) の図、p.147、p.125。
+  - 直す前は、HOLD AT の直後は EXEC まで `----.-` と `-+--` だった。DIRECT TO の保留中は、実行中の経路の FIX ETA を出していた。
+
+- 1-4 SPD/TGT ALT（`hold.lua`、`legs.lua` の `B747_cdu_legs_spd_alt`）：
+  - 資料：FCOM p.1418 (11.43.30) 項目 7、p.1415 の図（`272/19000` が小さい字）、FMSPG p.161 (3.4-32)、p.223。
+  - 制限は今までどおり大きい字。予測は、ホールドの LEGS の行と同じ形で小さい字。
+  - 制限が無く、ホールドの点が予測の巡航に無いときは破線。巡航の判定は、T/C の後、T/D の前、CRZ ALT から 500 ft 以内（**推定**）。
+  - 速さは、その点での FMC の予測の速さ（ホールド用の速さではない：**推定**）。
+  - 制限の高度の書き方は、LEGS の行と同じ（降下では遷移レベル）。
+
+- 試験（LuaJIT）：
+  - 新しい `erase_activation_test`（28 件）、`rtedata_mod_test`（38 件）、`erase_all_test`（22 件）、`hold_mod_preds_test`（41 件）。
+  - 直す前のコードでは、それぞれ 14、16＋4、5、3＋5＋7 件が落ちる。
+  - 全体は 336 本・23,202 件で、失敗 0。
+
+- X-Plane のシナリオ（結果は下の X-Plane の項）：
+  - s443（1-1、1-6）：副操縦士の CDU で DIRECT TO を入れ、機長の CDU の MOD RTE 1 DATA を見る。
+  - s444（1-5）。
+  - s445（1-7）：ENG OUT> と HOLD AT ATMUG を保留して、HOLD の ERASE。
+  - s446（1-2〜1-4）：1R の予測が出るかは高度によるので、そのチェックは warn。空中開始の後に 500 ft 以上ずれていれば、破線が正しい。
+
+- 気づいたこと（直していない）：FMSPG p.158 と FCOM p.1415 の PPOS ホールドの図は HOLD AVAIL が空白。今のコードは、HM のホールドなら値か `-+--` を出す。
+- X-Plane（2026-12-01 19 時〜12-02 2 時半。組 1〜6 をまとめた枝を確かめ用の写し `Aircraft/747-400-integ` に出し、3D 一式を重ねて回した。A330 のセッションから借りた）：
+  - `s443` 19/0、`s444` 21/0、`s445` 18/0、`s446` 20/0。
+  - `s446` の 1 回目は 19/1。組 6 の欄の桁（接尾の無い 24 桁は空白）に、期待値が合っていなかった。直した。
+
+## 194. 変更（MOD）まわりの監査の組 2：VNAV のページ、RTA、PROGRESS、ENG OUT（2026-12-01：§192 の後の監査、`D:\b747_review\mod_audit\findings.md` の組 2。利用者の決定「全部かまして」。worktree `D:/b747_mod_g2`）
+
+- 2-1 CLB DIR・DES DIR・1R の DELETE の後の MOD のページ（中）：
+  - 違い：
+    - CLB DIR> の後の MOD CLB の 1R が、実行中の経路の次の制限のままだった（2,000 ft・MCP 20,000 で `AT ZZV 230/3000A`。その高度は変更で消えている）。6R の CLB DIR> も残った。DES DIR> も同じ作り。
+    - 1R の DELETE の後は、題が ACT のまま 6L に ERASE が出た。
+    - 1R の DELETE が、実行中の経路の番号で変更中の経路の脚を消していた。別のページの変更で脚が 1 つずれていると、ZZV でなく ALPHA の 12000A が消えた。
+  - 資料：
+    - FCOM p.1238 (11.31.4)：経路か性能の変更で、題に MOD、6L に ERASE、EXEC の灯。
+    - FCOM p.1329 (11.41.5)：CLB DIR は、今の高度と、MCP 高度・CRZ ALT の低い方との間の高度の制限を消す。
+    - FCOM p.1393 (11.43.5)：DES DIR は、今の高度と MCP 高度の間の高度の制限を消す。
+  - 直し：
+    - 6R を押すか 1R を DELETE したページ（`vnavMod = {kind, pg}`、`B747_fms_vnav_page_mod(pg)`）は MOD。
+    - そのページの 1R・E/D AT・ERROR は、変更後の経路とその予測から作る（`B747_fms_vnav_wpts(mod)`、`B747_fms_mod_preds`）。予測を作っている間は、FMC の段階で選ぶ。
+    - 6R は、変更後の経路の制限から作る（`B747_fms_vnav_prompt(pg, mod)`）。
+    - 1R の DELETE は、変更中の経路の同じ脚（`orig`）を消し、ページを MOD にする。変更中の経路に同じ脚が無いとき（DIRECT TO で飛ばした）は INVALID DELETE（**推定**）。
+  - 別のページ（LEGS など）の経路の変更だけのときは、今までどおり ACT で、実行中の経路の値（資料が無い）。
+
+- 2-2 RTA の変更中の 6L（中）：
+  - 違い：CRZ のページの 6L が `<RTA PROGRESS` のままだった。
+  - 資料：FCOM p.1354 (11.42.10) の 3（変更が無ければ RTA PROGRESS、保留中なら ERASE）、FMSPG p.132 (3.4-3)。
+  - 直し：VNAV のページの 6L は、経路・ENG OUT に加えて RTA の変更でも ERASE。CLB と DES も同じ（**推定**：RTA については資料が無い）。
+
+- 2-3 ENG OUT・ALL ENG の保留中の予測（中）：
+  - 違い：
+    - ENG OUT> の MOD E/O LRC CRZ の ETA/FUEL が、全エンジンの値だった。
+    - ALL ENG> の保留中は逆に、全エンジンのページにエンジン不作動の値が出た。
+  - 資料：
+    - FCOM p.1350 (11.42.6) の 11：「commands engine out performance calculations」「The modified page displays engine out performance limitations」。
+    - FMSPG p.115 (3.3-6)。
+    - MOD のページの ETA/FUEL を直接書いた文は無い。
+  - 直し（**推定**：EXEC で有効になる状態の予測）：
+    - `B747_fms_eo_mod_preds` を、実行中の経路に沿って作る。
+      - ENG OUT：その基数と MOD のページの速さ。CRZ ALT はエンジン不作動の最大高度まで（EXEC が下げるのと同じ）。RTA は無し（EXEC が終わらせる：FCOM p.1269）。
+      - ALL ENG：全エンジン。
+    - 実行中の予測と一緒に作り、変更（種類・基数・速さ）が変わればその場で作り直す。
+    - `B747_fms_schedules` と `B747_fms_pred_input` は、`B747_fms_eo_pred_state` で状態を読む。
+    - 使うのは CRZ の 3R と、MOD E/O CLB の ERROR・1R の DELETE だけ。VNAV・ND には使わない。作っている間の 3R は空白。
+  - 2R の TO T/D と STEP TO は、実行中の予測のまま。
+
+- 2-4 ALL ENG の保留中の MOD CRZ の 3L（低）：EPR を空白に（FMSPG p.132 (3.4-3)：MOD の間は空白）。
+
+- 2-5 CLB と DES の 4L の見出し（中）：
+  - `SPD REST` を `SPD RESTR` に（FCOM p.1327・p.1328・p.1390〜1392 の図と本文、FMSPG p.114・p.187）。
+  - GE の FPA V/B V/S の桁は変えない。
+
+- 2-6 RTA PROGRESS の MAX SPD（中）：
+  - 3L から 5L に（FCOM p.1383 (11.42.39) の図は破線のすぐ上。FMSPG p.181）。
+  - キーの表は 3 台の CDU で 1 つなので、PROGRESS 1 は描くたびに 5L・5R を消し、PROGRESS 2 は <USE と USE> を描くたびに入れ直す。
+
+- 2-7 RTA PROGRESS の ALT/ETA（低）：
+  - 経路の変更中は、変更後の経路の予測でその FIX の値を出す（`B747_fms_rta_leg(fix, st.mod)`）。作っている間は空白。
+  - 資料：FCOM p.1383（FIX は「active or pending active route」の点）、p.1384。
+  - どちらの経路の予測かは資料に無く、PROGRESS の MOD（FCOM p.1372 (11.42.28)）に合わせた（**推定**）。
+  - RTA の速さの計算は、実行中の経路のまま。
+
+- 2-8 PROGRESS 1 の LAST の高度（中）：
+  - 点を過ぎたときの気圧高度と、降下中だったかを覚え、8〜12 桁に出す（FCOM p.1371 (11.42.27) の図 `CYN    FL244 1332Z  53.8`、p.1374 (11.42.30)）。
+  - 遷移高度より上は FLXXX。降下中に過ぎた点は TRANS LVL で決める。
+  - 下は 10 ft 単位（**推定**）。過ぎる前は空白。
+
+- 試験：
+  - 新しい `mod_vnav_test`（63 件）と `progress_last_test`（9 件）。
+  - `rta_pages_test` に 23 件（MAX SPD の確かめを 3L から 5L に）、`vnav_pages_test` に 3 件。
+  - 全体 334 本・23,173 件、すべて通る。
+
+- X-Plane のシナリオ（結果は下）：
+  - `s450`：CLB DIR と 1R の DELETE、SPD RESTR。
+  - `s451`：DES DIR。1R の変化は snapshot の比較でしか見ていない。
+  - `s452`：RTA の MAX SPD 5L、ERASE、ALT/ETA。
+  - `s453`：ENG OUT・ALL ENG の ETA/FUEL と EPR。
+  - `s454`：LAST の高度。
+  - `s158`：MAX SPD の確かめを 5L に直した。
+
+- 決めないもの：
+  - 別のページの経路の変更だけのとき、VNAV のページを MOD にするか。
+  - DES NOW> を押した後の 6R。
+  - ENG OUT の MOD のページの TO T/D と STEP TO を、保留中の予測で出すか。
+- X-Plane（同じ回）：`s450` 23/0、`s451` 22/0、`s452` 22/0、`s453` 13/0、`s454` 8/0、`s158` 26/0。
+  - `s451` の 1 回目は、VNAV が巡航で入らず止まった。空中で始めた後に FL300 のわずか下で水平になり、FMC の段階が上昇のままだった（巡航は CRZ ALT の 50 ft 下から）。FLCH で FL300 に乗せ、段階 2 を待ってから VNAV を入れるようにした。同じ所から始める `s144`（1 回目は 29,944 ft で VNAV を入れて 28/2）と `s146` にも、段階 2 を待つ手順を足した。
+  - X-Plane で見つけた前からの誤り（直した）：DES DIR の後の MOD DES に DES DIR> が残った。FCOM p.1393 (11.43.5) の条件（機体と E/D の間の高度の制限）に、E/D の滑走路の脚が数えられていた。RJBB の CIFP では RW06L が 63 ft で、E/D（滑走路端の標高 + 50）の 59 ft より 4 ft 高い。E/D の脚とその先（進入復行）を数えないようにした。`mod_vnav_test` +5（滑走路の脚を E/D の 4 ft 上にした再現。直す前は落ちる）。`s451` に 6R が空きの確かめを足し、直した後は `<ERASE` だけ。
+
+## 195. 変更（MOD）の監査の組 3：ATC の送信文、IRS PROGRESS、WIND DATA LOAD、PPOS ホールド（2026-12-01：§192 の後の監査。利用者の「全部かまして」。worktree `D:/b747_mod_g3`）
+
+- きっかけ：§192 の後の監査（`D:\b747_review\mod_audit\findings.md` の組 3）。4 件とも、コードと資料で確かめてから直した。
+
+- 3-1【高】ATC の報告と緊急報告が、変更中の経路を読んでいた。
+  - 資料：
+    - FMSPG p.329 (8-60)：CONFIRM ASSIGNED ROUTE の経路は「the active route」。
+    - FMSPG p.330 (8-61)・p.334 (8-65)・p.343 (8-74)：DEVIATING は、実行中のオフセットのときだけ付ける。
+    - FMSPG p.336 (8-67)：位置の入力は、実行中の経路の点。
+    - FMSPG p.348 (8-79)：DIVERT TO の既定は実行中の経路の目的地で、経路のデータも実行中の経路。
+    - REQUEST RTE 1 だけは、変更中の経路（provisional）を使う（p.317 (8-48)）。
+  - 直す前：
+    - OFFSET R10 を実行する前に POS REPORT を送ると、DEVIATING R10NM が付いた。
+    - オフセットの実行中に DIRECT TO を保留すると、DEVIATING が消えた。
+    - CONFIRM ASSIGNED ROUTE・RTE REPORT・緊急報告の経路が、変更中の経路だった。DIVERT TO の既定も、変更中の目的地だった。
+  - 直し（`B747.68.xt.fms.lua`）：
+    - `B747_fms_atc_route_text(n, active)` に引数を足した。報告の文脈（`B747_fms_report_ctx`）は、実行中の経路とそのオフセット（`st.rte.offset`）を使う。
+    - POS REPORT のオフセットと、緊急報告の目的地も `st.rte` から取る。REQUEST の経路は今までどおり。
+    - ATC REPORT の位置の入力の確かめ（`atc/B744.fms.pages.atcreport.lua` の `in_route`）も、実行中の経路にした。監査の一覧に無かった、同じ種類の誤り。
+  - 変えていないもの：REQUEST の DEP/ARR の既定と、手順の確かめ（`B747_fms_atc_deparr_default`・`B747_fms_atc_proc_check`）は、表示中の経路のまま。どちらも REQUEST の側で、実行中の経路で DEPARTURES・ARRIVALS を選ぶと変更になるため。
+
+- 3-2【高】IRS PROGRESS（両方の FMC の故障時）で、保留中の変更が TO・NEXT・XTK・DTK を動かしていた。
+  - 資料：
+    - FCOM p.1425 (11.50.5)、p.1426 (11.50.6)。
+    - FMSPG p.250 (5-13)：TO は経路の現用の脚。MOD になるのは 4L だけ（「the predicted data is relative to the modified flight plan」）。
+    - FMSPG p.251 (5-14)：XTK は実行中の経路から。ENROUTE WPT は実行中の経路の点で、それ以外は DIR TO ALTERNATE。
+  - 直す前：
+    - IRS LEGS の変更を実行する前に、TO・NEXT・XTK・DTK が変更中の経路のものに変わった（CCC への直行を保留すると、TO が CCC、XTK が 0）。
+    - ENROUTE WPT は、変更中の経路の点しか受け付けなかった。
+  - 直し（`B747.68.altn_nav_model.lua`）：
+    - `M.progress` を、脚の上の位置（`on_leg`）と経路に沿った距離（`along_route`）に分けた。
+    - TO・NEXT・XTK・DTK と ENROUTE WPT の距離は、実行中の経路から出す。4L の DEST だけは、変更中は題を MOD にし、変更後の経路に沿った距離を出す。
+    - `M.set_alternate` は、実行中の経路の点を受け付ける。
+    - 実行中の経路に脚が無く、変更にだけ脚があるときは、4L の MOD だけを出す。ページ（`altnnav.lua`）は変えていない。
+
+- 3-3【中】WIND DATA LOAD が、既にある変更の脚に、実行中の経路の脚の番号で風を入れていた。
+  - 資料：FCOM p.1364 (11.42.20)。LOAD は経路に風を入れ、変更になる。既に変更があるときの扱いは資料に無い。
+  - 直す前：アップリンクの点を実行中の経路の脚の番号で探し、その番号のまま変更の脚に入れていた。変更が既にあると（DIRECT TO の保留など）、別の脚に入った。試験では、DIRECT TO CHARL の保留中に、CHARL へ BRAVO の 283/59 が入った（正しくは 300/70）。
+  - 直し：読み込む経路（変更中の経路）の脚に、アップリンクの確かめと同じ規則（名前と位置）で当てる（`wd.legs(u, r)`）。**推定**。
+    - 監査の案は `orig`（写した脚）で当てることだったが、変更で新しく入った OFP の点にも風が入るよう、こちらにした。
+    - 変更をこれから作るとき（実行中の経路の写し）は、今までと同じ結果になる。
+
+- 3-4【低】PPOS ホールドの既定の INBD CRS が、EXEC の時でなく PPOS> を押した時の航跡だった。
+  - 資料：FCOM p.1415 (11.43.27)。fix は EXEC の時の位置。コースは資料に無い（EXEC の時の航跡：**推定**。§33 のまま）。
+  - 直す前：経路のモデルの EXEC は航跡を渡されればそれを既定のコースにするが、RTE のページの EXEC（`rteexec`）が位置しか渡していなかった。
+  - 直し：`rteexec` が位置と一緒に `trk = B747_fmc_track_mag()` も渡す。入れた INBD CRS はそのまま残る。
+
+- 試験（LuaJIT）：
+  - 新しい `tests/fms/atc_active_route_test.lua`（34 件。直す前のコードでは 10 件が落ちる）。
+  - `altn_nav_model_test` 63→77 件、`altn_nav_glue_test` 65→70 件、`company_winds_test` 32→39 件、`hold_pages_test` 82→84 件、`route_model_test` 295→299 件。
+  - 全体で 333 本・23,139 件、落ちは無い。
+
+- X-Plane：シナリオ s457〜s460 を書いた（結果は下）。
+  - s457（空中）：RTE 1 に OFFSET R10 を保留すると、RTE REPORT の VERIFY REPORT に DEVIATING が出ず、EXEC すると DEVIATING R10NM が出る。BOKJO への DIRECT TO を保留しても、経路は実行中のままで、DEVIATING も残る。目的地 RJOO を保留しても、EMERGENCY REPORT の DIVERT TO は <RJBB。AutoATC の無い PC では送れないので、ページの中身で確かめる。
+  - s458：両方の FMC を故障させ、IRS LEGS で BOKJO への変更を保留する。IRS PROGRESS の TO は XAC、NEXT は SPENS のままで、4L は MOD。4L に SPENS を入れると ENROUTE WPT。
+  - s459（地上）：OFP の経路で、ATMUG への DIRECT TO を保留したまま WIND DATA LOAD。MOD RTE 1 DATA の ATMUG に W> が付き、次の行には W> が無い。ATMUG が 2 行目に重なる場合だけは区別がつかないので、snapshot の行を見る。
+  - s460（空中）：PPOS> を押した後、300 度へ回ってから EXEC。INBD CRS は 29x〜30x 度になる。
+- X-Plane（同じ回）：`s457` 27/0、`s458` 19/0、`s459` 18/0、`s460` 14/0、`s203` 26/0。
+  - `s459` の 1・2 回目は、スクラッチパッドのメッセージで ATMUG を打てなかった。RTE REQUEST の後の FLT NUMBER UPLINK と、CO ROUTE の入力の NOT IN DATA BASE（会社の経路は手元に無い）が重なっていた。CLR を 2 回と長押しを足した。
+  - NOT IN DATA BASE は前からの動き（`s203` と同じ流れ）で、組 3 の直しのせいではない。
+
+## 196. ND：変更（MOD）と RTE 2 の線・点・PLAN の中心（2026-12-01：MOD まわりの監査の組 4。利用者の決定「全部かまして」。worktree `D:/b747_mod_g4`）
+
+- きっかけ：§192 の後の監査（`D:\b747_review\mod_audit\findings.md` の組 4）。ND が、変更中の経路と RTE 2 について、実行中の経路のもの（予測の番号、X-Plane の計画の行）を読んでいた 5 点。どれも監査のプローブで再現した。
+
+- 資料：
+  - FCOM p.1251 (11.31.17)：変更は白の破線で、「modified waypoints display in white」。実行したオフセットはマゼンタの破線。
+  - FCOM p.1148 (10.40.40)：経路は active (M)・modified (W)・inactive (B)。オフセットの線は active route (M)・modified route (W)。点は MAP・MAP CTR・PLAN に出る。
+  - FCOM p.1298 (11.40.22)：オフセットの経路は EXEC か ERASE まで白の破線、実行の後はマゼンタの破線。元の経路はマゼンタの実線のまま。
+  - FCOM p.1333 (11.41.9) の 9・10、FMSPG p.124 (3.3-15)：<CTR> は PLAN の中心の点の横に出る。STEP で次の点へ進み、PLAN の中心が移る。
+  - FMSPG p.50 (2-38) の図：変更と非アクティブの経路の線の上に、点の記号と名前。p.51 (2-39)：Modified Offset Route は White。
+  - FMSPG p.141 (3.4-12)：DIRECT TO は、ND で変更の経路を確かめてから EXEC。
+  - 資料に無いこと：RTE 2 だけの点の色、保留中の DIRECT TO の線の始まり、保留中の線の旋回の速さ。
+
+- 直し：
+  - 4-5 変更の線の旋回の速さ（`B747_fmc_nd_line`）：
+    - 実行中の経路の予測を、脚の同一性（`B747_fms_mod_active_pts`）で読む。
+    - 前は同じ番号で読み、DIRECT TO や点の挿入の後は、別の点の速さで弧を描いた。
+    - 新しい脚は今の速さ（§192 と同じ **推定**）。
+  - 4-4 保留中の DIRECT TO の線（**推定**）：
+    - 経路のモデルの `dto_pending_from` から描く。これは今 EXEC したら始まる所で、INTC CRS があれば点へ入るコースの上の点。
+    - 脚の `from` は入力時のままで、EXEC が今までどおり決める。
+    - 前は入力した位置から出たままで、INTC CRS は EXEC まで線に出なかった。
+    - 変えたのは ND の線だけ（予測はもともと今の位置から数える：FMSPG p.147）。
+  - 4-2 保留中のオフセット：
+    - 変更の `m.offset` の平行線を、変更の線と同じ白の短い破線（ブリッジの線種 2）で描く。実行後はマゼンタの短い破線（前のまま）。
+    - §35 の「描かない」は、§132 より前の記述。
+  - 4-1 変更で増えた点と RTE 2 だけの点：
+    - FMC が、X-Plane の計画に無い点を `laminar/B747/fms/nd_wpts` で渡す。中身は JSON で、緯度・経度・名前・種類（1 が変更、2 が RTE 2）。
+    - ND は、その点を点の記号（icon 5）と白い名前で、MAP・MAP CTR・PLAN に描く。
+    - 条件の脚は、経路の形のモデルが予測した終わりに置く。ホールド自身、描かない進入復行、空港、滑走路は入れない。60 点まで。
+    - RTE 2 だけの点の色は資料に無く、白にした（**推定**：パネルの点の記号は白とマゼンタだけ）。
+  - 4-3 PLAN の中心：
+    - FMC が、中心の点の位置を `laminar/B747/fms/plan_ctr_pos`（[0] 有無、[1] 緯度、[2] 経度）で渡し、ND は行より先にそれを使う。
+    - 変更で増えた点、RTE 2 だけの点、進入復行の点でも、中心が動く。
+    - fix の無い条件の脚は前のまま（行があれば行、無ければ動かない）。
+  - 新しい dataref 2 つは init スクリプトに足した（X-Plane の起動し直しが要る）。ブリッジは変えていない。
+
+- 残したこと：
+  - 変更で増えた滑走路と空港には記号が出ない（ND の空港の記号は、X-Plane の計画から作る）。
+  - 実行中の経路と重なる所にも、変更の白の破線を描くこと（前から）。
+
+- 試験：
+  - 新しい `tests/fms/nd_mod_line_test.lua`（59 件）：
+    - 点の挿入で番号がずれた変更の、旋回の速さ。
+    - 保留中の DIRECT TO を 12 NM 進めた後の、線の始まりと INTC CRS。
+    - 保留中の R10・L5・L0 と EXEC の、線種と位置。
+    - `nd_wpts`（進入の点、挿入した点、RTE 2 だけの点、両方にある点、ERASE）。
+    - PLN の STEP と、中心の位置。
+  - 新しい `tests/displays/nd_route_wpts_test.lua`（32 件）：記号と白い名前、表示する ND のモード、範囲、名前の重なり、解けない文字列、1 回遅れて読む文字列、PLAN の中心（位置あり・無し・0, 0・両席）。
+  - `route_model_test.lua`（+7、302 件）：`dto_pending_from`。
+  - 全 334 本、23,173 件が合格。
+
+- X-Plane：シナリオ `s464`〜`s468` を書いた（結果は下）。`s466` と `s468` は写真で見る。
+  - `s464`（4-1・4-3）：LEGS 2L に経路外の VESEL。`nd_wpts`、PLN の STEP、中心の位置を数値で確かめ、ND を撮る。
+  - `s465`（4-2）：R5 を保留して撮る。L0 で線の点の数が減ることを確かめて EXEC。
+  - `s466`（4-4）：DIRECT TO SAGRA を 45 秒保留（写真だけ）。
+  - `s467`（4-1・4-3 の RTE 2）：地上。RTE 2 だけの VESEL・KOUGA。
+  - `s468`（4-5）：s442 の飛行に s219 の進入。ATVID と MIBIB で、白の破線の弧がマゼンタに重なること（写真だけ）。
+- X-Plane（同じ回）：`s464` 28/0、`s465` 15/0、`s466` 14/0、`s467` 24/0、`s468` 18/0。`s468` の 1 回目は 17/1 で、組 6 の予測の桁（24 桁は空白）に期待値が合っていなかった。
+- ND の写真を見て、次のことを確かめた。
+  - `s464`：変更で入れた VESEL が、白い点の記号と白い名前で、白い破線の上に出る。
+  - `s465`：保留中の R5 のオフセットが、マゼンタの経路の右に白い破線の平行線で出る。
+  - `s466`：入力から 45 秒後の DIRECT TO の白い破線が、今の機体の位置から出る。
+  - `s468`：PLAN 10 NM で、MIBIB の旋回の白い破線の弧がマゼンタの弧に重なる。
+
+## 197. DEP/ARR の残りの機能と配置（2026-12-01：MOD の監査の組 5。利用者の「全部かまして」）
+
+- きっかけ：変更（MOD）まわりの監査（§192 のあと、Fable のエージェント 3 体）で、DEP/ARR のページの作っていない機能と配置のずれが出た（`D:\b747_review\mod_audit\findings.md` の組 5）。
+
+- 資料：
+  - FCOM p.1299-1300 (11.40.23-24)：INDEX。出発地の ARR（引き返しのとき）、OTHER の DEP/ARR（見られるが選べない）。
+  - FCOM p.1301-1302 (11.40.25-26)：DEPARTURES。項目 5：<SEL> は実行していない選択。EXEC か、ページを出て戻ると、全部の選択肢が出る。
+  - FCOM p.1343 (11.41.19)、p.1401-1408 (11.43.13-20)：ARRIVALS。
+    - RUNWAYS は進入の下。
+    - 6R の ROUTE> は、地上か非アクティブな経路だけ。
+    - INTC：遷移を選ぶと FAF。
+    - VFR APPR：FAxxx は 8 NM 手前、170 kt と 2,000 ft。滑走路は 50 ft。
+    - RWY EXT：1.0〜25.0 NM。VFR APPR を消す。
+    - FPA：3.0（2.4〜3.7）。
+  - FMSPG p.87-90：INDEX の OTHER は大きい字。2/2 ページにも題。SXC5 <SEL> の桁。
+  - FMSPG p.194-201：
+    - 空中の ARRIVALS に ROUTE> は無い。
+    - INTC は、空中で進入か滑走路があるときだけ。押すと MOD RTE LEGS になり、前の点は消え、ABEAM と RTE COPY は出ない。
+    - 会合の向きは次の点への向き。滑走路だけなら滑走路の向き。
+    - 会合点の決め方。RXyyy。
+  - ATA34_2 p.524、p.527。
+
+- 直し：
+  - 5-2 INDEX（`B744.fms.pages.deparr.lua`）：
+    - 1R・3R に出発地の ARR>、6 行目に `DEP OTHER ARR` と `<---- ---->` を足した。
+    - 出発地の ARRIVALS と OTHER のページは見るだけ。経路への入れ方は資料に無いので、出発地のぶんも選べない（**推定**）。
+    - OTHER は 4 文字でデータベースにある空港。OTHER のページには RTE の行を出さない（**推定**）。
+  - 5-3：滑走路の <SEL>/<ACT> を、ほかの項目と同じ判定にした。
+    - 前は、どんな変更が保留中でも滑走路に <SEL> が付いていた（A12）。
+    - 選択で絞った選択肢は、EXEC か ERASE でその変更が終わると元に戻る（p.1302 項目 5、p.1404 項目 2）。
+  - 5-4 配置（図の桁）：
+    - 左の <SEL> は 7 桁目から。
+    - 進入・遷移・VFRxxx は 19 桁目、滑走路は 22 桁目から。右の <SEL> は 14〜18 桁。
+    - 右の題は 24 桁目に揃える。
+    - 「RTE 1」は大きい字で 10〜14 桁。APPROACHES は 15〜24 桁。
+    - 列の題は、各ページの最初の行にも出す。
+  - 5-1 ARRIVALS（同じファイルと `B747.68.route_model.lua`）：
+    - RUNWAYS の一覧を足した。
+    - 滑走路だけの選択は `appr = {kind = "RWY", id = "RW32R", rwy, ext}`、VFR は `{kind = "VFR", id = "VFR32R", rwy, fpa}`。進入と同じ欄に入れるので、`appr.rwy` を使う所（ILS の自動同調、APPROACH REF、EFB、DESRWY）はそのまま働く。
+    - 脚は `R.runway_legs` が作る：
+      - RXxxx：中心線上。制限は付けない（資料に無い）。
+      - FAxxx：170 kt、滑走路端 +2,000 ft。
+      - 滑走路：+50 ft、vangle は −FPA。
+      - 中心線の向きは、両端の滑走路端から求める（CIFP の RWY の行には向きが無い）。
+      - VIA は、VFR は VFRxxx、滑走路だけは DIRECT（**推定**）。
+    - 6R：
+      - 地上か非アクティブな経路なら ROUTE>。空中で実行中の経路なら `<fix> INTC>`（`R.approach_intc_point`）。それ以外は空き。
+      - 押すと `R.approach_intc`：その点が実行中の点になり、前の点は消える。INTC CRS は次の点への向き（direct-to と同じく、EXEC のあと LNAV はその向きの線に乗る）。
+      - ABEAM PTS と RTE COPY は出さない。オフセットは消す（**推定**）。
+    - RWY EXT と FPA の DELETE は INVALID DELETE（**推定**）。
+  - CRS REVERSAL AT FA FIX（`crs_reversal`。監査の一覧に無かった）：INTC CRS のある direct-to の FAF は、その向きで入るものとして判定する。前は、会合点への変更で FAF の先から入ると、EXEC までこの表示が出ていた。
+
+- 試験：
+  - 新しい `deparr_index_sel_test.lua`（40 件：5-2〜5-4）と `deparr_arr_rwy_test.lua`（78 件：5-1。CRS REVERSAL のモデルの試験を含む）。
+  - `deparr_pages_test`・`rte2_pages_test`・`arr_reopen_test` の期待値を、新しい桁、RTE の大きい字、INDEX の ARR>、右の列の滑走路に合わせた。
+  - 全体で 334 本・23,193 件。
+
+- X-Plane：次のシナリオを書いた（結果は下）。
+  - `s471`：INDEX・出発地の ARR>・OTHER。
+  - `s472`：RJBB の RUNWAYS、06L、RWY EXT、VFR（FA06L 170/2009、FPA 3.5）。
+  - `s473`：空中、270 t。BOLAL INTC>、MOD LEGS、RW06L・RX06L INTC>。
+  - `s474`：変更中の 34L <ACT>、EXEC のあと全部の選択肢。
+
+- 残り：
+  - 出発地の ARRIVALS の選択を経路に入れる処理（資料に入れ方が無い）。
+  - 出発地の近くで DEP ARR キーを押すと、出発地の ARRIVALS を出すこと（FCOM p.1400）。
+  - NOT ON INTC HDG（FMSPG p.198）。
+  - 絞り込みを、同じ種類の中だけにすること（FCOM p.1401）。今はページ単位。
+  - 2 ページ目以降で選んだあとのページ番号。7 文字の進入名（ILS06LY）は 18 桁目から出る。
+- X-Plane（同じ回）：`s471` 21/0、`s472` 32/0、`s473` 24/0、`s474` 15/0。
+  - 新しい桁と字と動きに合わせて、既存のシナリオの期待値を直した。
+    - `s97` 31/0：DEPARTURES の RTE 2 は大きい字の行。
+    - `s338` 18/0：ENPIL を 19 桁目から左詰めに。
+    - `s297` 14/0：LAKES も同じ。
+    - `s298` 10/0、`s319` 7/0、`s88` 26/0、`s91` 29/0：DEPARTURES の右の <SEL> は 14〜18 桁、滑走路は 22 桁目から（間に空白）。
+    - `s289` 57/0（1 回目は 52/3）：EXEC の後は全部の項目が <ACT> つきで出る（FCOM p.1302 の 5）。進入の遷移は 19 桁目から左詰め。
+    - `s296` 10/0（1 回目は 5/1）：STAR を選んだ後の右の列は、進入 17 と滑走路 4 で 5 ページ（前は進入だけの 4 ページ）。LOC16R は 2 ページ戻った所。
+  - `s319` は、4L の SPD RESTR の INVALID ENTRY の確かめも、250/1500 から 250/18000（CRZ ALT FL170 の上）に変えた。11-24 の 037a7ab7（CDU-13）から地上の 1500 は正しい入力で、期待値が古かった（監査の直しのせいではない）。1 回目は 6/1。
+  - ほかに `s172` 11/0。
+
+## 198. CDU のページの配置（2026-12-01：MOD の監査の組 6。監査 C の残り。worktree `D:/b747_mod_g6`）
+
+- きっかけ：MOD の監査 C（FCOM の図とコードの配置の比べ）の残り（`D:\b747_review\mod_audit\findings.md` の組 6）。利用者の決定は「全部かまして」。
+
+- 資料（図を桁の目盛りで測った。1 字は画面の幅の 1/24）：
+  - LEGS の速度／高度の欄（FCOM p.1330 (11.41.6)、p.1333、p.1405、p.1414、FMSPG p.119、p.125）：
+    - 速度は 15〜17 桁（Mach は 14〜17 桁）、`/` は 18 桁、高度は 19〜23 桁に右寄せ、A・B・S は 24 桁。
+    - 制限（大きい字）も予測（小さい字）も同じ。RTE HOLD の SPD/TGT ALT も同じ（p.1415、p.1417、FMSPG p.158）。
+  - 題：
+    - LEGS・DATA・HOLD・CLB・CRZ・E/O CRZ・DES・RTA PROGRESS・PROGRESS の図は、「最後の字を 16 桁、始まりは 3 桁より左にしない」で全部合う。
+    - 例外：p.1405 の LEGS だけ 5〜18 桁。FIX INFO（7〜14 桁）は合わない。FMSPG p.146 は `NW73  PROGRESS`（空白 2 つ）。
+  - CRZ：OPT は 14〜18 桁、MAX は 20〜24 桁（p.1346、p.1347、p.1351、p.1352）。2R の NM は小さい字。GE の N1 は 2〜6 桁。
+  - DES：FPA は 14〜16 桁、V/B は 18〜20 桁、V/S は 22〜24 桁（p.1391）。E/D AT は ` 2800  PELLY`。
+  - CLB の ERROR：LO と LONG は小さい字、24 桁は空き（p.1327、p.1341）。
+  - PROGRESS 1 の 5R：時刻 13〜16 桁、z は 17 桁、`/` は 18 桁、距離は 19〜22 桁、NM は小さい字（p.1371、FMSPG p.146）。
+  - PROGRESS 2 の TOT：値は 14〜17 桁（p.1380、FMSPG p.149）。
+  - RTA PROGRESS の ALT/ETA：23 桁まで（p.1383）。
+  - RTE HOLD：`1.5MIN`（MIN は小さい字で 4〜6 桁）。
+  - LEGS：
+    - HOLD AT の行は、HOLD AT が小さい字で 9〜15 桁（p.1414）。
+    - HDG は ` 130`HDG`（p.1330。FMSPG には図が無い）。
+    - 条件付き高度は `( 1000)`（p.1330。FMSPG には無い。p.1249 は字の幅がそろっていない見本図）。
+  - FIX INFO：交点の予測の高度は小さい字（p.1358、FMSPG p.167）。
+  - IRS LEGS と IRS PROGRESS（p.1423、p.1425、FMSPG p.248、p.249）：
+    - 分の 10 分の 1 は小さい字で、小数点なし。IRS LEGS にはページ番号なし。
+    - DTG は 13 桁まで右寄せで、NM は小さい字。DTK の度は 13〜16 桁。
+    - LAST の行は小さい字で、ALT は 14 桁まで。
+    - GS の KT、XTK の NM、DTK と TK の M/T は小さい字。
+
+- 直し：
+  - 題は `B747_cdu_model.title` で共通にした。18 字より長い題は 20 桁までに収める（**推定**）。
+  - LEGS の欄は `legs.lua` の `field`・`cons_field`・`pred_text`。
+    - ブロック制限は図が無く欄に入らないので、今までどおり 24 桁に右寄せ（**推定**）。
+    - スクラッチパッドへの写しと VNAV の 1R は、`constraint_text` の詰めた形のまま。
+    - <CTR> は、欄の 14 桁目（Mach のときだけ使う）の手前まで置ける（`BANDR   <CTR> 346/17000`）。
+  - 条件付き高度の 5 桁は LEGS の表示だけ。脚の名前は `(1000)` のまま（X-Plane の飛行計画と ND が使う）。真方位の HDG だけは T の後に空白を残した（**推定**）。
+  - DES の 1L は、1R のブロック制限で入らないときだけ前の詰めた形（**推定**）。DES 4R の V/S の破線は 3 字（図の V/S は 22〜24 桁）。
+  - IRS PROGRESS は、大きい字と小さい字の行を 1 つの関数（`prog_lines`）で作る。
+  - 監査の一覧に無かった IRS の 3 点も、両方の図に合わせて直した：LAST の行を小さい字（ALT は 14 桁まで）、GS の KT と XTK の NM を小さい字。
+
+- 図どうしが食い違うので、変えなかった所：
+  - LEGS の距離の末尾の桁（13 か 14）。
+  - CRZ 6L の <RTA PROGRESS と、CRZ 3R の ETA/FUEL の形。
+  - DES の SPD RESTR の破線の数。
+  - CLB と DES の 1R の制限の桁（`250/  2500`・`240/ 5000`・`240/ 6000 `）。
+  - PROGRESS 1 の LAST の見出し（ETA か ATA）。
+  - RTA CRZ の 4 行目。
+  - RTA PROGRESS の ALT/ETA の字体（FCOM は小さい字、FMSPG は大きい字。今の大きい字のまま）。
+  - FIX INFO の BRG/DIS の破線（`---/--` か `---/---`）。
+
+- 確かめただけ：PROGRESS 1 の LAST の行（ALT 8〜12 桁、ATA 14〜17 桁、FUEL 20〜24 桁）は p.1371 と同じ。
+
+- 試験：
+  - 回帰：全 341 本（確かめは 23,512 → 23,532）。`cdu_model_test` に題の規則を、各ページの試験に新しい桁と字体の確かめを足した。
+  - シナリオ：上の 24 本の正規表現を新しい形に直した（X-Plane の結果は下）。
+
+- 利用者の目視（X-Plane では確かめていない）：
+  - LEGS と HOLD の欄の桁、題の位置。
+  - 小さい字にした所（HOLD AT、LO/LONG、NM、FIX INFO の ALT、IRS の座標の 10 分の 1 と M/KT/NM）。
+  - IRS LEGS にページ番号が出ないこと。
+- X-Plane（同じ回）：組 6 が期待値を直したシナリオは次のとおり。
+  - `s92` 48/0、`s96` 34/0、`s130` 13/0、`s131` 21/0、`s144` 31/0、`s146` 31/0、`s157` 34/0、`s159` 20/0、`s177` 18/0、`s178` 13/0、`s185` 14/0、`s205` 22/0、`s252` 23/0、`s293` 21/0、`s328` 41/0、`s442` 22/0。
+  - ほかに `s87` 29/0、`s89` 26/0、`s93` 25/0、`s95` 26/0。XTLua の誤りは無い。
+  - 上の 24 本から漏れていた、DES のページの期待値を直した。
+    - `s296`：E/D AT の行（高度は 5 桁目まで右詰め、点は 8 桁目から。FCOM p.1391 の図の ` 2800  PELLY`）。
+    - `s391` 12/0：GE の 4R。見出し `FPA V/B V/S` の間の空白は 1 つ、V/S の破線は 3 字。
+  - 監査で回していない 355 本のシナリオの、CDU の行の確かめ 1,075 件を洗った（桁に敏感な 314 件と、組 1〜6 が変えたページの項目）。古くなっていたのは、上の 2 本と、DEPARTURES の `s88`・`s91`（§197）だけだった。
+- X-Plane のメモリ：同じ X-Plane で機体を読み直すたびに X-Plane が大きくなる。14.1〜15.1 GB になったとき、キットが求める 8 GB の空きを割った（6〜25 回の読み直しで）。5 本ほどごとに X-Plane を起動し直して回した。

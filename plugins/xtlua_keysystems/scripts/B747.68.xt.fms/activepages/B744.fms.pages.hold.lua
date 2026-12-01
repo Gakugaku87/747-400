@@ -21,7 +21,6 @@ local BLANK = "                        "
 local function pad(s) return string.sub(s .. BLANK, 1, 24) end
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - #l - #r)) .. r end
 local function route() return R.shown(B747_fmc_route) end
-local function trans_alt() return tonumber(fmsModules["data"]["transalt"]) or 18000 end
 local function crz_alt() return B747_cdu_model.parse_alt((string.gsub(fmsModules["data"]["crzalt"], "%s+$", ""))) end
 local function airplane() return {lat = simDR_latitude, lon = simDR_longitude} end
 
@@ -123,16 +122,19 @@ end
 -- the FMC's predictions and performance data; dashes without them. Before,
 -- dashes always.
 local KT = 1.94384
--- the shown hold's leg in the active route (a modification's copies its
--- legs: orig), for the predictions' points; nil
-local function active_index(l)
+-- (2026-12-01, MOD audit 1-3) the predictions of the route shown (its leg
+-- i their point i): the active route's, or on a modification its own
+-- (B747_fms_mod_preds; FMSPG p.158 (3.4-29)'s MOD RTE 1 HOLD with FIX ETA
+-- 2044.5z; FMSPG p.147: a modification's predictions relative to the
+-- modified route), nil and true while they are being made (dashes: FMSPG
+-- p.125); nil without the active route. Before, the active route's at the
+-- shown hold's leg in the active route (by its orig): a new hold's dashed
+-- until EXEC, a hold's FIX ETA the active route's during a DIRECT TO
+local function shown_preds()
   local st = B747_fmc_route
-  if not st.active then return nil end
-  local o = l.orig or l
-  for j, x in ipairs(st.rte.legs) do
-    if x == o then return j end
-  end
-  return nil
+  if not st.active then return nil, false end
+  if st.mod then return B747_fms_mod_preds() end
+  return B747_fms_preds(), false
 end
 -- the speed limits of the phase's speed transition and restriction below
 -- their altitudes at ft (the climb's in the climb, else the descent's)
@@ -206,8 +208,8 @@ local function fix_eta(i, l)
   if h and h.t and h.phase ~= "to" then
     s, loop = in_hold_s(h)
   else
-    local pred, j = B747_fms_preds(), active_index(l)
-    local q = pred and j and pred.pts[j]
+    local pred = shown_preds()
+    local q = pred and pred.pts[i]
     if not (q and q.t) then return nil end
     s = q.t
     local inp = B747_fms_pred_input_last()
@@ -240,10 +242,10 @@ end
 local RESERVES_DEFAULT_KG = 4000 / 2.20462
 local function hold_avail(i, l)
   if l.pt ~= "HM" then return nil end
-  local pred, j, inp = B747_fms_preds(), active_index(l), B747_fms_pred_input_last()
-  local q = pred and j and pred.pts[j]
+  local pred, inp = shown_preds(), B747_fms_pred_input_last()
+  local q = pred and pred.pts[i]
   if not (q and inp and pred.dest and pred.dest.fuel) or pred.no_fuel then return nil end
-  if pred.ed_i and j > pred.ed_i then return nil end
+  if pred.ed_i and i > pred.ed_i then return nil end
   local kg, ft = inp.gw - ((inp.fuel or 0) - (q.fuel or inp.fuel or 0)), q.h
   local h = flown(i, l)
   if h and h.phase ~= "to" then
@@ -257,6 +259,35 @@ local function hold_avail(i, l)
   local min = math.max(0, math.floor(spare / (4 * ff) * 60))
   return string.format("%d+%02d", math.floor(min / 60), min % 60)
 end
+-- (2026-12-01, MOD audit 1-4) 1R SPD/TGT ALT: the large and the small
+-- text. FCOM p.1418 (11.43.30) item 7: dashes or the hold's target
+-- speed/altitude from its RTE LEGS line, small for the FMC's predictions,
+-- large for constraints (FCOM p.1415 (11.43.27)'s figure: 272/19000
+-- small; FMSPG p.158's 262/FL390); FMSPG p.161 (3.4-32), p.223: dashes
+-- without a target altitude when the predicted altitude at the fix is
+-- undefined or not the cruise altitude ("the cruise altitude": the
+-- predictions' cruise, after their T/C and before their T/D, within 500
+-- ft of CRZ ALT, as B747.68.pred_model.lua's cruise starts within 500 ft
+-- at the present altitude: an estimate). The constraint large as before,
+-- the predictions small as on the hold's LEGS line
+-- (B747_cdu_legs_spd_alt: the speed the FMC's there, no holding speed of
+-- its own: estimate; FMSPG p.158's 262 is BEST SPEED's, FCOM p.1415's 272
+-- is not). Before, "---/-----" without a constraint, no predictions.
+-- (2026-12-01, MOD audit group 6) the constraint, the predictions and the
+-- dashes in the LEGS field's columns (speed 15-17, slash 18, altitude
+-- 19-23: FCOM p.1415's "272/19000 ", p.1417's "220/ 4000 "; FMSPG
+-- p.158's "262/FL390"); before, right-aligned to 24
+local function spd_alt(i, l)
+  local cons, pt = B747_cdu_legs_spd_alt(B747_fmc_route, route(), i)
+  if cons then return cons, pt end
+  local pred, making = shown_preds()
+  local p = pred and pred.pts[i]
+  local crz = crz_alt()
+  local cruise = p ~= nil and crz ~= nil and math.abs(p.h - crz) <= 500
+    and not (pred.tc and p.x < pred.tc) and not (pred.td and p.x > pred.td)
+  if making or not (pt and cruise) then return B747_cdu_legs_field("---", "-----"), nil end
+  return "", pt
+end
 local FIX_LABEL = {HM = " FIX", HA = " HOLD AT", HF = " PROC HOLD"}
 
 fmsPages["RTEHOLD"]=createPage("RTEHOLD")
@@ -266,7 +297,10 @@ end
 fmsPages["RTEHOLD"].getPage=function(self,pgNo,fmsID)
   local s = R.status(B747_fmc_route)
   local t = (s ~= "" and (s .. " ") or "") .. "RTE " .. B747_fmc_route.num .. " HOLD"
-  local lines = {pad(string.rep(" ", math.floor((24 - #t) / 2)) .. t)}
+  -- (2026-12-01, MOD audit group 6) the title in FCOM's columns ("  ACT
+  -- RTE 1 HOLD": FCOM p.1415, p.1417; FMSPG p.158; B747_cdu_model.title);
+  -- before, centred in 24 (6-19)
+  local lines = {B747_cdu_model.title(t)}
   local i, l = hold_of(pgNo)
   if not l then
     -- no hold left (exited, deleted): RTE LEGS HOLD AT, as the HOLD key
@@ -285,7 +319,7 @@ fmsPages["RTEHOLD"].getPage=function(self,pgNo,fmsID)
   local time = l.time and string.format("%.1f", l.time) or "-.-"
   local dist = l.dist and string.format("%.1f", l.dist) or "--.-"
   lines[2] = BLANK
-  lines[3] = lr(l.fix.ident, R.constraint_text(l, trans_alt()) or "---/-----")
+  lines[3] = lr(l.fix.ident, (spd_alt(i, l)))
   lines[4] = BLANK
   -- (CDU-4) FIX ETA, HOLD AVAIL and BEST SPEED, dashes without them
   local best = best_speed(l)
@@ -303,7 +337,7 @@ end
 fmsPages["RTEHOLD"].getSmallPage=function(self,pgNo,fmsID)
   local n = math.max(1, #R.holds(route()))
   local lines = {string.format("%23s ", pgNo .. "/" .. n)}
-  local _, l = hold_of(pgNo)
+  local i, l = hold_of(pgNo)
   if not l then
     for k = 2, 13 do lines[k] = BLANK end
     return lines
@@ -311,13 +345,18 @@ fmsPages["RTEHOLD"].getSmallPage=function(self,pgNo,fmsID)
   local time = l.time and string.format("%.1f", l.time) or "-.-"
   local dist = l.dist and string.format("%.1f", l.dist) or "--.-"
   lines[2] = lr(FIX_LABEL[l.pt] or " FIX", "SPD/TGT ALT")
-  lines[3] = BLANK
+  -- (MOD audit 1-4) the predictions in small font
+  local _, pt = spd_alt(i, l)
+  lines[3] = pt or BLANK
   lines[4] = lr(" QUAD/RADIAL", "FIX ETA")
   lines[5] = lr("", "Z")
   lines[6] = lr(" INBD CRS/DIR", "EFC TIME")
   lines[7] = lr("", "Z")
   lines[8] = lr(" LEG TIME", "HOLD AVAIL")
-  lines[9] = pad(string.rep(" ", #time) .. " MIN")
+  -- (2026-12-01, MOD audit group 6) MIN right after the time ("1.5MIN":
+  -- FCOM p.1415's and p.1417's figures, FMSPG p.158); before, a space
+  -- between
+  lines[9] = pad(string.rep(" ", #time) .. "MIN")
   lines[10] = lr(" LEG DIST", "BEST SPEED")
   lines[11] = lr(string.rep(" ", #dist) .. "NM", "KT")
   lines[12] = BLANK
@@ -414,11 +453,27 @@ function fmsFunctions.holdefc(fmsO, value)
   B747_fmc_route_entry(fmsO, R.hold_efc(B747_fmc_route, i, sp))
 end
 -- 6L: <NEXT HOLD, RTE LEGS HOLD AT for another hold (FCOM p.1418); ERASE
--- on a modification
+-- on a modification. (2026-12-01, MOD audit 1-7) ERASE erases every
+-- pending modification as the other pages' ERASE (rteerase: the route's,
+-- the VNAV pages', ENG OUT's and RTA's; FMSPG p.160 (3.4-31): "deletes any
+-- vertical and/or lateral modifications that are pending"), then the hold
+-- shown, or the RTE LEGS page when that hold went with the modification
+-- (FMSPG p.160; FCOM p.1418 item 6: NEXT HOLD then). Before, the route's
+-- modification alone: an ENG OUT one stayed with the EXEC light on
 function fmsFunctions.holdnext(fmsO, value)
   if B747_fmc_route.mod then
-    R.erase(B747_fmc_route)
-    B747_fmc_route_changed()
+    local _, l = hold_of(fmsO.pgNo)
+    local key = l and (l.orig or l)
+    fmsFunctions.rteerase(fmsO, value)
+    local r = route()
+    for k, j in ipairs(R.holds(r)) do
+      local h = r.legs[j]
+      if key and (h.orig or h) == key then
+        fmsO.targetCustomFMC, fmsO.targetPage, fmsO.targetpgNo = true, "RTEHOLD", k
+        return
+      end
+    end
+    B747_cdu_legs_page(fmsO)
     return
   end
   fmsO.targetCustomFMC, fmsO.targetPage, fmsO.targetpgNo = true, "LEGSHOLD", 1

@@ -140,8 +140,9 @@ key("L", "ls_key/R2")
 T.equal(fltno(), "TBC12345", "8 characters")
 T.check(line("L", 5):find("TBC12345$"), "all 8 shown (before: the last 7): " .. line("L", 5))
 
--- the PROGRESS pages' titles (FCOM p.1371: "TBC12345 PROGRESS")
+-- the PROGRESS pages' titles (FCOM p.1371: "TBC12345 PROGRESS"; 2026-12-01,
+-- MOD audit group 6: in the figure's columns 3-19, before 1-17)
 key("L", "func_key/prog")
-T.equal(line("L", 1), "TBC12345 PROGRESS       ", "PROGRESS page 1's title: the flight number")
+T.equal(line("L", 1), "  TBC12345 PROGRESS     ", "PROGRESS page 1's title: the flight number, in 3-19 (FCOM p.1371)")
 
 T.done()

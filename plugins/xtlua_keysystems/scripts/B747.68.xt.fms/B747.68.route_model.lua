@@ -83,7 +83,8 @@ end
 
 -- EXEC: the modification or the activation; false when there is none.
 -- `ppos`: the airplane's position ({lat, lon}), where a direct-to's path
--- starts (step 5e)
+-- starts (step 5e); its trk (magnetic) a PPOS hold's default inbound
+-- course (2026-12-01: the RTE pages' EXEC gives it)
 local start_of_dto, latlon_name
 function M.exec(st, ppos)
     if st.mod then
@@ -620,6 +621,18 @@ function start_of_dto(st, l, ppos)
     local _, d = M.course(ppos.lat, ppos.lon, l.fix.lat, l.fix.lon)
     local var = st.N.variation and st.N.variation(st.db, l.fix.lat, l.fix.lon) or 0
     return course_point(l.fix, (l.crs + (var or 0) + 180) % 360, math.max(d, 5))
+end
+-- (2026-12-01; the MOD audit's 4-4) a direct-to not yet executed (the
+-- modification's first leg, `dto_exec`): where its path would start were it
+-- executed now, EXEC's own start_of_dto (the airplane's position; with an
+-- INTC CRS the point on the course into the waypoint), for the ND's line;
+-- nil without one. The leg's `from` stays the position at the entry until
+-- EXEC. Estimate: FMSPG p.141 (3.4-12) has the modified path verified on
+-- the ND before EXEC, no source says where the pending line starts
+function M.dto_pending_from(st, ppos)
+    local l = st.mod and st.mod.legs[1]
+    if not (l and l.dto_exec and l.fix and ppos) then return nil end
+    return start_of_dto(st, l, ppos)
 end
 
 -- INTC CRS (FMSPG p.143-144): the course into the direct-to waypoint (a
@@ -1170,6 +1183,15 @@ function M.crs_reversal(st, r)
             local from, nxt = M.leg_from(r, i), r.legs[i + 1]
             if not (from and nxt) then return false end
             local back, d = M.course(l.fix.lat, l.fix.lon, from.lat, from.lon)
+            -- (2026-12-01) a direct-to with its intercept course (INTC
+            -- CRS, the approach intercept: FCOM p.1405): into the fix on
+            -- that course (from EXEC LNAV's path is on it: start_of_dto),
+            -- not from where the airplane is. Before, the approach
+            -- intercept to a FAF from behind it gave CRS REVERSAL AT FA
+            -- FIX until EXEC
+            if l.dto and l.crs then
+                back, d = (true_of(st, l.crs, l.fix) + 180) % 360, 1
+            end
             if d < 0.1 then return false end
             local out = nil
             if nxt.fix then
@@ -1244,6 +1266,71 @@ function M.set_departure(st, name, rwy, trans)
     r.sid = name and {name = name, rwy = rwy, trans = trans} or nil
 end
 
+-- (2026-12-01) a runway's centreline course (true) from its threshold:
+-- to the other end's threshold (the CIFP's runway records have no
+-- bearing), else its number's (magnetic, "T" true: ARINC 424 p.94) made
+-- true. The nav data base runway heading of FMSPG p.197; nil without the
+-- runway
+local RWY_OTHER_SIDE = {L = "R", R = "L", C = "C", T = "T", [""] = ""}
+local function runway_course(st, c, id)
+    local rw = c and c.runways[id]
+    local num, side = (id or ""):match("^RW(%d%d)([LCRT]?)$")
+    if not (rw and num) then return nil end
+    local other = c.runways[string.format("RW%02d%s", (tonumber(num) + 17) % 36 + 1, RWY_OTHER_SIDE[side])]
+    if other then return (M.course(rw.lat, rw.lon, other.lat, other.lon)) end
+    if side == "T" then return (tonumber(num) * 10) % 360 end
+    return true_of(st, tonumber(num) * 10, rw)
+end
+-- a true course as the CDU shows it: magnetic at `p`, whole degrees 0-359
+local function mag_of(st, crs, p)
+    local var = st.N.variation and st.N.variation(st.db, p.lat, p.lon) or 0
+    return math.floor((crs - (var or 0)) % 360 + 0.5) % 360
+end
+
+-- (2026-12-01) an arrival runway without an approach procedure, from
+-- ARRIVALS' RUNWAYS (FCOM p.1406-1408; FMSPG p.198-201): `a` = {kind =
+-- "RWY", rwy, ext} the runway (its waypoint RWxxx), with a runway extension
+-- fix RXxxx `ext` nm out on its centreline (RWY EXT: FMSPG p.200, the name
+-- RX34 there); {kind = "VFR", rwy, fpa} the VFR approach: its final
+-- approach fix FAxxx 8 nm out at 170 kt and 2,000 ft above the threshold
+-- (FCOM p.1407; FMSPG p.200: above the threshold), the runway at 50 ft
+-- above it on the path `fpa` degrees down (FCOM p.1408: the descent path
+-- angle to the 50 ft runway waypoint, as an approach's glide path angle:
+-- VNAV's path down to the runway; the LEGS page's GP line shows it too:
+-- estimate). The fixes the FMC makes are kind LL (as an airway crossing's
+-- X fix); the VFR approach's legs by its name (VFR32R: FCOM p.1408), a
+-- runway's DIRECT (estimate: the sources name no VIA). No speed or
+-- altitude constraint at RXxxx or at a runway alone (the sources give
+-- none: the crew's on the LEGS page; VNAV's runway point as an approach's,
+-- 50 ft above its threshold). Nil without the runway in the CIFP
+function M.runway_legs(st, icao, a)
+    local c = st.N.cifp(st.db, icao)
+    local rw = c and c.runways[a.rwy]
+    local crs = rw and runway_course(st, c, a.rwy)
+    if not crs then return nil end
+    local short = a.rwy:gsub("^RW", "")
+    local back = (crs + 180) % 360
+    local thr = {kind = "RWY", ident = rw.ident, lat = rw.lat, lon = rw.lon, elev = rw.elev}
+    local function fix(name, d)
+        local p = course_point(rw, back, d)
+        return {kind = "LL", ident = name .. short, lat = p.lat, lon = p.lon}
+    end
+    if a.kind == "VFR" then
+        return {
+            {via = a.id, fix = fix("FA", M.VFR_FAF_NM), spd = M.VFR_FAF_KT,
+                alt = math.floor((rw.elev or 0) + M.VFR_FAF_FT + 0.5), akind = ""},
+            {via = a.id, fix = thr, alt = math.floor((rw.elev or 0) + 50 + 0.5), akind = "", vangle = -(a.fpa or M.VFR_FPA)},
+        }
+    end
+    local legs = {}
+    if a.ext then legs[1] = {via = M.DIRECT, fix = fix("RX", a.ext)} end
+    legs[#legs + 1] = {via = M.DIRECT, fix = thr}
+    return legs
+end
+M.VFR_FAF_NM, M.VFR_FAF_KT, M.VFR_FAF_FT, M.VFR_FPA = 8, 170, 2000, 3.0
+-- RWY EXT's and FPA's valid entries (FCOM p.1407-1408; FMSPG p.200)
+M.RWY_EXT_MIN, M.RWY_EXT_MAX, M.FPA_MIN, M.FPA_MAX = 1.0, 25.0, 2.4, 3.7
+
 -- the arrival's legs at the end of the route: the STAR, then the approach
 -- (a ROUTE DISCONTINUITY between them when they do not meet)
 local function arrival_legs(st, r)
@@ -1255,7 +1342,10 @@ local function arrival_legs(st, r)
         end
     end
     if r.appr then
-        local legs = procs_of(st.P.approach_legs(st.N, st.db, dest, r.appr.id, r.appr.trans) or {}, "APPR")
+        -- (2026-12-01) a runway alone or its VFR approach: the FMC's legs
+        -- (M.runway_legs: FCOM p.1407, "following discontinuity")
+        local legs = procs_of((r.appr.kind and M.runway_legs(st, dest, r.appr)
+            or st.P.approach_legs(st.N, st.db, dest, r.appr.id, r.appr.trans)) or {}, "APPR")
         local last = out[#out]
         local first = legs[1]
         if last and first and last.fix and first.fix and last.fix.ident == first.fix.ident then
@@ -1280,7 +1370,11 @@ end
 -- ARRIVALS (FCOM p.1401-1405): the STAR (`star` = {name, trans}) and the
 -- approach (`appr` = {id, trans}) (false: out; nil: as it is), after the
 -- route's legs: from the arrival's first fix when the route has it (its
--- legs from there go), else after a ROUTE DISCONTINUITY
+-- legs from there go), else after a ROUTE DISCONTINUITY. (2026-12-01) The
+-- approach's place a runway alone or its VFR approach too (`appr` =
+-- {kind = "RWY" or "VFR", id (the CDU's name: RW32R, VFR32R), rwy, ext,
+-- fpa}: M.runway_legs; FCOM p.1406: a runway selected deletes the approach
+-- selected before)
 function M.set_arrival(st, star, appr)
     local r = M.shown(st)
     if not r.dest then return M.INVALID_ENTRY end
@@ -1288,7 +1382,9 @@ function M.set_arrival(st, star, appr)
     if star ~= nil then sel.star = star or nil end
     if appr ~= nil then
         sel.appr = appr or nil
-        if appr then
+        if appr and appr.kind then
+            if not M.runway_legs(st, r.dest.ident, appr) then return M.NOT_IN_DATA_BASE end
+        elseif appr then
             local _, rwy = st.P.approach_legs(st.N, st.db, r.dest.ident, appr.id, appr.trans)
             sel.appr.rwy = rwy
         end
@@ -1342,6 +1438,95 @@ function M.set_arrival(st, star, appr)
     end
     for _, l in ipairs(new) do r.legs[#r.legs + 1] = l end
     r.star, r.appr = sel.star, sel.appr
+end
+
+-- (2026-12-01) the approach intercept (ARRIVALS' 6R "<fix> INTC>": FCOM
+-- p.1404-1405; FMSPG p.196-199): the leg of `r` with the approach's
+-- intercept fix and the course into it, or nil. The default fix (FMSPG
+-- p.199): a procedure's first fix (FCOM p.1404: CI32R; the final
+-- approach's, the transition's not), the FAF once an approach transition
+-- is selected (FCOM p.1405: PELLY INTC; its first fix without a FAF in
+-- the procedure: estimate), the VFR approach's FAxxx, the runway extension
+-- fix RXxxx, the runway itself for a runway alone; once the route has it
+-- no more (passed), the approach's next waypoint (FMSPG p.196: it
+-- sequences along the approach). The course (magnetic): from the fix to
+-- the next fix of the procedure (FMSPG p.197), a runway's its centreline
+-- (the nav data base runway heading); nil when there is no next fix. The
+-- procedure's default fix kept by its selection (a selection's table is
+-- not changed: a new one each time), not read from the CIFP each frame
+-- the page is drawn
+local intc_fix_of = setmetatable({}, {__mode = "k"})
+function M.approach_intc_point(st, r)
+    local a = r.appr
+    if not (a and r.dest) then return nil end
+    local want, want_ident = nil, nil
+    local short = (a.rwy or ""):gsub("^RW", "")
+    if a.kind == "VFR" then
+        want_ident = "FA" .. short
+    elseif a.kind == "RWY" then
+        want_ident = a.ext and ("RX" .. short) or a.rwy
+    else
+        want = intc_fix_of[a]
+        if want == nil then
+            local legs = st.P.approach_legs(st.N, st.db, r.dest.ident, a.id, nil) or {}
+            if a.trans then
+                for _, l in ipairs(legs) do
+                    if l.faf and l.fix and not l.missed then want = l.fix break end
+                end
+            end
+            if not want then
+                for _, l in ipairs(legs) do
+                    if l.fix and not l.missed then want = l.fix break end
+                end
+            end
+            intc_fix_of[a] = want or false
+        end
+        want = want or nil
+    end
+    local j = nil
+    for i, l in ipairs(r.legs) do
+        if l.fix and not l.disc and not l.missed and not M.is_hold(l)
+            and ((want and same_fix(l.fix, want)) or (want_ident and l.proc == "APPR" and l.fix.ident == want_ident)) then
+            j = i
+        end
+    end
+    if not j then
+        for i, l in ipairs(r.legs) do
+            if l.proc == "APPR" and l.fix and not l.disc and not l.missed and not M.is_hold(l) then j = i break end
+        end
+    end
+    if not j then return nil end
+    local f = r.legs[j].fix
+    local crs = nil
+    if f.kind == "RWY" then
+        local t = runway_course(st, st.N.cifp(st.db, r.dest.ident), f.ident)
+        crs = t and mag_of(st, t, f)
+    else
+        local n = r.legs[j + 1]
+        if n and n.fix and not n.disc and not M.is_hold(n) and not n.missed then
+            crs = mag_of(st, (M.course(f.lat, f.lon, n.fix.lat, n.fix.lon)), f)
+        end
+    end
+    return j, crs
+end
+-- the approach intercept selected (FCOM p.1405; FMSPG p.197): on the
+-- active route a modification with leg `j` of the route shown the active
+-- waypoint, the legs before it gone, the course `crs` its intercept
+-- course (as the direct-to's INTC CRS: the LEGS page shows it at 6R and
+-- the crew may change it; LNAV's path along it from EXEC: start_of_dto).
+-- No ABEAM PTS or RTE COPY prompt after it (FMSPG p.197); the offset
+-- cancelled as by a direct-to (FCOM p.1299: estimate for the intercept)
+function M.approach_intc(st, j, crs, ppos)
+    if not st.active then return M.INVALID_ENTRY end
+    local l = M.shown(st).legs[j]
+    if not (l and l.fix and not l.disc) then return M.INVALID_ENTRY end
+    local r = M.edit(st)
+    for _ = 1, j - 1 do table.remove(r.legs, 1) end
+    l = r.legs[1]
+    l.via, l.intc, l.pt, l.start = M.DIRECT, nil, nil, nil
+    l.dto, l.crs, l.route_crs, l.dto_exec = true, crs, crs, true
+    l.from = ppos and {lat = ppos.lat, lon = ppos.lon} or nil
+    r.offset = nil
 end
 
 -- the route as X-Plane's flight plan file (version 1100), for

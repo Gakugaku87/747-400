@@ -24,9 +24,10 @@
 --  - IRS PROGRESS (step 11e2; FCOM p.1425-1426; FMSPG p.250-251): the TO
 --    waypoint's distance along the leg from the airplane's abeam point,
 --    NEXT's that and the great circle between them, the destination's
---    along the route (MOD during a modification); an alternate entered on
---    4L: a route waypoint ENROUTE WPT (along the route to its first
---    time), another DIR TO ALTERNATE (direct from the airplane), gone with
+--    along the route (MOD during a modification: along it; the rest the
+--    active route's, 2026-12-01); an alternate entered on 4L: a waypoint
+--    of the active route ENROUTE WPT (along it to its first time),
+--    another DIR TO ALTERNATE (direct from the airplane), gone with
 --    a route change or once the enroute one is passed (the page's glue
 --    drops it when the page is left); the cross track error and the
 --    desired track (the leg's course at the abeam point).
@@ -191,10 +192,12 @@ function M.erase(s)
     s.mod, s.alt = nil, nil
 end
 
--- IRS PROGRESS's 4L: a waypoint of the route shown (ENROUTE WPT) or a
--- latitude/longitude `ll` (DIR TO ALTERNATE: FMSPG p.251)
+-- IRS PROGRESS's 4L: a waypoint of the active route (ENROUTE WPT) or a
+-- latitude/longitude `ll` (DIR TO ALTERNATE: FMSPG p.251). (2026-12-01)
+-- the active route's, a pending modification's left out (FMSPG p.251
+-- (5-14): "in the active flight plan"); before, the route shown's
 function M.set_alternate(s, text, ll)
-    for _, l in ipairs(M.shown(s).legs) do
+    for _, l in ipairs(s.legs) do
         if not l.disc and l.ident == text then
             s.alt = {ident = l.ident, lat = l.lat, lon = l.lon, enroute = true}
             return nil
@@ -207,36 +210,63 @@ function M.set_alternate(s, text, ll)
     return M.INVALID_ENTRY
 end
 
--- IRS PROGRESS from the airplane's position `pos`: {to = {ident, dtg},
--- next, dest = {ident, dtg, title}, xtk (nm, right positive), dtk (true)};
--- the parts without data nil
-function M.progress(s, pos)
-    local r = M.shown(s)
-    local out = {}
+-- route `r`'s (the active one or its modification) active leg from the
+-- airplane at `pos`: its waypoint, its start, its length, the airplane
+-- along and across it; nil without one
+local function on_leg(r, pos)
     local l = r.legs[1]
-    if not pos or not l or l.disc then return out end
+    if not l or l.disc then return nil end
     local a = r.from or pos
-    local leg = M.distance(a, l)
     local along, cross = M.along_cross(a, l, pos)
-    local to_dtg = math.max(0, leg - along)
-    out.to = {ident = l.ident, dtg = to_dtg}
-    out.xtk = cross
-    local abeam = M.course_point(a, M.course(a, l), math.max(0, math.min(leg, along)))
-    out.dtk = M.distance(abeam, l) > 0.01 and M.course(abeam, l) or M.course(a, l)
-    local n = r.legs[2]
-    if n and not n.disc then out.next = {ident = n.ident, dtg = to_dtg + M.distance(l, n)} end
-    -- along the route (a discontinuity's waypoints joined: estimate)
-    local total, prev, alt_dtg = to_dtg, l, nil
-    if s.alt and s.alt.enroute and l.ident == s.alt.ident then alt_dtg = to_dtg end
+    return l, a, M.distance(a, l), along, cross
+end
+-- along route `r` from its active waypoint `l` (`to_dtg` to it) to its
+-- last waypoint (a discontinuity's waypoints joined: estimate): the
+-- distance, the last waypoint, the distance to the first one named
+-- `ident` (FMSPG p.251: the first occurrence)
+local function along_route(r, l, to_dtg, ident)
+    local total, prev, at = to_dtg, l, nil
+    if ident and l.ident == ident then at = to_dtg end
     for i = 2, #r.legs do
         local p = r.legs[i]
         if not p.disc then
             total = total + M.distance(prev, p)
             prev = p
-            if s.alt and s.alt.enroute and not alt_dtg and p.ident == s.alt.ident then alt_dtg = total end
+            if ident and not at and p.ident == ident then at = total end
         end
     end
-    if s.dest then
+    return total, prev, at
+end
+
+-- IRS PROGRESS from the airplane's position `pos`: {to = {ident, dtg},
+-- next, dest = {ident, dtg, title}, xtk (nm, right positive), dtk (true)};
+-- the parts without data nil. (2026-12-01) TO, NEXT, XTK ERROR, DTK and
+-- an ENROUTE WPT's distance the active route's; only 4L's DEST the
+-- modification's during one (title MOD: FMSPG p.250-251 (5-13, 5-14);
+-- FCOM p.1425-1426 (11.50.5, 11.50.6)). Before, all of them the
+-- modification's: an IRS LEGS entry pending moved TO, NEXT and XTK
+function M.progress(s, pos)
+    local out = {}
+    if not pos then return out end
+    local enr = (s.alt and s.alt.enroute) and s.alt.ident or nil
+    local total, prev, alt_dtg = nil, nil, nil
+    local l, a, leg, along, cross = on_leg(s, pos)
+    if l then
+        local to_dtg = math.max(0, leg - along)
+        out.to = {ident = l.ident, dtg = to_dtg}
+        out.xtk = cross
+        local abeam = M.course_point(a, M.course(a, l), math.max(0, math.min(leg, along)))
+        out.dtk = M.distance(abeam, l) > 0.01 and M.course(abeam, l) or M.course(a, l)
+        local n = s.legs[2]
+        if n and not n.disc then out.next = {ident = n.ident, dtg = to_dtg + M.distance(l, n)} end
+        total, prev, alt_dtg = along_route(s, l, to_dtg, enr)
+    end
+    if s.mod then
+        total, prev = nil, nil
+        local ml, _, mleg, malong = on_leg(s.mod, pos)
+        if ml then total, prev = along_route(s.mod, ml, math.max(0, mleg - malong)) end
+    end
+    if s.dest and total then
         out.dest = {ident = s.dest.ident, dtg = total + M.distance(prev, s.dest), title = s.mod and "MOD" or "DEST"}
     end
     if s.alt and s.alt.enroute and alt_dtg then

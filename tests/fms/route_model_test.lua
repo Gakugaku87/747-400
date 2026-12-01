@@ -379,10 +379,24 @@ R.add_to(st, fix("DELTA"))
 R.activate(st)
 R.exec(st)
 local delta = fix("DELTA")
+-- (2026-12-01; the MOD audit's 4-4) a direct-to not yet executed: where
+-- EXEC would start it now, for the ND's line (estimate); the leg's own
+-- start left to EXEC
+T.equal(R.dto_pending_from(st, {lat = 35.6, lon = 140.6}), nil, "no modification: no pending direct-to")
 R.direct_to(st, delta, nil, {lat = 35.5, lon = 140.5})
+do
+    local p = R.dto_pending_from(st, {lat = 35.6, lon = 140.6})
+    T.check(p ~= nil and p.lat == 35.6 and p.lon == 140.6, "a pending DIRECT TO: from the airplane's position now")
+    T.check(st.mod.legs[1].from.lat == 35.5, "the leg's start still the entry's")
+    T.equal(R.dto_pending_from(st, nil), nil, "no position: none")
+end
 R.intc_crs(st, 90)
+local pend = R.dto_pending_from(st, {lat = 35.6, lon = 140.6})
 R.exec(st, {lat = 35.6, lon = 140.6})
 local from = R.legs(R.shown(st))[1].from
+T.check(pend ~= nil and math.abs(pend.lat - from.lat) < 1e-9 and math.abs(pend.lon - from.lon) < 1e-9,
+    "with an INTC CRS: where EXEC starts it (on the course into DELTA)")
+T.equal(R.dto_pending_from(st, {lat = 35.6, lon = 140.6}), nil, "executed: none")
 local var = N.variation(db, delta.lat, delta.lon) or 0
 local back, d = R.course(delta.lat, delta.lon, from.lat, from.lon)
 local _, d0 = R.course(35.6, 140.6, delta.lat, delta.lon)
@@ -464,6 +478,8 @@ T.equal(R.hold_exit(st, 1), R.INVALID_ENTRY, "once")
 T.equal(R.legs_delete(st, 1), nil, "DELETE the hold flown")
 local nx = st.mod.legs[1]
 T.check(nx.fix.ident == "CHARL" and nx.dto and nx.dto_exec, "CHARL direct (FCOM p.1416)")
+-- (2026-12-01; 4-4) pending: from the airplane's position now (the ND's line)
+T.check(R.dto_pending_from(st, {lat = 36.05, lon = 140.55}).lat == 36.05, "the hold's DELETE pending: direct from the airplane now")
 R.exec(st, {lat = 36.1, lon = 140.6})
 T.check(st.rte.legs[1].from.lat == 36.1, "from where the airplane is at EXEC")
 -- PPOS (FCOM p.1415): its fix at EXEC, N36E140
@@ -477,6 +493,16 @@ T.equal(pp.crs, 60, "inbound the track at EXEC (estimate)")
 T.check(R.sequence(st, 1), "the hold sequenced (LNAV: its exit)")
 T.check(st.rte.passed[#st.rte.passed] == pp and st.rte.legs[1].fix.ident == "CHARL", "CHARL next")
 T.equal(select(2, R.hold_ppos(R.new(N, db), {lat = 36, lon = 140})), R.INVALID_ENTRY, "PPOS: not without an active route")
+-- (2026-12-01, MOD audit 3-4) an entered INBD CRS kept at EXEC: only the
+-- default follows the track; no track (EXEC without one): PPOS>'s
+R.hold_ppos(st, {lat = 36.3, lon = 140.8, trk = 10}, nil)
+T.equal(R.hold_set(st, 1, {crs = 200}), nil, "INBD CRS 200 on the PPOS hold")
+R.exec(st, {lat = 36.35, lon = 140.85, trk = 120})
+T.equal(st.rte.legs[1].crs, 200, "the entered course kept at EXEC")
+T.check(R.sequence(st, 1), "(sequenced)")
+R.hold_ppos(st, {lat = 36.4, lon = 140.9, trk = 33.4}, nil)
+R.exec(st, {lat = 36.45, lon = 140.95})
+T.equal(st.rte.legs[1].crs, 33, "EXEC without a track: PPOS>'s")
 
 -- CRS REVERSAL AT FA FIX (step 7c; FCOM p.1435): the route coming to the
 -- final approach fix against the final approach course

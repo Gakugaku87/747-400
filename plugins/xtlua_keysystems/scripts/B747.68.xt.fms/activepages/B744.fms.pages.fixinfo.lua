@@ -127,12 +127,14 @@ local function pred_point(pg)
 end
 
 -- a crossing's ETA (cols 9-12, its z small at 13) and ALT (to col 24) on
--- its line (FCOM p.1358's figure: 130/24 2004z 10 12000)
+-- its line (FCOM p.1358's figure: 130/24 2004z 10 12000). (2026-12-01,
+-- MOD audit group 6) ALT in small font (the predicted altitude: FCOM
+-- p.1358's 12000, FL190, 15500 and FMSPG p.167's small); before, large
 local function eta_alt(l, s, dtg)
   local eta, alt = at_crossing(dtg)
   if not eta then return l, s end
   local a = B747_cdu_model.format_alt(alt, trans_alt())
-  return put(put(l, 9, eta), 25 - #a, a), put(s, 13, "z")
+  return put(l, 9, eta), put(put(s, 13, "z"), 25 - #a, a)
 end
 
 -- the page's large and small lines

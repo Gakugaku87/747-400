@@ -175,14 +175,14 @@ key("ls_key/L6")
 -- the DEP/ARR INDEX's RTE 2 lines (FCOM p.1299-1300)
 key("func_key/clb")
 T.check(line(1):find("DEPARTURES"), "DEP ARR on the ground: the active route's DEPARTURES: " .. line(1))
-T.equal(small(2), " SIDS    RTE 2   RUNWAYS", "RTE 2's")
+T.equal(line(2), "         RTE 2          ", "RTE 2's (large: FCOM p.1301)")
 key("ls_key/L6")
 T.equal(small(2), "        RTE 1           ", "the INDEX: RTE 1, inactive (FCOM p.1299: the 9th column)")
 T.equal(small(6), "        RTE 2  (ACT)    ", "RTE 2 (ACT) (the 16th column)")
-T.equal(line(7), lr("<DEP     ZZAA", ""), "RTE 2's DEP")
+T.equal(line(7), lr("<DEP     ZZAA", "ARR>"), "RTE 2's DEP and its origin's ARR (FCOM p.1299)")
 T.equal(line(9), lr("         ZZBB", "ARR>"), "and ARR")
 key("ls_key/R2")
-T.equal(small(2), " STARS   RTE 1  APPROACH", "RTE 1's ARR: its ARRIVALS")
+T.equal(line(2), "         RTE 1          ", "RTE 1's ARR: its ARRIVALS")
 
 -- ACTIVATE> on the inactive route's LEGS page (FCOM p.1332): that route
 -- (before, the RTE pages' rteactivate took the active one: INVALID ENTRY;

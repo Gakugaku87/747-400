@@ -2,9 +2,37 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-01 17 時（PC のセッション「段1-3実装」：経路の変更（MOD）の予測、X-Plane で合格してコミット。同じ種類の不具合の監査と、その直しの始まり）。その前は 2026-11-26 13 時（Release `custom-2026.11.26`）。
+最終更新：2026-12-02 2 時半（PC のセッション「段1-3実装」：MOD の監査の指摘を全部直した。組 1〜6 と DES DIR、X-Plane で合格）。その前は 2026-12-01 17 時（経路の変更（MOD）の予測）。
 
 ## いまどこか
+
+- **MOD の監査の指摘を全部直した（2026-12-01〜02、PC のセッション「段1-3実装」、Opus 5.5。組のエージェントは Opus xhigh 5 体と Fable xhigh 1 体）**：利用者の「全部かまして」。監査の指摘の一覧は `D:\b747_review\mod_audit\findings.md`。組ごとの報告は同じ所の `report_g1.md`〜`report_g6.md`。
+  - 進め方：
+    - 組 1〜5 は、別の worktree（`D:/b747_mod_g1`〜`g5`）で、エージェントが並べて実装した。LuaJIT の試験とシナリオ作りまで。
+    - 組 6（配置）は、まとめた枝の上で作った。
+    - 組ごとのコミットを、まとめの枝 `mod-integ`（`D:/b747_mod_integ`）に cherry-pick した。ぶつかりは無かった。
+  - 中身（notes/ATA-34-61-FMC.md）：
+    - §193 組 1：RTE DATA・HOLD・LEGS・ERASE。
+    - §194 組 2：VNAV・RTA・PROGRESS・ENG OUT。X-Plane で見つけた DES DIR> の誤りも直した。
+    - §195 組 3：ATC の送信文・IRS PROGRESS・WIND DATA LOAD・PPOS ホールド。
+    - §196 組 4：ND。変更の点の記号と名前、保留中のオフセット、PLAN の中心、DIRECT TO の線の始まり、旋回の速さ。新しい dataref が 2 つある（init スクリプト）。
+    - §197 組 5：DEP/ARR。ARRIVALS の RUNWAYS・VFR APPR・RWY EXT・FPA・INTC>、INDEX の ARR> と OTHER、<SEL>、配置。
+    - §198 組 6：CDU の配置。LEGS と HOLD の速度／高度の欄、題の桁、VNAV・PROGRESS・FIX INFO・IRS の桁と字体。
+    - 推定は各節に書いた。
+  - 試験：全 343 本・23,645 件が合格（監査の前は 332 本）。
+  - X-Plane（12-01 19 時〜12-02 2 時半）：
+    - やり方：まとめた枝を確かめ用の写し `Aircraft/747-400-integ` に出し、3D 一式を重ねて、写しのキットから回した。本体の作業ツリーと overhaul は、確かめが済むまで動かさなかった。
+    - 結果：新しいシナリオ 22 本と、関係する既存のシナリオ 30 本が、すべて合格。
+    - 1 回目に落ちた 11 本は、どれもシナリオの作りの問題で、直してから回し直した。
+      - 組 6・組 5 の新しい桁と字と、組 5 の FCOM どおりの動き（EXEC の後は全部の項目、進入の下の滑走路の一覧）に、期待値が合っていなかったもの（7 本）。
+      - 空中開始の後に FMC が巡航の段階に入る前に VNAV を入れていたもの（2 本）。
+      - アップリンクの後のスクラッチパッドのメッセージで、打てなかったもの（1 本）。
+      - 11-24 の 037a7ab7（CDU-13）から古くなっていた期待値（`s319` の 4L の 250/1500。1 本）。
+    - 監査で回していないシナリオ 355 本の、CDU の行の確かめ 1,075 件も洗った。古い期待値が残っていた 3 本（`s88`・`s91`・`s391`）を直し、X-Plane で合格（notes §197・§198）。
+    - X-Plane で見つけた前からの誤り 1 つ（DES DIR> が E/D の滑走路の脚で残る）を直した。
+    - X-Plane は機体の読み直しで大きくなるので、5 本ほどごとに起動し直した。
+  - 残り（資料に無く決めていないもの）：findings.md の最後の一覧。経路の変更中の VNAV のページの題、CRZ の ETA/FUEL をどちらの経路で出すか、など。
+  - 古くなった記述：notes §35 と §42 に注を足した。`docs/overhaul/DIFFERENCES.md` の 436 行と 491 行（オフセットの破線、PLAN の中心）も古いが、利用者に頼まれたとき以外は変えない約束なので、そのまま。
 
 - **経路の変更（MOD）の予測（2026-12-01、PC のセッション「段1-3実装」、Opus 5.5）**：利用者の飛行の写真（巡航中に LEGS で DIRECT TO、MOD RTE 1 LEGS）。配置は FCOM p.1333 の図どおりで正常だったが、予測が空白だった。利用者の「MODの予測も直すようにして。ただまだXPを僕が使ってるから実装だけやっといて」（notes/ATA-34-61-FMC.md §192）。
   - 直し：
@@ -18,7 +46,7 @@
     - 高 3：RTE DATA が変更中に実行中の経路の予測を行番号で当てる、ATC の送信文が変更中の経路を読む、IRS PROGRESS の TO・XTK が変更で変わる。
     - 中：MOD RTE HOLD の予測、CLB DIR の後の MOD CLB の制限、HOLD AT の LEGS の予測、ACTIVATE の後の ERASE、RTA の変更中の CRZ の ERASE、ENG OUT の変更中の予測、WIND DATA LOAD の脚の番号、RTA PROGRESS の MAX SPD（5L）、SPD RESTR、PROGRESS の LAST の高度、ARRIVALS の見出しと ROUTE>。ND の変更の点の記号・保留中のオフセット・PLAN の中心。まだ作っていない ARRIVALS の項目と DEP/ARR INDEX の ARR>。
     - 低：ERASE が全部の変更を消さない、RTA PROGRESS の ALT/ETA、MOD LEGS の RTE DATA>、DEPARTURES の <SEL>、HOLD の予測、ALL ENG の EPR、PPOS ホールドのコース、ND の変更の線の旋回半径、配置の桁と字体の約 20 件。
-    - 直し：組 1〜5 を別の worktree で並べて作り、まとめて X-Plane で確かめる。組 6（配置）はその後。報告は `D:\b747_review\mod_audit\`（エージェントのプローブ）とこのセッションの記録。
+    - 直し：上の「MOD の監査の指摘を全部直した」の項。
 
 - **Release `custom-2026.11.26`（2026-11-26 昼、利用者の「Release作って」）**：`custom` `c76ed649`（overhaul `19026d1b`：F/D だけのときの縦の指令、全発の加速の上昇の割合）から `make_release.sh` で作った（注釈付きタグ、コミット `769fe099`。2,006 ファイル・779 MB。前の版との違いは `B747.70.afds_pitch_model.lua` と `B747.70.xt.autopilot.lua` だけ）。タグは push 済み。内蔵ブラウザの GitHub のサインインが切れていたので、題「747-400 custom 2026-11-26（飛行用）」とノート（リポジトリの外の `D:\b747_review\release_check\notes_custom-2026.11.26.md`）を利用者に渡し、利用者が GitHub で公開した（Latest）。
   - 確かめ（`D:\b747_review\release_check\run_check_1126.sh`、12:08〜12:55）：タグの中身を `Aircraft/747-400-release-test` に展開し、3D 一式と GE のリバリー（JAL JA8913）を重ねた。`r01` 4/0（エンジン型式 GE、CDU の IDENT CF6-80C2-B1F・AIRAC 2611、外からの写真）。既定のリバリー（P&W）で `v_300t_f20` 5/0、`s07` 7/0、`s334` 30/0、`s438` 14/0、`s109` 23/0（推力減の後の最低 161.4 kt）、`s440` 29/0 と警告 1（読み込み 10 秒後の重さ 379.2 t が目安の 380 t の少し下：開発の機体の回は同じ所で 380.0 t。加速の間の最低 +659.5 fpm）。開発の機体を読み込み直し（`s306` 2/0）、フォルダーを消した。Log.txt のエラーの行の種類は 11-25 の確かめと同じ 211、XTLua の誤りのファイルなし。X-Plane は開発の機体のまま動かしてある（`startup_running` 0・`has_joystick` 0 は利用者の値のまま）。

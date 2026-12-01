@@ -62,7 +62,7 @@
     { "do": "wait", "note": "T/D の約 2 分前に一時停止", "dref": "sim/time/paused", "op": "==", "value": 1, "timeout": 600 },
     { "do": "snapshot", "note": "一時停止したところ（CRZ のページの TO T/D）", "drefs": [ "laminar/B747/fms3/Line04_S", "laminar/B747/fms3/Line05_L", "laminar/B747/fms/vnav/phase", "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "sim/flightmodel2/position/groundspeed", "laminar/B747/fms/vnav/dist" ] },
     { "do": "check", "note": "CRZ のページは TO T/D", "dref": "laminar/B747/fms3/Line04_S", "op": "contains", "value": "TO T/D" },
-    { "do": "check", "note": "T/D まで約 2 分（9〜19 NM：対地速度 300〜560 kt）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "z/ +(9|1[0-9])NM$" },
+    { "do": "check", "note": "T/D まで約 2 分（9〜19 NM：対地速度 300〜560 kt）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "z/ +(9|1[0-9]) {2}$" },
     { "do": "check", "note": "FMC の段階はまだ巡航（2）", "dref": "laminar/B747/fms/vnav/phase", "op": "==", "value": 2 },
     { "do": "set", "note": "操縦輪を隠す（撮影のため）", "dref": "sim/graphics/view/hide_yoke", "value": 0 },
     { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },

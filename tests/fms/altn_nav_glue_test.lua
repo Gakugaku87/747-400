@@ -88,12 +88,17 @@ T.equal(line(3):sub(1, 17), string.rep(" ", 17), "no <FMC (FCOM p.1275)")
 key("key/clear")
 key("func_key/legs")
 T.check(line(1):find("ACT IRS LEGS"), "LEGS: ACT IRS LEGS (FCOM p.1423): " .. line(1))
-T.check(line(3):find("^ALPHA%s+N3%d`%d%d%.%d E14%d`%d%d%.%d$"), "ALPHA and its coordinates: " .. line(3))
+-- (2026-12-01, MOD audit group 6) the coordinates in columns 9-24, the
+-- minutes' tenths small and no point ("ENO     N39`139 W075`310": FCOM
+-- p.1423; FMSPG p.248); before, "N35`30.0 E140`30.0" all large
+T.check(line(3):find("^ALPHA   N3%d`%d%d  E14%d`%d%d $") and small(3):find("^ +%d +%d$") and small(3):sub(15, 15):find("%d") and small(3):sub(24, 24):find("%d"),
+    "ALPHA and its coordinates, the tenths small at 15 and 24: " .. line(3) .. "|" .. small(3))
 T.check(small(2):find("^ %d%d%d`M"), "the active leg's course magnetic (FMSPG p.249): " .. small(2))
 T.check(not small(2):find("NM"), "no distance for the active leg")
 T.check(small(4):find("^ %d%d%d`T%s+%d+NM"), "the next leg's course true with its distance: " .. small(4))
 T.check(line(5):find("^" .. second), "then " .. second)
-T.check(small(1):find("1/%d"), "the page number")
+-- (2026-12-01, MOD audit group 6) no page number (FCOM p.1423, FMSPG p.248)
+T.equal(small(1), string.rep(" ", 24), "no page number (FCOM p.1423's ACT IRS LEGS)")
 T.equal(line(12), "------------------------", "the separator")
 
 -- a latitude/longitude on 2L: MOD IRS LEGS, the left CDU's EXEC light
@@ -138,15 +143,27 @@ T.check(line(3, "fmsR"):find("^ALPHA"), "the right CDU on its own IRU: still ALP
 -- p.250-251) on the left CDU's own route and IRU
 key("func_key/prog")
 T.check(line(1):find("IRS PROGRESS"), "PROG: IRS PROGRESS: " .. line(1))
-T.check(line(3):find("^ALPHA"), "LAST ALPHA: " .. line(3))
-T.check(small(2):find("^ LAST%s+ALT"), "LAST and ALT")
-T.check(line(5):find("^N35E140%s+%d+NM%s+%d%d:%d%d$"), "TO N35E140, its DTG and TTG at 250 kt: " .. line(5))
-T.check(small(4):find("^ TO%s+DTG%s+TTG$"), "the TO line's titles")
-T.check(line(9):find("^ZZBB%s+%d+NM%s+%d%d:%d%d$"), "DEST ZZBB along the route: " .. line(9))
+-- (2026-12-01, MOD audit group 6) FCOM p.1425's columns and fonts: LAST
+-- small with its ALT to column 14, DTG to 13 with NM small at 14-15, TTG
+-- to 24 ("ENO        81NM    00:16"), the labels " LAST     ALT" and " TO
+-- DTG        TTG"
+T.check(small(3):find("^ALPHA") and line(3) == string.rep(" ", 24), "LAST ALPHA in small font: " .. small(3))
+T.equal(small(2), string.format("%-24s", " LAST     ALT"), "LAST and ALT (ALT in 11-13)")
+T.check(line(5):find("^N35E140 +%d+  +%d%d:%d%d$") and line(5):sub(13, 13):find("%d") and line(5):sub(14, 15) == "  ",
+    "TO N35E140, its DTG to column 13 and TTG at 250 kt: " .. line(5))
+T.equal(small(5), string.rep(" ", 13) .. "NM" .. string.rep(" ", 9), "DTG's NM small at 14-15")
+T.equal(small(4), " TO       DTG        TTG", "the TO line's titles (DTG in 11-13)")
+T.check(line(9):find("^ZZBB +%d+  +%d%d:%d%d$") and line(9):sub(13, 13):find("%d"), "DEST ZZBB along the route: " .. line(9))
 T.check(small(8):find("^ DEST"), "DEST")
 T.check(small(10):find("^ IRS L%s+GS$"), "IRS L (the left CDU's IRU) and GS: " .. small(10))
-T.check(line(11):find("^N3%d`%d%d%.%d E14%d`%d%d%.%d%s+250KT$"), "its position and ground speed: " .. line(11))
-T.check(line(13):find("^[LR] %d+%.%dNM"), "XTK ERROR: " .. line(13))
+-- the position with the tenths small (latitude 1-7, longitude 9-16), GS to
+-- 22 and KT small; XTK's NM small, DTK's degrees in 13-16 and its M small
+-- at 17, TK's in 20-23 and its M at 24 ("L 0.1NM       250`M   220`M")
+T.check(line(11):find("^N3%d`%d%d  E14%d`%d%d    250  $") and small(11):find("^      %d        %d      KT$"),
+    "its position and ground speed: " .. line(11) .. "|" .. small(11))
+T.check(line(13):find("^[LR] %d+%.%d ") and small(13):find("^ +NM") and line(13):sub(13, 16):find("^%d%d%d`$") and small(13):sub(17, 17):find("[MT]"),
+    "XTK ERROR, DTK: " .. line(13) .. "|" .. small(13))
+T.check(line(13):sub(20, 23):find("^%d%d%d`$") and small(13):sub(24, 24):find("[MT]"), "TK in 20-23, its M or T small at 24: " .. line(13) .. "|" .. small(13))
 T.check(small(12):find("XTK ERROR%s+DTK%s+TK"), "the last line's titles")
 -- 4L: a route waypoint ENROUTE WPT; the page left and shown again: DEST
 for _ = 1, 3 do key("key/clear") end      -- (DELETE left from above)
@@ -159,6 +176,20 @@ T.check(small(8):find("^ DEST"), "the page left: DEST again (FMSPG p.251)")
 key("func_key/prog", "fmsR")
 T.check(small(10, "fmsR"):find("^ IRS R"), "the right CDU: IRS R")
 T.check(line(5, "fmsR"):find("^ALPHA"), "its TO still ALPHA (its own IRU)")
+-- (2026-12-01, MOD audit 3-2) an IRS LEGS change pending: IRS PROGRESS's
+-- TO the active route's, only 4L MOD (FMSPG p.250 (5-13)); before, TO
+-- the modification's first waypoint
+key("func_key/legs")
+for _ = 1, 3 do key("key/clear") end
+enter(second, "L1")
+T.check(line(1):find("MOD IRS LEGS") and line(3):find("^" .. second), "direct to " .. second .. " pending: MOD IRS LEGS: " .. line(3))
+key("func_key/prog")
+T.check(line(5):find("^N35E140%s+%d+ "), "TO: still the active N35E140 (before: " .. second .. "): " .. line(5))
+T.check(small(8):find("^ MOD"), "4L MOD (FMSPG p.250): " .. small(8))
+T.check(line(9):find("^ZZBB%s+%d+ "), "the destination along the modification: " .. line(9))
+key("func_key/legs")
+key("ls_key/L6")
+T.check(line(1):find("ACT IRS LEGS") and line(3):find("^N35E140"), "<ERASE: ACT IRS LEGS, N35E140 again")
 
 -- (6-1/6-2 step 11e3) NAV RAD: ALTN NAV RADIO (FCOM p.1427-1428; FMSPG
 -- p.252-254): an entry tunes the left CDU's side at once (FCOM p.1422);

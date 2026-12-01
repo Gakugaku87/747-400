@@ -1468,6 +1468,19 @@ function B747_fms_eo_exec()
   return true
 end
 function B747_fms_eo_erase() return B747_eo_model.erase(eoState) end
+-- (2026-12-01, the MOD audit 2-3) the engine-out state the predictions are
+-- made for (B747_fms_schedules, B747_fms_pred_input): ENG OUT's active one,
+-- or while B747_fms_eo_mod_preds_update makes them, ENG OUT's or ALL ENG's
+-- modification's as its EXEC would make it ({on, n}). In a do block: the
+-- main chunk's locals are at Lua's 200
+do
+  local view = nil
+  function B747_fms_eo_pred_state()
+    if view then return view.on, view.n end
+    return eoState.active, eoState.n
+  end
+  function B747_fms_eo_pred_view(v) view = v end
+end
 
 -- (step 9h5a) the required time of arrival (B747.68.rta_model.lua; notes/
 -- ATA-34-61-FMC.md §84; FCOM p.1269, p.1383-1385): the RTA PROGRESS page's
@@ -1486,9 +1499,11 @@ function B747_fms_rta_in_route(fix)
   end
   return false
 end
--- the FIX's leg in the active route ahead (the predictions' index), or nil
-function B747_fms_rta_leg(fix)
-  for i, l in ipairs(B747_fmc_route.rte.legs) do
+-- the FIX's leg in the active route ahead (the predictions' index), or nil;
+-- (2026-12-01, the MOD audit 2-7) in route `rt` when given (the
+-- modification's, for its own predictions: RTA PROGRESS's ALT/ETA)
+function B747_fms_rta_leg(fix, rt)
+  for i, l in ipairs((rt or B747_fmc_route.rte).legs) do
     if l.fix and l.fix.ident == fix then return i end
   end
   return nil
@@ -1565,9 +1580,13 @@ function B747_fms_schedules(perf, base)
   end
   -- (step 9h4a) engine out: the E/O climb speed or the crew's, no SPD
   -- TRANS nor SPD REST (the E/O CLB page has none: estimate); E/O LRC, the
-  -- minimum drag speed or the crew's (FCOM p.1342, p.1350-1353)
-  if eoState.active then
-    local n = eoState.n
+  -- minimum drag speed or the crew's (FCOM p.1342, p.1350-1353).
+  -- (2026-12-01, 2-3) by B747_fms_eo_pred_state: a pending ENG OUT's too
+  -- (its MOD page's speeds: eoState.clb and crz), no RTA with it (its EXEC
+  -- ends one: FCOM p.1269); a pending ALL ENG's the all-engine speeds
+  local eoOn, eoN = B747_fms_eo_pred_state()
+  if eoOn then
+    local n = eoN
     local sel = eoState.clb
     if sel then
       clb = {cas = sel.cas or 400, mach = sel.mach}
@@ -1583,7 +1602,7 @@ function B747_fms_schedules(perf, base)
       crzspd = c.mach and {mach = c.mach} or {cas = c.cas}
     end
   end
-  if not base and rtaState.active and rtaState.mach then crzspd = {mach = rtaState.mach} end
+  if not base and not eoOn and rtaState.active and rtaState.mach then crzspd = {mach = rtaState.mach} end
   return clb, des, crzspd
 end
 -- (step 9e3) after a missed approach (B747_fms_missed_approach): the
@@ -1729,8 +1748,10 @@ function B747_fms_pred_input(crz, rt, rtPts)
   local perf, isa = B747_fms_perf(), B747_fms_isa_dev()
   local clb, des, crzspd = B747_fms_schedules(perf)
   -- (step 9h4b) ENG OUT active: the engine-out data (no step climbs:
-  -- estimate)
-  local eo = eoState.active and eoState.n or nil
+  -- estimate); (2026-12-01, 2-3) or ENG OUT's modification's while its own
+  -- predictions are made (B747_fms_eo_pred_state)
+  local eoOn, eoN = B747_fms_eo_pred_state()
+  local eo = eoOn and eoN or nil
   -- the step climbs: STEP SIZE's (none with 0), the crew's STEP TO first
   local steps = nil
   local size = (string.gsub(fmsModules["data"]["stepsize"], "%s+$", ""))
@@ -1942,8 +1963,9 @@ local function rta_update(s, r)
   return r
 end
 function update_preds()
-  -- (2026-12-01) at once for a modification changed or sequenced too
-  if simDRTime < predNext and not B747_fms_mod_preds_stale() then return end
+  -- (2026-12-01) at once for a modification changed or sequenced too; and
+  -- (2-3) for ENG OUT's or ALL ENG's modification changed
+  if simDRTime < predNext and not B747_fms_mod_preds_stale() and not B747_fms_eo_mod_preds_stale() then return end
   predNext = simDRTime + 10
   local s = B747_fms_pred_input(B747BR_cruiseAlt)
   predField = s and s.field or nil
@@ -1967,6 +1989,7 @@ function update_preds()
   vnav_geo_set(s, predResult)
   predUnableNext = unable_next(s, predResult)
   B747_fms_mod_preds_update(s, noFuel)
+  B747_fms_eo_mod_preds_update()
 end
 
 -- (2026-12-01; the user's flight: MOD RTE 1 LEGS without predictions) the
@@ -2031,6 +2054,63 @@ do
   end
 end
 
+-- (2026-12-01, the MOD audit 2-3) ENG OUT's or ALL ENG's modification's
+-- predictions for its MOD pages (the CRZ page's ETA/FUEL, the E/O CLB
+-- page's ERROR). FCOM p.1350 (11.42.6): ENG OUT "commands engine out
+-- performance calculations", "The modified page displays engine out
+-- performance limitations"; FMSPG p.115 (3.3-6): ENG OUT> "results in
+-- engine out speed schedules, performance predictions", ALL ENG> in
+-- "performance ... based on all engine operation". The sources do not say
+-- what the MOD page's ETA/FUEL is: the state EXEC would make (estimate):
+-- ENG OUT's engines (mod_n) and its MOD page's speeds, CRZ ALT at most the
+-- engine-out maximum as EXEC lowers it (B747_fms_eo_exec), no RTA (EXEC
+-- ends one); ALL ENG's all-engine data. Along the active route, as the
+-- CRZ page's ETA/FUEL. Before, the active state's: MOD E/O LRC CRZ showed
+-- the all-engine ETA/FUEL, ALL ENG's MOD ECON CRZ the engine-out one. Made
+-- with the active ones (update_preds), at once when the modification
+-- changes (its kind, engines, speeds: nil and being made until then); for
+-- the pages alone
+do
+  local eoPred, eoKey = nil, nil
+  local function spd_key(v)
+    if type(v) ~= "table" then return tostring(v) end
+    return v.mach and ("M" .. v.mach) or ("C" .. tostring(v.cas))
+  end
+  local function key_of(eo)
+    return eo.mod .. "/" .. eo.mod_n .. "/" .. eo.n .. "/" .. spd_key(eo.clb) .. "/" .. spd_key(eo.crz)
+  end
+  -- the predictions, or nil and whether they are being made; nil, false
+  -- without ENG OUT's or ALL ENG's modification or an active route
+  function B747_fms_eo_mod_preds()
+    local eo = eoState
+    if not (eo.mod and B747_fmc_route.active) then return nil, false end
+    if eoKey == key_of(eo) then return eoPred, false end
+    return nil, true
+  end
+  function B747_fms_eo_mod_preds_stale()
+    local eo = eoState
+    return eo.mod ~= nil and B747_fmc_route.active == true and eoKey ~= key_of(eo)
+  end
+  function B747_fms_eo_mod_preds_update()
+    local eo = eoState
+    eoPred, eoKey = nil, eo.mod and key_of(eo) or nil
+    if not (eo.mod and B747_fmc_route.active) then return end
+    local crz, view = B747BR_cruiseAlt, {on = false, n = eo.n}
+    if eo.mod == "ENG OUT" then
+      local maxFt = B747_fms_eo_max(B747_fms_vnav_page() == 1 and "CLB" or "LRC")
+      if crz and crz > maxFt then crz = math.floor(maxFt / 100) * 100 end
+      view = {on = true, n = eo.mod_n}
+    end
+    B747_fms_eo_pred_view(view)
+    local s = B747_fms_pred_input(crz)
+    B747_fms_eo_pred_view(nil)
+    if not s or (s.eo and s.crz > B747_fms_eo_crz_max() + 1) then return end
+    eoPred = B747_pred_model.predict(s)
+    -- the fuel rule as the active ones' (ATA34_2 p.611)
+    if eoPred then eoPred.no_fuel = s.crz >= B747_perf_db.max_alt(s.t, s.gw, s.isa) or nil end
+  end
+end
+
 -- VNAV (6-1/6-2 step 9b; notes/ATA-34-61-FMC.md §56): the FMC's vertical
 -- guidance (B747.68.vnav_model.lua) every frame from the predictions'
 -- descent path (fixed to the ground by the distance to go to the E/D), the
@@ -2082,12 +2162,28 @@ function B747_fms_vnav_phase() return vnavState.phase end
 -- than UNABLE_TOL_FT: the feet low and how far past it the climb reaches
 -- that altitude (ERROR: p.1329); des, the next one after the T/D (DES's AT
 -- XXXXX: p.1392); ed, the E/D's waypoint and altitude (E/D AT: p.1392).
--- Without predictions by the FMC's phase. {i, name, leg} each, or nil
-function B747_fms_vnav_wpts()
+-- Without predictions by the FMC's phase. {i, name, leg} each, or nil.
+-- (2026-12-01, the MOD audit 2-1) `mod`: for a MOD CLB or DES page (its
+-- CLB DIR, DES DIR, DES NOW or 1R DELETE pending: B747_fms_vnav_page_mod)
+-- the route's modification's legs and its own predictions
+-- (B747_fms_mod_preds; by the FMC's phase while they are being made):
+-- FCOM p.1238 (11.31.4), a modification shows MOD in the page's title, the
+-- page the modified data; p.1329 (11.41.5) CLB DIR deletes the
+-- constraints. Before, the active route's: the MOD CLB page after CLB DIR
+-- still showed AT ZZV 230/3000A at 1R. `i` the leg's index in the legs
+-- used. (2-3) `eoMod`: else with ENG OUT's or ALL ENG's modification its
+-- predictions (B747_fms_eo_mod_preds: the MOD E/O CLB page's ERROR) along
+-- the active route
+function B747_fms_vnav_wpts(mod, eoMod)
   local st = B747_fmc_route
   local out = {}
   if not st.active then return out end
   local legs, p = st.rte.legs, B747_fms_preds()
+  if mod and st.mod then
+    legs, p = st.mod.legs, (B747_fms_mod_preds())
+  elseif eoMod and eoState.mod then
+    p = (B747_fms_eo_mod_preds())
+  end
   local ph = vnavState.phase
   for i, l in ipairs(legs) do
     if l.fix and (l.alt or l.spd) then
@@ -2517,23 +2613,45 @@ end
 -- MCP altitude kept; DES DIR's between the airplane and the MCP altitude;
 -- DES NOW's those of the legs before the T/D, the climb's and cruise's)
 -- for EXEC (the EXEC light: FMSPG p.3.5-5); its EXEC begins DES NOW's
--- early descent, ERASE drops it
-local vnavMod = nil
-function B747_fms_vnav_mod() return vnavMod end
-function B747_fms_vnav_prompt(pg)
+-- early descent, ERASE drops it. (2026-12-01, the MOD audit 2-1) `kind`
+-- the 6R push's, `pg` the pages (1 CLB, 3 DES) whose push or 1R DELETE
+-- (fmsFunctions.vnavcons) made the route's modification: MOD in their
+-- titles, their data the modification's (FCOM p.1238 (11.31.4): a
+-- modification to the active route shows MOD in the page's title; before,
+-- the 1R DELETE's page stayed ACT with ERASE at 6L); none once the route
+-- has no modification (one table: the main chunk is at Lua's 200 locals)
+local vnavMod = {kind = nil, pg = {}}
+function B747_fms_vnav_mod() return vnavMod.kind end
+function B747_fms_vnav_page_mod(pg) return B747_fmc_route.mod ~= nil and vnavMod.pg[pg] == true end
+function B747_fms_vnav_mod_made(pg) vnavMod.pg[pg] = true end
+-- (2026-12-01, 2-1) `mod`: a MOD page's, from the route's modification's
+-- constraints (CLB DIR> gone from the MOD CLB page once its push deleted
+-- them: before, the active route's kept it)
+function B747_fms_vnav_prompt(pg, mod)
   local st = B747_fmc_route
   if not st.active then return nil end
+  local r = (mod and st.mod) or st.rte
   local active = B747_fms_vnav_page()
   local alt = simDR_pressureAlt1
   if pg == 1 then
     local crz = B747BR_cruiseAlt
     if active ~= 1 or not (crz and crz > 0) then return nil end
-    local any = vnav_con_legs(st.rte, function(i, l, clb, lo, hi) return clb and hi > alt and lo < crz end)
+    local any = vnav_con_legs(r, function(i, l, clb, lo, hi) return clb and hi > alt and lo < crz end)
     return any and "CLB DIR>" or nil
   elseif pg == 3 then
     if active == 3 then
       local ed = vnavGeo and vnavGeo.hed or 0
-      local any = vnav_con_legs(st.rte, function(i, l, clb, lo, hi) return not clb and lo < alt and hi > ed end)
+      -- (2026-12-01; X-Plane's s451) the E/D's own leg and those after it (the
+      -- missed approach) are not constraints between the airplane and the
+      -- E/D (FCOM p.1393 (11.43.5)): before, the runway's leg (RW06L 63 ft
+      -- over an E/D of 59 ft) kept DES DIR> up after DES DIR had deleted
+      -- every constraint down to it
+      local edp, past = vnavGeo and vnavGeo.ed_p, false
+      local any = vnav_con_legs(r, function(i, l, clb, lo, hi)
+        if past or (l.fix and l.fix.kind == "RWY" and l.proc ~= "SID") then past = true return false end
+        if edp and l.fix == edp then past = true return false end
+        return not clb and lo < alt and hi > ed
+      end)
       return any and "DES DIR>" or nil
     end
     local td = B747_fms_vnav_td()
@@ -2543,7 +2661,8 @@ function B747_fms_vnav_prompt(pg)
 end
 function B747_fms_vnav_select(kind)
   local st, R = B747_fmc_route, B747_route_model
-  if not st.active or B747_fms_vnav_prompt(kind == "CLB DIR" and 1 or 3) ~= kind .. ">" then return end
+  local pg = kind == "CLB DIR" and 1 or 3
+  if not st.active or B747_fms_vnav_prompt(pg, B747_fms_vnav_page_mod(pg)) ~= kind .. ">" then return end
   local alt, mcp = simDR_pressureAlt1, B747DR_fms_vnav_mcp_alt
   local r = R.edit(st)
   vnav_con_legs(r, function(i, l, clb, lo, hi)
@@ -2561,15 +2680,15 @@ function B747_fms_vnav_select(kind)
     if del then l.alt, l.alt2, l.akind = nil, nil, nil end
     return false
   end)
-  vnavMod = kind
+  vnavMod.kind, vnavMod.pg[pg] = kind, true
   B747_fmc_route_changed()
 end
 -- EXEC (the route's after its modification) and ERASE
 function B747_fms_vnav_exec()
-  if vnavMod == "DES NOW" then B747_vnav_model.des_now(vnavState) end
-  vnavMod = nil
+  if vnavMod.kind == "DES NOW" then B747_vnav_model.des_now(vnavState) end
+  vnavMod.kind, vnavMod.pg[1], vnavMod.pg[3] = nil, nil, nil
 end
-function B747_fms_vnav_erase() vnavMod = nil end
+function B747_fms_vnav_erase() vnavMod.kind, vnavMod.pg[1], vnavMod.pg[3] = nil, nil, nil end
 -- (2026-11-24, review FMC-8) the takeoff's reference altitude: the
 -- barometric altitude the FMC records as the airplane accelerates through
 -- 100 kt on the ground (FCOM p.667 (4.20.9): for LNAV and VNAV, the flap
@@ -2621,7 +2740,7 @@ local function update_vnav()
   local g = vnavGeo
   -- (step 9d2b) the modification gone (executed or erased elsewhere): its
   -- VNAV part too
-  if vnavMod and not B747_fmc_route.mod then vnavMod = nil end
+  if not B747_fmc_route.mod and (vnavMod.kind or vnavMod.pg[1] or vnavMod.pg[3]) then B747_fms_vnav_erase() end
   local perf = B747_fms_perf()
   inp.alt = simDR_pressureAlt1
   inp.vs = simDR_vvi_fpm_pilot
@@ -3297,6 +3416,22 @@ end
 -- the wind) at the active waypoint and the fix sequenced last, the
 -- predictions' true airspeed at the others' fixes with the wind now
 -- (B747_fms_turns')
+-- (2026-12-01; the MOD audit's group 4, the ND: notes/ATA-34-61-FMC.md) the
+-- modification's line:
+--  - its turns at the active route's predicted speeds at the same legs
+--    (B747_fms_mod_active_pts: before, at the predictions of the active
+--    route's legs of the same numbers);
+--  - a direct-to not yet executed from where the airplane is now (the
+--    route model's dto_pending_from: estimate; before, from where it was
+--    entered until EXEC);
+--  - its lateral offset's lines beside it in the modification's white
+--    dashes (FCOM p.1298 (11.40.22): the offset route a white dashed line
+--    until executed or erased; p.1148 (10.40.40); FMSPG p.51 (2-39):
+--    before, none until EXEC);
+--  - the waypoints of the modification and of the other route that
+--    X-Plane's flight plan (the active route's) lacks, for the ND module's
+--    symbols (laminar/B747/fms/nd_wpts: FCOM p.1251 (11.31.17), FMSPG p.50
+--    (2-38): before, the lines' corners had no symbol and no name)
 B747DR_nd_line_n=find_dataref("laminar/B747/nd/line/n")
 B747DR_nd_line_lat=find_dataref("laminar/B747/nd/line/lat")
 B747DR_nd_line_lon=find_dataref("laminar/B747/nd/line/lon")
@@ -3384,6 +3519,67 @@ local ndLineT=-100
 -- change a turn made again)
 local ndLineCache,ndLineAge,ndLineGen={},{},0
 local ndLineOld={n=0,lat={},lon={},pen={}}
+-- (2026-12-01; the MOD audit's 4-1) the route waypoints for the ND module's
+-- symbols that X-Plane's flight plan, the active route's, lacks
+-- (laminar/B747/fms/nd_wpts, a JSON array of [latitude, longitude,
+-- "identifier", kind]; written when it changes): the waypoints of the
+-- active route's modification that are not the active route's (kind 1:
+-- FCOM p.1251 (11.31.17) "modified waypoints display in white"; FMSPG p.50
+-- (2-38)'s figure: the modified and the inactive routes' waypoints in their
+-- symbols with their names), then the other route's that are in neither
+-- (kind 2: the same figure; their colour is in no source: estimate, the ND
+-- module's). A conditional leg's end where the path model predicts it, as
+-- X-Plane's flight plan has the active route's; no hold's own (its fix is
+-- the leg before's), no missed approach's unless drawn, no airport nor
+-- runway (the ND module's airports, from X-Plane's flight plan: a
+-- modification's new runway has no symbol); at most ND_WPTS_MAX (the ND's
+-- 60 symbols a side)
+B747DR_fms_nd_wpts=find_dataref("laminar/B747/fms/nd_wpts")
+local ND_WPTS_MAX=60
+local ndWptsOld=nil
+local function nd_wpts_name(l) return (l.fix and l.fix.ident) or l.name or "" end
+-- the legs by their waypoints' names (for the route model's same_leg)
+local function nd_wpts_index(legs)
+  local by={}
+  for _,l in ipairs(legs) do
+    local id=nd_wpts_name(l)
+    local t=by[id]
+    if not t then t={} by[id]=t end
+    t[#t+1]=l
+  end
+  return by
+end
+-- `legs`' waypoints that `by` lacks into `out` (JSON rows) and into `by`
+local function nd_wpts_add(out,by,legs,shape,kind,shown)
+  local R=B747_route_model
+  for i,l in ipairs(legs) do
+    if #out>=ND_WPTS_MAX then return end
+    local id,at=nil,nil
+    local none=l.disc or l.pending or R.is_hold(l) or (l.missed and not (shown and shown(l)))
+    if none then
+      -- no waypoint of its own, or not drawn
+    elseif l.fix then
+      if l.fix.kind~="APT" and l.fix.kind~="RWY" then id,at=l.fix.ident,l.fix end
+    elseif l.name and l.name~="" then
+      local sh=shape and shape[i]
+      if sh and sh.at then id,at=l.name,sh.at end
+    end
+    if id then
+      local t=by[id]
+      local has=false
+      if t then
+        for _,a in ipairs(t) do
+          if R.same_leg(a,l) then has=true break end
+        end
+      end
+      if not has then
+        out[#out+1]=string.format('[%.5f,%.5f,"%s",%d]',at.lat,at.lon,(string.gsub(id,'["\\]','')),kind)
+        if not t then t={} by[id]=t end
+        t[#t+1]=l
+      end
+    end
+  end
+end
 function B747_fmc_nd_line()
   if not B747_nd_line_dirty and simDRTime-ndLineT<ND_LINE_S then return end
   B747_nd_line_dirty,ndLineT=false,simDRTime
@@ -3415,11 +3611,56 @@ function B747_fmc_nd_line()
     end
   end
   local m=st.active and st.mod or nil
+  -- (2026-12-01; the MOD audit's 4-1) the waypoints X-Plane's flight plan
+  -- (the active route's legs) lacks: the modification's, the other route's
+  local st2=B747_fmc_route2
+  local r2=st2.rte
+  local wpts,wptsBy={},nil
+  if (m and #m.legs>0) or #r2.legs>0 then wptsBy=nd_wpts_index(r.legs) end
   if m and #m.legs>0 then
-    local mp=P.build(m.legs,B747_route_model.leg_from(m,1),{var=lnav_var,alt=simDR_pressureAlt1,
-      kt=B747_fmc_turn_kt_into,prev=B747_fmc_nd_line_prev_of()})
-    o.style,o.prev,o.shape,o.shown=D.MOD,nil,P.shape(mp,HOLD_SYMBOL_KT),shown_in(m.legs)
+    -- (2026-12-01; 4-5) the turns' speeds: the active route's predictions
+    -- at the same legs (a modification's legs keep theirs as orig; a new
+    -- leg's the speed now), as the modification's own path's
+    -- (B747_fmc_lnav_build). Before, the predictions at the active route's
+    -- legs of the same numbers: after a DIRECT TO or an inserted waypoint
+    -- another leg's speed
+    local mpts=B747_fms_mod_active_pts(m) or false
+    -- (2026-12-01; 4-4) a direct-to not yet executed: from where EXEC
+    -- would start it now (estimate; the leg itself keeps the position at
+    -- its entry until EXEC). Before, from where the airplane was at its
+    -- entry: the line fell behind the airplane
+    local legs=m.legs
+    local from=B747_route_model.dto_pending_from(st,{lat=simDR_latitude,lon=simDR_longitude})
+    if from then
+      local l1={}
+      for k,v in pairs(legs[1]) do l1[k]=v end
+      l1.dto,l1.from=true,from
+      legs={l1}
+      for i=2,#m.legs do legs[i]=m.legs[i] end
+    end
+    local mp=P.build(legs,from or B747_route_model.leg_from(m,1),{var=lnav_var,alt=simDR_pressureAlt1,
+      kt=function(i) return B747_fmc_turn_kt_into(i,mpts) end,prev=B747_fmc_nd_line_prev_of()})
+    local mshape=P.shape(mp,HOLD_SYMBOL_KT)
+    o.style,o.prev,o.shape,o.shown=D.MOD,nil,mshape,shown_in(m.legs)
+    o.kt=function(i) return B747_fmc_turn_kt(i,mpts) end
     D.route(mp,o,pts)
+    -- (2026-12-01; 4-2) the modification's lateral offset: its lines
+    -- beside the modification's, white dashes as it (FCOM p.1298
+    -- (11.40.22): the offset route a white dashed line on the ND until the
+    -- offset modification is executed or erased; p.1148 (10.40.40): the
+    -- offset path of the modified route white; FMSPG p.51 (2-39)), as the
+    -- executed one's beside the route (the path model's offset, the legs it
+    -- reaches the route model's). Before, none until EXEC
+    if m.offset then
+      local off={}
+      for _,e in ipairs(P.offset(mp,m.offset,B747_route_model.offset_legs(m))) do
+        if e.offset then off[#off+1]=e else break end
+      end
+      o.shape=nil
+      D.route(off,o,pts)
+    end
+    o.kt=B747_fmc_turn_kt
+    nd_wpts_add(wpts,wptsBy,m.legs,mshape,1,B747_fms_missed_shown)
   end
   -- (2026-11-04) FIX INFO's radial lines; the circles, the fixes and the
   -- PRED points
@@ -3428,19 +3669,28 @@ function B747_fmc_nd_line()
   -- under these (its points first, as many as they leave); its turns at
   -- the speed now (no predictions of its own), in the air from its first
   -- waypoint (a copy has no legs passed: not from the origin; estimate)
-  local st2=B747_fmc_route2
-  local r2=st2.rte
   if #r2.legs>0 and #pts<D.MAXP then
     local kt2=math.max(B747_fmc_turn_kt(0),150)
     local p2=P.build(r2.legs,simDR_onGround==1 and B747_route_model.leg_from(r2,1) or nil,{var=lnav_var,alt=simDR_pressureAlt1,
       kt=function() return kt2 end})
     local under={}
+    local shape2=P.shape(p2,HOLD_SYMBOL_KT)
     o.style=st2.activating and D.ACTIVATING or D.INACTIVE
-    o.prev,o.shape,o.kt,o.shown=nil,P.shape(p2,HOLD_SYMBOL_KT),kt2,nil
+    o.prev,o.shape,o.kt,o.shown=nil,shape2,kt2,nil
     D.route(p2,o,under)
     for k=#under,D.MAXP-#pts+1,-1 do under[k]=nil end
     for _,p in ipairs(pts) do under[#under+1]=p end
     pts=under
+    -- (2026-12-01; 4-1) its waypoints that neither the active route nor
+    -- its modification has
+    nd_wpts_add(wpts,wptsBy,r2.legs,shape2,2,nil)
+  end
+  do
+    local s="["..table.concat(wpts,",").."]"
+    if s~=ndWptsOld then
+      B747DR_fms_nd_wpts=s
+      ndWptsOld=s
+    end
   end
   -- the turns this line used kept, the others until TURN_KEEP lines
   -- have gone without them (the model adds new ones to the cache)
@@ -3471,18 +3721,44 @@ end
 -- flight plan: its leg's, else the same waypoint's in the route X-Plane has
 -- (a modification's, the other route's); none there (a modification's new
 -- waypoint, a conditional leg not predicted): as it was
+-- (2026-12-01; the MOD audit's 4-3) the centre waypoint's own position too
+-- (laminar/B747/fms/plan_ctr_pos: 1, its latitude, its longitude), which
+-- the ND module centres PLAN on before the row: the centre moves to a
+-- modification's new waypoint and to the other route's own, which have no
+-- row in X-Plane's flight plan (FCOM p.1333 (11.41.9) items 9-10: <CTR>
+-- beside the waypoint PLAN is centred on, STEP recentres; FMSPG p.124
+-- (3.3-15)); before, the centre stayed at the last row found while <CTR>
+-- stepped on. A conditional leg (no fix of its own): its row as before
+-- (the position off), none: as it was
 B747DR_fms_plan_ctr_row=find_dataref("laminar/B747/fms/plan_ctr_row")
+B747DR_fms_plan_ctr_pos=find_dataref("laminar/B747/fms/plan_ctr_pos")
+do
+-- the position written last (the dataref holds floats: not read back)
+local ctrOn,ctrLat,ctrLon=nil,nil,nil
+local function plan_ctr_pos(on,lat,lon)
+  if on==1 and (lat~=ctrLat or lon~=ctrLon) then
+    B747DR_fms_plan_ctr_pos[1]=lat
+    B747DR_fms_plan_ctr_pos[2]=lon
+    ctrLat,ctrLon=lat,lon
+  end
+  if on~=ctrOn then
+    B747DR_fms_plan_ctr_pos[0]=on
+    ctrOn=on
+  end
+end
 function B747_fmc_plan_ctr_sync()
   if not B747_cdu_plan_ctr_update() then return end
-  if not routeMap or routePending then return end
   local st,r,i=B747_cdu_plan_ctr()
   if not st then return end
+  local l=r.legs[i]
+  local f=l and l.fix
+  if f then plan_ctr_pos(1,f.lat,f.lon) end
+  if not routeMap or routePending then return end
   local act=B747_fmc_route
   local k=nil
   if st==act and r==act.rte then
     k=routeMap.row[i]
   else
-    local l=r.legs[i]
     for j,a in ipairs(act.rte.legs) do
       if B747_route_model.same_leg(a,l) then k=routeMap.row[j] break end
     end
@@ -3490,6 +3766,8 @@ function B747_fmc_plan_ctr_sync()
   -- X-Plane's plan the one loaded last
   if not k or table.getn(fms_route())~=routeMap.n then return end
   if B747DR_fms_plan_ctr_row~=k then B747DR_fms_plan_ctr_row=k end
+  if not f then plan_ctr_pos(0) end
+end
 end
 
 -- each frame (6-1/6-2 step 6c; notes/ATA-34-61-FMC.md §29): LNAV on the
@@ -5077,13 +5355,17 @@ do
   -- without its TO), the STAR, the approach, the destination; the
   -- modification when there is one (FMSPG p.317); nil without an origin
   -- and a destination. The form an estimate (the FANS route clearance's
-  -- data as text)
+  -- data as text). (2026-12-01) `active`: the active route itself, its
+  -- modification left out: the reports' route (CONFIRM ASSIGNED ROUTE,
+  -- RTE REPORT, the emergency's DIVERTING TO: FMSPG p.329 (8-60), p.348
+  -- (8-79)); before, a pending modification went to ATC as the route
   local function proc_name(p, name)
     return name .. ((p.trans and p.trans ~= "") and ("." .. p.trans) or "")
   end
-  function B747_fms_atc_route_text(n)
+  function B747_fms_atc_route_text(n, active)
     local R = B747_route_model
-    local r = R.shown(B747_fmc_route_num(n))
+    local st = B747_fmc_route_num(n)
+    local r = active and st.rte or R.shown(st)
     if not r.origin or not r.dest then return nil end
     local parts = {r.origin.ident}
     if r.runway and r.runway.ident then parts[#parts + 1] = r.runway.ident end
@@ -5267,7 +5549,10 @@ do
     local s
     local before = table.getn(acarsSystem.messageSendQueue.values)
     if which == "ATC" then
-      local text = P.atc_text(P.values(pr, d), {offset = B747_route_model.shown(B747_fmc_route).offset,
+      -- (2026-12-01) the active offset, not a pending one's (FMSPG p.343
+      -- (8-74): "If an offset is active"); before, OFFSET R10 before EXEC
+      -- sent DEVIATING R10NM, an active one's went with a DIRECT TO pending
+      local text = P.atc_text(P.values(pr, d), {offset = B747_fmc_route.rte.offset,
         alt_ft = simDR_pressureAlt1, mcp_ft = B747DR_fms_vnav_mcp_alt,
         mcp_text = B747_cdu_model.format_alt(math.floor(B747DR_fms_vnav_mcp_alt + 0.5), tonumber(fmsModules["data"]["transalt"]) or 18000)})
       fmsFunctions.acarsSystemSendATC(fmsO, json.encode({type = "cpdlc", msg = text, RR = "N"}))
@@ -5342,10 +5627,13 @@ do
     c.mcp = B747_cdu_model.format_alt(math.floor(mcp + 0.5), ta)
     if mcp > simDR_pressureAlt1 + A.LEVEL_FT then c.mcp_dir = "CLIMBING"
     elseif mcp < simDR_pressureAlt1 - A.LEVEL_FT then c.mcp_dir = "DESCENDING" end
+    -- (2026-12-01) the active route and its offset, a pending modification
+    -- left out (FMSPG p.329-330 (8-60, 8-61): "the active route", "the FMC
+    -- is currently active on an offset route"; p.334 (8-65))
     if B747_fmc_route.active then
-      c.route = B747_fms_atc_route_text(B747_fmc_route.num or 1)
+      c.route = B747_fms_atc_route_text(B747_fmc_route.num or 1, true)
       c.rte_name = "RTE " .. (B747_fmc_route.num or 1)
-      local off = B747_route_model.shown(B747_fmc_route).offset
+      local off = B747_fmc_route.rte.offset
       if off and off ~= 0 then c.offset_text = string.format("%s%dNM", off < 0 and "L" or "R", math.abs(off)) end
     end
     c.ppos = latlon(simDR_latitude, simDR_longitude)
@@ -5498,7 +5786,9 @@ do
   function B747_fms_emergency_mode() return mode end
   function B747_fms_emergency_ctx()
     local c = B747_fms_report_ctx()
-    local r = B747_route_model.shown(B747_fmc_route)
+    -- (2026-12-01) DIVERT TO's default: the active route's destination, a
+    -- pending modification's left out (FMSPG p.348 (8-79))
+    local r = B747_fmc_route.rte
     c.dest = B747_fmc_route.active and r.dest and r.dest.ident or nil
     c.mcp_ft, c.alt_ft = B747DR_fms_vnav_mcp_alt, simDR_pressureAlt1
     c.fuel_k = B747_fms_posrep_defaults().fuel_k
@@ -5881,9 +6171,10 @@ do
     if ofp.origin.icao ~= r.origin.ident or ofp.dest.icao ~= r.dest.ident then return nil end
     return ofp
   end
-  -- the uplinked points on the active route's legs: {leg index = point}
-  function wd.legs(u)
-    local r = B747_fmc_route.rte
+  -- the uplinked points on the active route's legs (`r`: another route's,
+  -- 2026-12-01): {leg index = point}
+  function wd.legs(u, r)
+    r = r or B747_fmc_route.rte
     local out, n = {}, 0
     for i, l in ipairs(r.legs) do
       local f = l.fix
@@ -5923,13 +6214,17 @@ do
   -- RTE DATA's LOAD>: the active route's modification with the uplinked
   -- winds (FCOM p.1364: "results in a modification"), the legs' earlier
   -- winds and temperatures replaced (new tables: the modification's legs
-  -- share the active route's)
+  -- share the active route's). (2026-12-01) The points on the legs of the
+  -- route loaded, by their name and place as the uplink's check: into a
+  -- modification already made (FCOM p.1364 leaves it out: estimate) its
+  -- own legs'. Before, by the active route's leg numbers: after a DIRECT
+  -- TO pending each wind went to the leg that many places on
   function B747_fms_company_wind_load()
     local u = wd.up
     local st = B747_fmc_route
     if not (u and st.active) then return end
-    local byLeg = wd.legs(u)
     local r = R.edit(st)
+    local byLeg = wd.legs(u, r)
     local alts = {}
     for k, a in ipairs(u.alts) do alts[k] = a end
     r.windAlts = alts
@@ -6481,6 +6776,11 @@ function waypoint_eta_display()
 		  B747DR_waypoint_ata = B747DR_ND_waypoint_eta
 		  B747DR_last_waypoint = B747DR_ND_current_waypoint
 		  B747DR_last_waypoint_fuel=simDR_fueL_tank_weight_total_kg
+		  -- (2026-12-01, the MOD audit 2-8) its altitude then and whether
+		  -- the FMC was in the descent (PROGRESS 1's LAST ALT: FCOM p.1371
+		  -- (11.42.27); its flight level by the transition level then)
+		  B747DR_last_waypoint_alt=simDR_pressureAlt1
+		  B747DR_last_waypoint_des=B747_fms_vnav_phase()=="DES"
 		end
 		B747DR_ND_current_waypoint = fms_current_waypoint
 		B747DR_ND_waypoint_distance = string.format("%5.1f".."nm", fms_distance_to_waypoint)

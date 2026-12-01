@@ -250,6 +250,23 @@ function M.format_alt(ft, trans_alt)
     return string.format("%d", ft)
 end
 
+-- (2026-12-01, MOD audit group 6) a page title (24 characters) where the
+-- FCOM figures put the RTE LEGS, RTE DATA, RTE HOLD, PROGRESS, RTA
+-- PROGRESS and VNAV pages' titles: its last character at column 16, from
+-- column 3 at the earliest ("  ACT RTE 1 LEGS": p.1330, p.1333, p.1414;
+-- "  ACT RTE 1 DATA": p.1361; "  ACT RTE 1 HOLD": p.1415, p.1417;
+-- "   ACT 250KT CLB": p.1327; "     ACT E/O CLB": p.1341; "    ACT ECON
+-- CRZ": p.1347; "  ACT E/O LRC CRZ": p.1351; "    ACT ECON DES": p.1390;
+-- "  ACT RTA PROGRESS": p.1383; "  TBC12345 PROGRESS": p.1371; FMSPG
+-- p.125, p.158 the same). A longer one ends at column 20 at the latest,
+-- before the page number in 21-23 (estimate). Before, the pages centred
+-- their titles in 24 or 22 columns (LEGS 6-19, CLB 5-17)
+function M.title(t)
+    local start = math.max(3, 17 - #t)
+    if start + #t - 1 > 20 then start = math.max(1, 21 - #t) end
+    return string.sub(string.rep(" ", start - 1) .. t .. string.rep(" ", 24), 1, 24)
+end
+
 -- speeds: a CAS in knots or a Mach number (nil when not a valid form)
 function M.parse_speed(s)
     s = s or ""

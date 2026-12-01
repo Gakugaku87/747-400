@@ -184,4 +184,14 @@ T.check(C.parse_weight("330") == 330 and C.parse_weight("330.5") == 330.5 and C.
 T.check(C.parse_int("120", 0, 9999) == 120 and C.parse_int("10000", 0, 9999) == nil and C.parse_int("1.5") == nil,
     "whole numbers in a range")
 
+-- (2026-12-01, MOD audit group 6) the titles where FCOM's figures put them
+T.equal(C.title("ACT RTE 1 LEGS"), "  ACT RTE 1 LEGS        ", "ACT RTE 1 LEGS in 3-16 (FCOM p.1330)")
+T.equal(C.title("ACT 250KT CLB"), "   ACT 250KT CLB        ", "ACT 250KT CLB in 4-16 (FCOM p.1327)")
+T.equal(C.title("ACT ECON CRZ"), "    ACT ECON CRZ        ", "ACT ECON CRZ in 5-16 (FCOM p.1347)")
+T.equal(C.title("ACT E/O CLB"), "     ACT E/O CLB        ", "ACT E/O CLB in 6-16 (FCOM p.1341)")
+T.equal(C.title("ACT E/O LRC CRZ"), "  ACT E/O LRC CRZ       ", "ACT E/O LRC CRZ in 3-17 (FCOM p.1351)")
+T.equal(C.title("ACT RTA PROGRESS"), "  ACT RTA PROGRESS      ", "ACT RTA PROGRESS in 3-18 (FCOM p.1383)")
+T.equal(C.title("TBC12345 PROGRESS"), "  TBC12345 PROGRESS     ", "TBC12345 PROGRESS in 3-19 (FCOM p.1371)")
+T.equal(C.title("MOD 2E/O LIM SPD CLB"), "MOD 2E/O LIM SPD CLB    ", "a longer one ends by column 20 (estimate)")
+
 T.done()

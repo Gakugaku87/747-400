@@ -10,16 +10,33 @@
 -- FMSPG p.122); RTE DATA> at 6R to the RTE DATA page with this waypoint.
 -- Entries take effect at once (an estimate: no modification to EXEC) on
 -- the active route and its modification, when there is one.
+-- (2026-12-01, MOD audit 1-1) The waypoints of the route shown, as RTE
+-- DATA's rows (its 1R-5R open the WIND page of the waypoint on that row):
+-- the modification's when there is one, else the active route's; an entry
+-- on the route shown and on the other one's same leg (the route model's
+-- `orig`), a waypoint only the modification has on the modification alone
+-- (executed with it: estimate; the sources say nothing of the WIND pages
+-- during a modification). Before, the active route's waypoints always:
+-- from MOD RTE DATA another waypoint's page, and back by RTE DATA> to
+-- another page.
 local R = B747_route_model
 local W = B747_wind_model
 local BLANK = string.rep(" ", 24)
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - #l - #r)) .. r end
 local function trans_alt() return tonumber(fmsModules["data"]["transalt"]) or 18000 end
+-- the route shown, and the other one (the active route and its
+-- modification) or nil
+local function shown() return R.shown(B747_fmc_route) end
+local function other_of(r)
+  local st = B747_fmc_route
+  local o = (r == st.mod) and st.rte or st.mod
+  return o ~= r and o or nil
+end
 
 -- the waypoints (the route's legs but its discontinuities)
 local function waypoints()
   local list = {}
-  for i, l in ipairs(B747_fmc_route.rte.legs) do
+  for i, l in ipairs(shown().legs) do
     if not (l.disc or l.pending) then list[#list + 1] = i end
   end
   return list
@@ -49,7 +66,7 @@ end
 
 -- a row's parts: the large and the small text
 local function wind_rows(pgNo)
-  local r = B747_fmc_route.rte
+  local r = shown()
   local i = leg_of(pgNo)
   local large, small = {}, {}
   for row = 1, W.ALTS do
@@ -75,7 +92,7 @@ end
 
 -- the ALT/OAT line (5R): this waypoint's entry, dashes without one
 local function oat_line(pgNo)
-  local r = B747_fmc_route.rte
+  local r = shown()
   local i = leg_of(pgNo)
   local e = i and r.legs[i].oat
   local text = "-----/---`"
@@ -91,7 +108,7 @@ end
 
 fmsPages["WIND"].getPage = function(self, pgNo, fmsID)
   local i = leg_of(pgNo)
-  local name = i and R.leg_name(B747_fmc_route.rte.legs[i]) or ""
+  local name = i and R.leg_name(shown().legs[i]) or ""
   local t = name .. " WINDS"
   local large = wind_rows(pgNo)
   local oatL = oat_line(pgNo)
@@ -118,17 +135,19 @@ fmsPages["WIND"].getSmallPage = function(self, pgNo, fmsID)
   }
 end
 
--- an entry on the active route, and on its modification's same leg (a
--- copy of the same one: the route model's `orig`) when there is one
+-- an entry on the route shown (leg i), and on the other one's same leg (a
+-- copy of the same one: the route model's `orig`) when there is one;
+-- (2026-12-01) before, the active route's leg i and the modification's
 local function on_routes(fmsO, i, fn)
-  local st = B747_fmc_route
-  local l = i and st.rte.legs[i]
+  local r = shown()
+  local l = i and r.legs[i]
   local key = l and (l.orig or l)
-  fn(st.rte, i)
-  if st.mod and st.mod ~= st.rte then
-    if not i then fn(st.mod) end
-    for j, m in ipairs(st.mod.legs) do
-      if key and (m.orig or m) == key then fn(st.mod, j) end
+  fn(r, i)
+  local o = other_of(r)
+  if o then
+    if not i then fn(o) end
+    for j, m in ipairs(o.legs) do
+      if key and (m.orig or m) == key then fn(o, j) end
     end
   end
   fmsO["scratchpad"] = ""
@@ -140,18 +159,19 @@ end
 function fmsFunctions.windalt(fmsO, value)
   local sp = fmsO["scratchpad"]
   if sp == "" then return end
-  local st = B747_fmc_route
+  local r = shown()
   local row = tonumber(value)
-  local ft = row_alt(st.rte, row)
+  local ft = row_alt(r, row)
   if sp == "DELETE" then
     if not ft then fmsO["notify"] = "INVALID DELETE" return end
-    on_routes(fmsO, nil, function(r) W.delete_alt(r, ft) end)
+    on_routes(fmsO, nil, function(rr) W.delete_alt(rr, ft) end)
     return
   end
   local h = B747_cdu_model.parse_alt(sp)
   if row ~= 1 or ft or not h or h <= 0 or h > 45100 then fmsO["notify"] = "INVALID ENTRY" return end
-  if W.add_alt(st.rte, h) then fmsO["notify"] = "INVALID ENTRY" return end
-  if st.mod and st.mod ~= st.rte then W.add_alt(st.mod, h) end
+  if W.add_alt(r, h) then fmsO["notify"] = "INVALID ENTRY" return end
+  local o = other_of(r)
+  if o then W.add_alt(o, h) end
   fmsO["scratchpad"] = ""
   B747_fms_preds_now()
 end
@@ -162,7 +182,7 @@ end
 function fmsFunctions.windspd(fmsO, value)
   local sp = fmsO["scratchpad"]
   if sp == "" then return end
-  local r = B747_fmc_route.rte
+  local r = shown()
   local i = leg_of(fmsO.pgNo)
   local ft = row_alt(r, tonumber(value))
   if not (i and ft) then fmsO["notify"] = sp == "DELETE" and "INVALID DELETE" or "INVALID ENTRY" return end
@@ -182,7 +202,7 @@ end
 function fmsFunctions.windoat(fmsO, value)
   local sp = fmsO["scratchpad"]
   if sp == "" then return end
-  local r = B747_fmc_route.rte
+  local r = shown()
   local i = leg_of(fmsO.pgNo)
   if not i then fmsO["notify"] = sp == "DELETE" and "INVALID DELETE" or "INVALID ENTRY" return end
   if sp == "DELETE" then

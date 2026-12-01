@@ -63,7 +63,7 @@
     { "do": "cdu", "note": "PREV（RTA PROGRESS）", "keys": ["PREV"] },
     { "do": "sleep", "seconds": 1 },
     { "do": "snapshot", "note": "RTA の 2.5 分後", "drefs": [ "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line05_L", "laminar/B747/fms/vnav/mach", "sim/flightmodel/misc/machno", "laminar/B747/autopilot/FMA/autothrottle_mode", "laminar/B747/fms/notification[48]" ] },
-    { "do": "check", "note": "予測の SPENS の時刻は RTA の 30 秒の内（0115.0〜0116.0）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "/(0115[.][0-9]|0116[.]0)z$" },
+    { "do": "check", "note": "予測の SPENS の時刻は RTA の 30 秒の内（0115.0〜0116.0）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "/(0115[.][0-9]|0116[.]0)z $" },
     { "do": "remember", "note": "その時の RTA の Mach（LNAV の XAC への旋回（約 140°、2 分）は予測の距離に入らず、その遅れを RTA が速くして取り戻す：前の版（2026-11-01 4:16）は .820 から .866 に上がり、ECON より遅いはずという確認が落ちた）", "dref": "laminar/B747/fms/vnav/mach", "as": "rtamach" },
     { "do": "check", "note": "機体の Mach は RTA の Mach の近く", "dref": "sim/flightmodel/misc/machno", "op": "between", "value": [-0.02, 0.02], "rel": "rtamach" },
     { "do": "shot", "name": "cdu_rta_progress_met" },

@@ -146,6 +146,9 @@ T.check(line(1):find("ECON CRZ") and line(5):find("^%." .. m3(crz)), "<ECON: ECO
 -- DES: ECON .Mach/CAS, SEL, <ECON
 vnav(3)
 T.check(line(1):find("ECON DES"), "DES: ECON DES: " .. line(1))
+-- (2026-12-01, MOD audit group 6) the title's last character at column 16
+-- (FCOM p.1390's ACT ECON DES in 5-16)
+T.equal(line(1), "        ECON DES        ", "ECON DES ending at column 16 (FCOM p.1390)")
 T.check(line(5):find("^%." .. m3(desMach) .. "/" .. k3(desCas)), "ECON SPD ." .. m3(desMach) .. "/" .. k3(desCas) .. ": " .. line(5))
 type_in(".800/300")
 key("ls_key/L2")
@@ -217,9 +220,18 @@ local w = C.step_weight(35000, 39000, opt, light, 270000)
 local m = tonumber(data("crzspd")) / 1000
 local hrs = (270000 - w) / (4 * P.cruise_ff(pw, (270000 + w) / 2, 35000, m, 0))
 local nm = math.floor(hrs * P.tas(m, 35000, 0) + 0.5)
-T.check(small(4):find("AT$") and line(5):find(string.format("z/%4dNM$", nm)), string.format("AT: the step point at %.1f t, %d NM: %s", w / 1000, nm, line(5)))
+T.check(small(4):find("AT$") and line(5):find(string.format("z/%4d  $", nm)) and small(5):find("NM$"), string.format("AT: the step point at %.1f t, %d NM: %s", w / 1000, nm, line(5)))
 local epr = P.level_setting(pw, 270000, 35000, m, 0)
 T.check(small(6):find("^ EPR") and line(7):find("^" .. string.format("%.2f", epr)), "EPR " .. string.format("%.2f", epr) .. " for level flight (PW): " .. small(6) .. "|" .. line(7))
+-- (2026-12-01, MOD audit group 6) the GE's N1 in columns 2-6 (" 95.1%":
+-- FCOM p.1346's figure, p.1351's " 91.3%"); before, 1-5
+rt:set("laminar/B747/engines/type", 1)
+frames(0.2)
+vnav(2)
+T.check(small(6):find("^ N1") and line(7):sub(1, 6):find("^[ 1]%d%d%.%d%%$"), "N1 for level flight (GE) in columns 2-6: " .. small(6) .. "|" .. line(7))
+rt:set("laminar/B747/engines/type", 0)
+frames(0.2)
+vnav(2)
 -- (step 9d2a) the page active by the FMC's phase (B747_fms_vnav_page;
 -- before, the AP's old flightPhase): here the climb's
 local realPage = fms.ns.B747_fms_vnav_page
@@ -273,7 +285,7 @@ local wo = C.step_weight(35000, 45000, opt, light, 270000)
 local wa = P.max_alt_weight(pw, 45000, 0)
 T.check(P.max_alt(pw, wo, 0) < 45000 and small(4):find("AVAIL AT$"), string.format("MAX at the step point (%.0f t) below FL450: AVAIL AT: %s", wo / 1000, small(4)))
 local hrs2 = (270000 - math.min(wo, wa)) / (4 * P.cruise_ff(pw, (270000 + math.min(wo, wa)) / 2, 35000, m, 0))
-T.check(line(5):find(string.format("z/%4dNM$", math.floor(hrs2 * P.tas(m, 35000, 0) + 0.5))), "at the weight MAX reaches it (" .. math.floor(math.min(wo, wa) / 1000) .. " t): " .. line(5))
+T.check(line(5):find(string.format("z/%4d  $", math.floor(hrs2 * P.tas(m, 35000, 0) + 0.5))), "at the weight MAX reaches it (" .. math.floor(math.min(wo, wa) / 1000) .. " t): " .. line(5))
 key("key/del")
 key("ls_key/R1")
 T.check(line(3):find("FL390$") and small(4):find(" AT$"), "DELETE: the FMC's FL390 again")
@@ -288,7 +300,9 @@ local realPreds = fms.ns.B747_fms_preds
 fms.ns.B747_fms_preds = function() return {td = 150, dest = {t = 2.5 * 3600, fuel = 30000}} end
 frames(0.1)
 vnav(2)
-T.check(small(4):find("TO T/D$") and line(5):find("z/ 150NM$") and (line(3):gsub("%s+$", "")) == "FL350",
+-- (2026-12-01, MOD audit group 6) 2R's NM small at 23-24, the distance in
+-- 19-22 (FCOM p.1347's ".810        1004z/1200NM")
+T.check(small(4):find("TO T/D$") and line(5):find("z/ 150  $") and small(5) == string.rep(" ", 22) .. "NM" and (line(3):gsub("%s+$", "")) == "FL350",
     "150 NM to the T/D: TO T/D, 150 NM, no STEP TO: " .. small(4) .. "|" .. line(5) .. "|" .. line(3))
 T.check(line(7):find("0230z/30%.0$"), "the destination's ETA and fuel: 0230z/30.0 (2.5 h, 30 t): " .. line(7))
 -- (2026-11-05) a planned step climb (RTE LEGS "XXXS": FCOM p.1332) over
@@ -308,7 +322,7 @@ local _, d2 = RM.course(35, 141, 35, 144)
 fms.ns.B747_fms_preds = function() return {td = 900, dest = {t = 2.5 * 3600, fuel = 30000}} end
 frames(0.1)
 vnav(2)
-T.check(line(3):find("FL410$") and small(4):find(" AT$") and line(5):find(string.format("z/%4dNM$", math.floor(d1 + d2 + 0.5))),
+T.check(line(3):find("FL410$") and small(4):find(" AT$") and line(5):find(string.format("z/%4d  $", math.floor(d1 + d2 + 0.5))),
     string.format("a planned step at ZZST2, %.0f NM: STEP TO FL410, AT: ", d1 + d2) .. line(3) .. "|" .. small(4) .. "|" .. line(5))
 local st = fms.ns.B747_fms_crz_step()
 T.check(st.to == 41000 and st.planned == "ZZST2" and not st.now, "B747_fms_crz_step: FL410 at ZZST2, not now")
@@ -384,6 +398,22 @@ do
     T.check(line(5):find("^%." .. data("desspdmach") .. "/" .. data("desspd")) and not small(4):find("SEL SPD"),
         "and 2L its own speed: " .. line(5) .. "|" .. small(4))
 end
+
+-- (2026-12-01, the MOD audit 2-5) 4L's title SPD RESTR on the CLB and DES
+-- pages (FCOM p.1327 (11.41.3), p.1390 (11.43.2), p.1391 (11.43.3)
+-- figures; before, SPD REST); the 570's FPA V/B V/S where it was
+vnav(1)
+T.equal(small(8), " SPD RESTR     MAX ANGLE", "CLB 4L: SPD RESTR (FCOM p.1327)")
+vnav(3)
+T.equal(small(8), " SPD RESTR              ", "DES 4L: SPD RESTR (the 109's: FCOM p.1390)")
+rt:set("laminar/B747/engines/type", 1)
+frames(0.1)
+vnav(3)
+-- (2026-12-01, MOD audit group 6) FPA in 14-16, V/B in 18-20, V/S in 22-24
+-- (FCOM p.1391's " SPD RESTR   FPA V/B V/S"); before, FPA at column 13
+T.equal(small(8), " SPD RESTR   FPA V/B V/S", "the 570's DES 4L: SPD RESTR, FPA at column 14 (FCOM p.1391)")
+rt:set("laminar/B747/engines/type", 0)
+frames(0.1)
 
 -- every line of the three pages 24 characters
 for _, pg in ipairs({1, 2, 3}) do

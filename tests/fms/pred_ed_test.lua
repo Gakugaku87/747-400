@@ -106,7 +106,9 @@ T.equal(r.td, nil, "no T/D (no E/D)")
 key("func_key/des")
 T.check(small(2):find("AT BRAVO$"), "CLB: AT BRAVO: " .. small(2))
 T.check(line(3):find("/FL300A$"), "/FL300A: " .. line(3))
-T.check(line(5):find("%d+LO %d+LONG$"), "the ERROR: " .. line(5))
+-- (2026-12-01, MOD audit group 6) the numbers large, LO and LONG small,
+-- column 24 blank (FCOM p.1327's "350LO 2LONG ")
+T.check(line(5):find("%d+  +%d+     $") and small(5):find("LO +LONG $"), "the ERROR: " .. line(5) .. "|" .. small(5))
 -- in the cruise (FL350) BRAVO's constraint is the descent's: the E/D (as
 -- before; the first half's rule only in the climb)
 rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", 35000)

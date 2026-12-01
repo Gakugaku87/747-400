@@ -224,9 +224,11 @@ T.check(d5 and d5 > 0, "/20 round ALPHA: a crossing ahead, DTG " .. tostring(d5)
 local eta = string.format("%02d%02d", math.floor((1200 + 0.5 * d5) / 60) % 24, math.floor(1200 + 0.5 * d5 + 0.5) % 60)
 T.check(math.abs(tonumber(l5:sub(9, 12)) - tonumber(eta)) <= 1, ("its ETA in cols 9-12: %s (about %s)"):format(l5:sub(9, 12), eta))
 T.equal(s5:sub(13, 13), "z", "the ETA's z in small font")
-local alt5 = tonumber(l5:sub(20, 24))
-T.check(alt5 and math.abs(alt5 - (5000 + 100 * d5)) <= 60 and alt5 % 10 == 0,
-    ("its predicted altitude to col 24, to 10 ft: %s"):format(l5:sub(20, 24)))
+-- (2026-12-01, MOD audit group 6) the predicted altitude in small font
+-- (FCOM p.1358's 12000, FL190, 15500; FMSPG p.167); before, large
+local alt5 = tonumber(s5:sub(20, 24))
+T.check(alt5 and math.abs(alt5 - (5000 + 100 * d5)) <= 60 and alt5 % 10 == 0 and l5:sub(20, 24) == "     ",
+    ("its predicted altitude to col 24 in small font, to 10 ft: %s|%s"):format(s5:sub(20, 24), l5:sub(20, 24)))
 enter("L", "FL190", "R6")
 T.equal(line("L", 13):sub(14, 16), "140", "PRED ETA-ALT FL190: 140 NM along the route")
 T.equal(small("L", 13):sub(17, 18), "NM", "its NM in small font")

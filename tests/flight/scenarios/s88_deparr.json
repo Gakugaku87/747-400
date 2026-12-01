@@ -76,7 +76,7 @@
     { "do": "check", "note": "34L", "dref": "laminar/B747/fms3/Line05_L", "op": "contains", "value": "34L" },
     { "do": "cmd", "note": "34L（R2）", "name": "laminar/B747/fms1/ls_key/R2" },
     { "do": "sleep", "seconds": 0.5 },
-    { "do": "check", "note": "<SEL>34L、ほかの滑走路は消える", "dref": "laminar/B747/fms3/Line03_L", "op": "==", "value": "AKAGI4<SEL>     <SEL>34L" },
+    { "do": "check", "note": "<SEL>34L、ほかの滑走路は消える（2026-12-01 の MOD の監査の組 5 から、右の <SEL> は 14〜18 桁、滑走路は 22 桁目から：FCOM p.1301 の図）", "dref": "laminar/B747/fms3/Line03_L", "op": "==", "value": "AKAGI4<SEL>  <SEL>   34L" },
     { "do": "shot", "name": "cdu_departures_selected" },
     { "do": "cmd", "note": "ROUTE>（R6）", "name": "laminar/B747/fms1/ls_key/R6" },
     { "do": "sleep", "seconds": 0.5 },

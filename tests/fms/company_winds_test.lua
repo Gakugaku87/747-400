@@ -99,6 +99,8 @@ T.equal(small(6):gsub("%s+$", ""), " UPLINK", "and over <RTE DATA (FMSPG p.369)"
 -- RTE DATA's LOAD>: the modification (FCOM p.1363-1364)
 key("ls_key/L3")
 T.check(line(1):find("ACT RTE 1 DATA"), "RTE DATA: " .. line(1))
+-- (2026-12-01, MOD audit group 6) the title in FCOM's columns 3-16
+T.equal(line(1), "  ACT RTE 1 DATA        ", "ACT RTE 1 DATA in columns 3-16 (FCOM p.1361)")
 T.equal(line(13), "<LEGS              LOAD>", "<LEGS and LOAD>")
 T.equal(small(12):gsub("^%s+", ""), "WIND DATA", "WIND DATA over it")
 key("ls_key/R6")
@@ -125,6 +127,53 @@ key("ls_key/R6")
 T.check(line(1):find("MOD RTE 1 DATA"), "a second uplink loaded: MOD")
 key("ls_key/L6")
 T.check(line(1):find("ACT RTE 1 DATA") and line(13):find("^<LEGS"), "<ERASE: ACT RTE 1 DATA, <LEGS again")
+
+-- (2026-12-01, MOD audit 3-3) LOAD> into a modification already made (a
+-- DIRECT TO CHARL pending): each uplinked wind on the modification's leg
+-- at its waypoint, by name and place (FCOM p.1364 leaves it out:
+-- estimate). Before, by the active route's leg numbers: CHARL got the
+-- wind of the active route's first leg, BRAVO's went to the leg as many
+-- places on
+local function same_wind(a, b)
+    if a == nil or b == nil then return a == b end
+    for alt, w in pairs(a) do
+        local v = b[alt]
+        if not v or v.dir ~= w.dir or v.kt ~= w.kt then return false end
+    end
+    for alt in pairs(b) do if not a[alt] then return false end end
+    return true
+end
+local actWind, charl = {}, nil
+for _, l in ipairs(st.rte.legs) do
+    if l.fix and l.wind then actWind[l.fix.ident] = l.wind end
+    if l.fix and l.fix.ident == "CHARL" and not charl then charl = l.fix end
+end
+T.check(actWind.BRAVO and actWind.CHARL, "the active route's BRAVO and CHARL winds (the first LOAD)")
+T.equal(R.direct_to(st, charl, nil, {lat = 35, lon = 140}), nil, "DIRECT TO CHARL pending")
+fms.ns.B747_fmc_route_changed()
+frames(0.3)
+T.check(line(1):find("MOD RTE 1 DATA"), "MOD RTE 1 DATA: " .. line(1))
+key("ls_key/R6")
+frames(24.5)
+clear_all()
+key("ls_key/R6")
+T.check(line(1):find("MOD RTE 1 DATA") and st.mod.legs[1].fix.ident == "CHARL", "LOAD> into it: CHARL still first")
+local same, winds = true, 0
+for i, l in ipairs(st.mod.legs) do
+    if l.fix then
+        if l.wind then winds = winds + 1 end
+        if not same_wind(l.wind, actWind[l.fix.ident]) then
+            same = false
+            T.check(false, string.format("leg %d %s: its own waypoint's wind (before: another leg's)", i, l.fix.ident))
+        end
+    end
+end
+T.check(same and winds >= 1, "each modified leg's wind its own waypoint's: " .. winds .. " legs")
+d, kt = W.wind(st.mod, 1, 25000)
+local cd, ck = W.wind(st.rte, (function() for i, l in ipairs(st.rte.legs) do if l.fix == charl then return i end end end)(), 25000)
+T.equal(string.format("%03d/%d", d or -1, kt or -1), string.format("%03d/%d", cd or -1, ck or -1), "CHARL's wind at FL250 its own")
+key("ls_key/L6")
+T.check(line(1):find("ACT RTE 1 DATA") and st.mod == nil, "<ERASE: ACT RTE 1 DATA")
 
 -- DESCENT FORECAST's <LOAD (FCOM p.1397) and PURGE> (FMSPG p.380)
 -- (the VNAV key's CLB page, NEXT twice: DES, its FORECAST>)

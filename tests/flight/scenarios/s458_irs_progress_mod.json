@@ -1,0 +1,79 @@
+{
+  "name": "s458_irs_progress_mod",
+  "description": "IRS PROGRESS は IRS LEGS の変更中も実行中の経路の TO・NEXT・XTK・DTK を出し、4L だけが MOD（2026-12-01：MOD の監査 3-2。FMSPG p.250-251 (5-13, 5-14)、FCOM p.1425-1426）の X-Plane での確認。s178 と同じく空中、成田の北の 3,000 ft、250 kt（機体を読み直す）。RJAA→RJBB を XAC・SPENS・BOKJO で、XAC へ DIRECT。両方の FMC を故障させ、左の CDU の IRS LEGS で BOKJO を 1L（XAC と SPENS を飛ばす変更：MOD IRS LEGS）。PROG の IRS PROGRESS：TO は XAC、NEXT は SPENS のまま（直す前は TO が BOKJO、NEXT は空）、4L の題は MOD で目的地 RJBB。4L に SPENS（実行中の経路にあり、変更には無い）で ENROUTE WPT（直す前は INVALID ENTRY）。IRS LEGS の <ERASE で ACT に戻り、4L は DEST。CDU を撮る。Lua の誤りも確かめる",
+  "reload": true,
+  "flight": {
+    "lle_air_start": { "latitude": 35.95, "longitude": 140.25, "elevation_in_meters": 914, "heading_true": 340, "speed_in_meters_per_second": 128.6 },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weight": {
+      "payload_weight_in_kilograms": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "fueltank_weight_in_kilograms": [0, 13499.4, 29767.9, 29767.9, 13499.4, 0, 0, 0, 0]
+    },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "sleep", "seconds": 10, "note": "空中開始の揺れを待つ" },
+    { "do": "wait", "note": "FMS の空中の初期化で A/P CMD L", "dref": "laminar/B747/autopilot/servos_on", "op": "==", "value": 1, "timeout": 30 },
+    { "do": "sleep", "seconds": 5, "note": "初期化の残りを待つ" },
+    { "do": "set", "note": "操縦輪を隠す（撮影のため）", "dref": "sim/graphics/view/hide_yoke", "value": 0 },
+    { "do": "cdu", "note": "MENU、<FMC（IDENT）", "keys": ["MENU", "L1"] },
+    { "do": "wait", "note": "航法データを読み終える", "dref": "laminar/B747/fms3/Line05_L", "op": "contains", "value": "AIRAC", "timeout": 120 },
+    { "do": "cdu", "note": "RTE：RJAA→RJBB、DIRECT XAC・SPENS・BOKJO", "keys": ["RTE", "RJAA", "L1", "RJBB", "R1", "NEXT", "XAC", "R1", "?SEL", "SPENS", "R2", "?SEL", "BOKJO", "R3", "?SEL"] },
+    { "do": "cdu", "note": "ACTIVATE と EXEC", "keys": ["LEGS", "R6", "EXEC"] },
+    { "do": "sleep", "seconds": 3 },
+    { "do": "cdu", "note": "LEGS で XAC へ DIRECT TO、EXEC", "keys": ["LEGS", "XAC", "L1", "EXEC"] },
+    { "do": "sleep", "seconds": 3, "note": "CDU が経路を写す（毎秒）" },
+
+    { "do": "mark", "note": "両方の FMC の故障：IRS PROGRESS（変更なし）" },
+    { "do": "set", "note": "左 FMC を故障させる", "dref": "laminar/B747/fms/fail[0]", "value": 1 },
+    { "do": "set", "note": "右 FMC も", "dref": "laminar/B747/fms/fail[1]", "value": 1 },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "cdu", "note": "CLR、PROG", "keys": ["CLR", "PROG"] },
+    { "do": "check", "note": "IRS PROGRESS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "IRS PROGRESS", "stop": true },
+    { "do": "check", "note": "TO XAC", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "^XAC +[0-9]+ " },
+    { "do": "check", "note": "NEXT SPENS", "dref": "laminar/B747/fms3/Line07_L", "op": "matches", "value": "^SPENS +[0-9]+ " },
+    { "do": "check", "note": "4L の題 DEST", "dref": "laminar/B747/fms3/Line08_S", "op": "contains", "value": "DEST" },
+    { "do": "snapshot", "note": "変更の前の IRS PROGRESS", "drefs": [ "laminar/B747/fms3/Line05_L", "laminar/B747/fms3/Line07_L", "laminar/B747/fms3/Line09_L", "laminar/B747/fms3/Line13_L" ] },
+
+    { "do": "mark", "note": "IRS LEGS の変更（BOKJO へ）：IRS PROGRESS の TO・NEXT は実行中の経路、4L だけ MOD（FMSPG p.250）" },
+    { "do": "cdu", "note": "LEGS（IRS LEGS）、BOKJO を 1L", "keys": ["LEGS", "BOKJO", "L1"] },
+    { "do": "check", "note": "MOD IRS LEGS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "MOD IRS LEGS", "stop": true },
+    { "do": "check", "note": "1 行目は BOKJO", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^BOKJO" },
+    { "do": "cdu", "note": "PROG", "keys": ["PROG"] },
+    { "do": "check", "note": "TO は実行中の XAC のまま（直す前は BOKJO）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "^XAC +[0-9]+ " },
+    { "do": "check", "note": "NEXT は SPENS のまま（直す前は空）", "dref": "laminar/B747/fms3/Line07_L", "op": "matches", "value": "^SPENS +[0-9]+ " },
+    { "do": "check", "note": "4L の題 MOD", "dref": "laminar/B747/fms3/Line08_S", "op": "contains", "value": "MOD" },
+    { "do": "check", "note": "目的地 RJBB（変更後の経路に沿った距離）", "dref": "laminar/B747/fms3/Line09_L", "op": "matches", "value": "^RJBB +[0-9]+ " },
+    { "do": "check", "note": "XTK ERROR・DTK・TK（実行中の脚から）", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^[LR] [0-9]+[.][0-9] +[0-9]{3}` +[0-9]{3}` $", "cite": "FCOM p.1425 (columns and small fonts since the MOD audit group 6, 2026-12-01)" },
+    { "do": "snapshot", "note": "変更中の IRS PROGRESS（変更の前と TO・NEXT・XTK・DTK が同じ）", "drefs": [ "laminar/B747/fms3/Line05_L", "laminar/B747/fms3/Line07_L", "laminar/B747/fms3/Line08_S", "laminar/B747/fms3/Line09_L", "laminar/B747/fms3/Line13_L" ] },
+    { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },
+    { "do": "shot", "name": "cdu_irs_progress_mod" },
+
+    { "do": "mark", "note": "4L に SPENS：実行中の経路の点なので ENROUTE WPT（FMSPG p.251）" },
+    { "do": "cdu", "note": "4L に SPENS", "keys": ["SPENS", "L4"] },
+    { "do": "check", "note": "スクラッチパッドに INVALID ENTRY が無い（直す前は INVALID ENTRY）", "dref": "laminar/B747/fms3/Line14_L", "op": "matches", "value": "^(?!.*INVALID).*$" },
+    { "do": "check", "note": "ENROUTE WPT", "dref": "laminar/B747/fms3/Line08_S", "op": "contains", "value": "ENROUTE WPT" },
+    { "do": "check", "note": "SPENS の距離", "dref": "laminar/B747/fms3/Line09_L", "op": "matches", "value": "^SPENS +[0-9]+ " },
+    { "do": "shot", "name": "cdu_irs_progress_mod_enroute" },
+
+    { "do": "mark", "note": "ERASE：4L は DEST に戻る" },
+    { "do": "cdu", "note": "CLR、LEGS、<ERASE（6L）", "keys": ["CLR", "LEGS", "L6"] },
+    { "do": "check", "note": "ACT IRS LEGS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT IRS LEGS" },
+    { "do": "check", "note": "1 行目は XAC", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^XAC" },
+    { "do": "cdu", "note": "PROG", "keys": ["PROG"] },
+    { "do": "check", "note": "4L の題 DEST", "dref": "laminar/B747/fms3/Line08_S", "op": "contains", "value": "DEST" },
+    { "do": "set", "note": "注入を戻す", "dref": "laminar/B747/fms/fail[0]", "value": 0 },
+    { "do": "set", "note": "注入を戻す", "dref": "laminar/B747/fms/fail[1]", "value": 0 },
+    { "do": "set", "note": "操縦輪を戻す", "dref": "sim/graphics/view/hide_yoke", "value": 1 },
+    { "do": "view", "name": "forward" }
+  ]
+}

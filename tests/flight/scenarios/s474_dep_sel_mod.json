@@ -1,0 +1,58 @@
+{
+  "name": "s474_dep_sel_mod",
+  "description": "DEPARTURES の <SEL> と <ACT>（2026-12-01、MOD の監査の組 5 の 5-3、A12）の X-Plane での確認、地上。RJAA の 34L で始める（機体を読み直す）。RTE で RJAA→RJBB、DEPARTURES で 34L（<SEL> は 14〜18 桁：5-4）、ACTIVATE と EXEC：34L は <ACT>。ARRIVALS で STAR ATMUGA を選ぶ（滑走路と関係のない変更）。DEPARTURES の 34L は <ACT> のまま（直す前は変更中ずっと <SEL>：FCOM p.1302 (11.40.26) 項目 5 は、<SEL> は実行していない選択）。34R を選ぶと <SEL>、EXEC すると全部の選択肢が出て 34R が <ACT>（同じ項目 5。直す前はページを出るまで絞ったまま）。CDU を撮る。Lua の誤りも確かめる。",
+  "reload": true,
+  "flight": {
+    "runway_start": { "airport_id": "RJAA", "runway": "34L" },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "sleep", "seconds": 10, "note": "FMS の初期化" },
+    { "do": "cdu", "note": "MENU、<FMC（IDENT）", "keys": ["MENU", "L1"] },
+    { "do": "wait", "note": "航法データを読み終える", "dref": "laminar/B747/fms3/Line05_L", "op": "contains", "value": "AIRAC", "timeout": 120 },
+    { "do": "cdu", "note": "RTE：RJAA→RJBB、DEP ARR（INDEX）、1L（DEPARTURES）", "keys": ["RTE", "RJAA", "L1", "RJBB", "R1", "DEPARR", "L1"] },
+    { "do": "check", "note": "RJAA DEPARTURES", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "RJAA DEPARTURES", "stop": true },
+    { "do": "check", "note": "SIDS と RUNWAYS（RTE 1 は大きい字）", "cite": "FCOM p.1301 (11.40.25)", "dref": "laminar/B747/fms3/Line02_S", "op": "==", "value": " SIDS            RUNWAYS" },
+    { "do": "check", "note": "RTE 1 は 10〜14 桁", "dref": "laminar/B747/fms3/Line02_L", "op": "==", "value": "         RTE 1          " },
+    { "do": "check", "note": "GULBO2 と 34L", "dref": "laminar/B747/fms3/Line07_L", "op": "==", "value": "GULBO2               34L" },
+    { "do": "cdu", "note": "34L（R3）", "keys": ["R3"] },
+    { "do": "check", "note": "34L に <SEL>（14〜18 桁）", "cite": "FCOM p.1301 (11.40.25)", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^[A-Z0-9]+ +<SEL>   34L$" },
+    { "do": "cdu", "note": "RTE、ACTIVATE、EXEC", "keys": ["RTE", "R6", "EXEC"] },
+    { "do": "check", "note": "ACT RTE 1", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT RTE 1", "stop": true },
+    { "do": "cdu", "note": "DEP ARR（地上：DEPARTURES）", "keys": ["DEPARR"] },
+    { "do": "check", "note": "34L は <ACT>", "cite": "FCOM p.1302 (11.40.26)", "dref": "laminar/B747/fms3/Line07_L", "op": "==", "value": "GULBO2       <ACT>   34L" },
+
+    { "do": "mark", "note": "滑走路と関係のない変更：STAR ATMUGA" },
+    { "do": "cdu", "note": "INDEX（6L）、2R（RJBB ARRIVALS）、ATMUGA（L1）", "keys": ["L6", "R2", "L1"] },
+    { "do": "check", "note": "ATMUGA に <SEL>", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^ATMUGA<SEL>" },
+    { "do": "cdu", "note": "DEP ARR（DEPARTURES）", "keys": ["DEPARR"] },
+    { "do": "check", "note": "変更中", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<ERASE" },
+    { "do": "check", "note": "34L は <ACT> のまま（直す前は <SEL>）", "cite": "FCOM p.1302 (11.40.26)", "dref": "laminar/B747/fms3/Line07_L", "op": "==", "value": "GULBO2       <ACT>   34L" },
+    { "do": "set", "note": "操縦輪を隠す（撮影のため）", "dref": "sim/graphics/view/hide_yoke", "value": 0 },
+    { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "shot", "name": "cdu_dep_act_during_mod" },
+
+    { "do": "mark", "note": "34R を選んで EXEC：全部の選択肢と <ACT>" },
+    { "do": "cdu", "note": "34R（R4）", "keys": ["R4"] },
+    { "do": "check", "note": "34R に <SEL>", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^[A-Z0-9]+ +<SEL>   34R$" },
+    { "do": "cdu", "keys": ["EXEC"] },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "check", "note": "EXEC の後は全部の選択肢（34L も出る）", "cite": "FCOM p.1302 (11.40.26)", "dref": "laminar/B747/fms3/Line07_L", "op": "==", "value": "GULBO2               34L" },
+    { "do": "check", "note": "34R は <ACT>", "dref": "laminar/B747/fms3/Line09_L", "op": "==", "value": "OLVAN2       <ACT>   34R" },
+    { "do": "check", "note": "変更なし：INDEX", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<INDEX" },
+    { "do": "shot", "name": "cdu_dep_after_exec" },
+    { "do": "set", "note": "操縦輪を戻す", "dref": "sim/graphics/view/hide_yoke", "value": 1 },
+    { "do": "view", "name": "forward" }
+  ]
+}

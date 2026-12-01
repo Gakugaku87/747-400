@@ -33,7 +33,7 @@
     { "do": "cdu", "note": "5 ページ目へ", "keys": ["NEXT", "NEXT", "NEXT", "NEXT"] },
     { "do": "check", "note": "5 ページ目の 2L が SWAMPN", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "^SWAMPN", "stop": true },
     { "do": "cdu", "note": "SWAMPN（2L）", "keys": ["L2"] },
-    { "do": "cdu", "note": "1 ページ戻る（STAR を選ぶとページの数が 4 に）", "keys": ["PREV"] },
+    { "do": "cdu", "note": "2 ページ戻る（STAR を選ぶと、右の列は進入 17 と滑走路 4 の 5 ページ：2026-12-01 の MOD の監査の組 5 から、進入の下に滑走路の一覧が出る。FCOM p.1404 の 2、p.1406。前は進入だけの 4 ページで、1 ページ戻った）", "keys": ["PREV", "PREV"] },
     { "do": "check", "note": "3R が LOC16R", "dref": "laminar/B747/fms3/Line07_L", "op": "matches", "value": "LOC16R$", "stop": true },
     { "do": "cdu", "note": "LOC16R（3R）", "keys": ["R3"] },
     { "do": "wait", "note": "SWAMPN と LOC16R", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^SWAMPN<SEL> +<SEL>LOC16R$", "timeout": 10, "stop": true },
@@ -45,7 +45,7 @@
     { "do": "sleep", "seconds": 1 },
     { "do": "snapshot", "note": "DES のページ", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line02_L", "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line02_S", "laminar/B747/fms3/Line03_S" ] },
     { "do": "check", "note": "DES のページ", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "DES", "stop": true },
-    { "do": "check", "note": "E/D は MAP の ML16R の 319 ft（前は進入復行の BINKS 6000）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^319 ML16R" },
+    { "do": "check", "note": "E/D は MAP の ML16R の 319 ft（前は進入復行の BINKS 6000）。2026-12-01 の MOD の監査の組 6 から、高度は 5 桁目まで右詰め、点は 8 桁目から（FCOM p.1391 の図：` 2800  PELLY`）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "^ +319 +ML16R" },
     { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },
     { "do": "shot", "name": "cdu_des_ed" }
   ]

@@ -100,10 +100,13 @@ local function ctr_to_page(st, pgNo)
   if i then set_ctr(st, r, i) end
 end
 
+-- (2026-12-01, MOD audit group 6) the title in FCOM's columns
+-- (B747_cdu_model.title: "  ACT RTE 1 LEGS", FCOM p.1330, p.1333, p.1414;
+-- FMSPG p.125); before, centred in 24 (6-19)
 local function title(st)
   local s = R.status(st)
   local t = (s ~= "" and (s .. " ") or "") .. "RTE " .. st.num .. " LEGS"
-  return pad(string.rep(" ", math.floor((24 - #t) / 2)) .. t)
+  return B747_cdu_model.title(t)
 end
 
 -- the airplane's position (the active waypoint's leg)
@@ -154,9 +157,13 @@ local function leg_title(st, r, i)
     local n = math.floor(l.crs + 0.5) % 360
     -- a heading with HDG ("180` HDG"; an FM leg a course: FCOM p.1249);
     -- (2026-11-20, GAP N19-NAV-02) one charted in degrees true ("085T":
-    -- ARINC 424 p.85) with T, as a true course (FCOM p.1331)
+    -- ARINC 424 p.85) with T, as a true course (FCOM p.1331).
+    -- (2026-12-01, MOD audit group 6) HDG right after the degree sign ("
+    -- 130`HDG" in columns 2-8: FCOM p.1330's figure; FMSPG has no heading
+    -- leg's figure); before, a space between. After a true heading's T a
+    -- space (no figure: estimate)
     crs = string.format("%03d`", n == 0 and 360 or n) .. (l.crs_true and "T" or "")
-      .. (pt:sub(1, 1) == "V" and " HDG" or "")
+      .. (pt:sub(1, 1) == "V" and (l.crs_true and " HDG" or "HDG") or "")
   end
   if not l.fix then dist = "" end
   -- the INTC CRS: the crew's magnetic course
@@ -195,18 +202,63 @@ end
 -- before the altitude's five places, where the predicted altitude goes in
 -- small font (pred_text; FCOM p.1332: constraints large, predictions small,
 -- each in its own place); the same place without a prediction (estimate).
--- Before, it stood at the end, no prediction after it
-local PRED_ALT_W = 5
+-- Before, it stood at the end, no prediction after it.
+-- (2026-12-01, MOD audit group 6) The speed/altitude field in fixed
+-- columns, the constraint's (large) and the prediction's (small) alike
+-- (FCOM p.1330's, p.1333's, p.1405's and p.1414's figures; FMSPG p.119,
+-- p.125: "LACRE         250/ 2500A", "BANDR         346/17000 ", "ELN
+-- .710/17000 ", "SXC 352/11000B"): the speed in columns 15-17 (a Mach in
+-- 14-17), the slash at 18, the altitude right-aligned in 19-23, its A, B
+-- or S at 24. Before, the whole text right-aligned to 24 and the altitude
+-- packed ("ZZV 230/3000A", "ALPHA 284/15540"). A block ("FL220AFL240B")
+-- has no figure and no room: right-aligned to 24 as before (estimate)
+local function field(spd, alt, suffix)
+  return string.format("%4s/%5s%1s", spd or "", alt or "", suffix or "")
+end
+local function block(l) return l.alt and l.akind == "AB" end
+-- leg l's constraint in the field (11 characters, columns 14-24), the
+-- block's text; nil without one
+local function cons_field(l, fl)
+  if not (l.alt or l.spd or l.step) then return nil end
+  if block(l) then return R.constraint_text(l, fl) end
+  local alt, suffix = "", ""
+  if l.alt then
+    alt, suffix = B747_cdu_model.format_alt(l.alt, fl), l.akind or ""
+  elseif l.step then
+    alt, suffix = B747_cdu_model.format_alt(l.step, fl), "S"
+  end
+  return field(l.spd and tostring(l.spd) or "", alt, suffix)
+end
+-- a name and the field in 24 characters (the field's column 14, blank
+-- but for a Mach, may follow the name at once: "BANDR   <CTR> 346/17000":
+-- FCOM p.1330), nil when they do not fit
+local function join(name, cons)
+  local gap = 24 - #name - #cons
+  if gap < 0 or (gap == 0 and cons:sub(1, 1) ~= " ") then return nil end
+  return name .. string.rep(" ", gap) .. cons
+end
+-- (2026-12-01, MOD audit group 6) an altitude's conditional waypoint (CA,
+-- FA, VA: "(600)") with its altitude in five places ("( 1000)": FCOM
+-- p.1330's figure; FMSPG has no such figure; p.1249's sketch and text
+-- "(1000)" are in a proportional font). On the LEGS lines only: the leg's
+-- name stays "(1000)" for X-Plane's flight plan and the ND. Before,
+-- "(600)" packed
+local ALT_COND = {CA = true, FA = true, VA = true}
+local function shown_name(l)
+  local name = R.leg_name(l)
+  local a = ALT_COND[l.pt or ""] and not l.fix and name:match("^%((%d+)%)$")
+  if a and #a <= 5 then name = string.format("(%5s)", a) end
+  return name
+end
 local function leg_line(st, r, i, ctr)
   local l = r.legs[i]
-  local name = R.leg_name(l)
-  local cons = R.constraint_text(l, fl_above(st, r, i)) or ""
-  if l.spd and not (l.alt or l.step) then cons = cons .. string.rep(" ", PRED_ALT_W) end
+  local name = shown_name(l)
+  local cons = cons_field(l, fl_above(st, r, i)) or ""
   if ctr then
-    local c = name .. string.rep(" ", math.max(1, 8 - #name)) .. "<CTR>"
-    if #c + 1 + #cons <= 24 then name = c end
+    local c = join(name .. string.rep(" ", math.max(1, 8 - #name)) .. "<CTR>", cons)
+    if c then return c end
   end
-  return lr(name, cons)
+  return join(name, cons) or lr(name, cons)
 end
 
 -- the active route's direct-to modification: the INTC CRS line at 6R
@@ -275,15 +327,23 @@ local function legs_page(st, pgNo, defs, hold_at, fmsID)
   if hold_at then
     defs["L6"] = {"legsholdat", ""}
     defs["R6"] = {"legsholdppos", ""}
-    lines[12] = "--------HOLD AT---------"
+    -- (2026-12-01, MOD audit group 6) HOLD AT in small font between the
+    -- large dashes (FCOM p.1414's figure: columns 9-15; legs_small);
+    -- before, all large
+    lines[12] = "--------       ---------"
     lines[13] = lr("*****", "PPOS>")
     return lines
   end
   local d = dto_mod(st)
-  -- 6L: ERASE on a modification, else the other route's LEGS pages
+  -- 6L: ERASE on a modification, else the other route's LEGS pages;
+  -- (2026-12-01, MOD audit 1-5) on a pending activation too (FMSPG p.120
+  -- (3.3-11)'s NOTE: ERASE at 6L with an activation or a modification
+  -- pending; p.92 (3.2-32)): ERASE drops the activation of this page's
+  -- route (rteerase: B744.fms.pages.rte.lua). Before, <RTE 2 LEGS until EXEC
   local o = 3 - st.num
-  defs["L6"] = st.mod and {"rteerase", ""} or {"setpage", o == 2 and "LEGS2" or "LEGS"}
-  local left = st.mod and "<ERASE" or ("<RTE " .. o .. " LEGS")
+  local erase = st.mod ~= nil or st.activating
+  defs["L6"] = erase and {"rteerase", ""} or {"setpage", o == 2 and "LEGS2" or "LEGS"}
+  local left = erase and "<ERASE" or ("<RTE " .. o .. " LEGS")
   local right = ""
   -- 6R as the CDU pressing it has it (the three CDUs share the page's keys)
   defs["R6"] = {"legsr6", ""}
@@ -294,8 +354,15 @@ local function legs_page(st, pgNo, defs, hold_at, fmsID)
     right = "STEP>"
   elseif not st.active and not st.activating then
     right = "ACTIVATE>"
-  elseif st.active and not st.mod then
-    -- RTE DATA on the active route (FCOM p.1332; step 8d2)
+  elseif st.active then
+    -- RTE DATA on the active route (FCOM p.1332; step 8d2); (2026-12-01,
+    -- MOD audit 1-6) on its modification's too (ATA34_2 p.577 (34-61
+    -- p.151): "shown only on active or modified RTE LEGS pages and when not
+    -- in PLN mode"; MOD RTE DATA: B744.fms.pages.rtedata.lua), a
+    -- direct-to's INTC CRS before it (FMSPG p.144). Before, blank there.
+    -- A pending activation's stays blank (FCOM p.1332 item 8's "after
+    -- pushing ACTIVATE" read as after its EXEC: RTE DATA is the active
+    -- route's, FCOM p.1360)
     right = "RTE DATA>"
   end
   -- (2026-12-01) INTC CRS's line: 14 dashes (FCOM p.1333's figure; before, 13)
@@ -316,7 +383,11 @@ end
 -- under any speed constraint. (2026-12-01; the user's flight) the active
 -- route's modification its own (B747_fms_mod_preds: FCOM p.1333's MOD RTE
 -- 1 LEGS with 285/ 9280), dashes while they are being made (FMSPG p.125:
--- every line's, estimate); before, none on a modification
+-- every line's, estimate); before, none on a modification. (2026-12-01,
+-- MOD audit group 6) in the field's columns (field): the speed in 15-17
+-- (a Mach in 14-17), the altitude in 19-23 ("BANDR 346/17000 ", "VAMPS
+-- 328/ 8000A" with 328 small: FCOM p.1330; "HUMPP 285/ 9280 ": p.1333);
+-- before, right-aligned to 24
 local function pred_text(st, r, i)
   if not st.active then return nil end
   local pred, making = nil, false
@@ -337,15 +408,35 @@ local function pred_text(st, r, i)
     spd = p.machMode and string.format(".%03d", math.floor(p.mach * 1000 + 0.5)) or string.format("%3d", math.floor(p.cas + 0.5))
     alt = p.h > fl_above(st, r, i) and string.format("FL%03d", math.floor(p.h / 100 + 0.5)) or string.format("%5d", math.floor(p.h / 10 + 0.5) * 10)
   end
+  -- a speed constraint alone: the altitude after its slash
   if l.spd then
-    return string.rep(" ", 24 - #alt) .. alt
+    return string.rep(" ", 18) .. string.format("%5s ", alt)
   end
   if l.alt or l.step then
-    local cons = R.constraint_text(l, fl_above(st, r, i)) or ""
-    return string.rep(" ", 24 - #cons - #spd) .. spd .. string.rep(" ", #cons)
+    -- a block: before its text (no figure: estimate)
+    if block(l) then
+      local cons = R.constraint_text(l, fl_above(st, r, i)) or ""
+      return string.rep(" ", math.max(0, 24 - #cons - #spd)) .. spd .. string.rep(" ", #cons)
+    end
+    -- an altitude constraint: the speed before its slash
+    return string.rep(" ", 13) .. string.format("%4s", spd) .. string.rep(" ", 7)
   end
-  return string.rep(" ", 24 - #spd - 1 - #alt) .. spd .. "/" .. alt
+  return string.rep(" ", 13) .. field(spd, alt, "")
 end
+-- (2026-12-01, MOD audit 1-4) the RTE HOLD page's SPD/TGT ALT
+-- (B744.fms.pages.hold.lua; FCOM p.1418 (11.43.30) item 7: the target
+-- speed/altitude from the RTE LEGS page): leg i's constraint (large, its
+-- place as on its LEGS line) and its prediction (small: pred_text), each
+-- nil without one. (2026-12-01, MOD audit group 6) the constraint in the
+-- LEGS field's columns 14-24 (FCOM p.1417's "BATUM 220/ 4000 ";
+-- FMSPG p.158's "262/FL390"); B747_cdu_legs_field: the field of a
+-- speed and an altitude text (the hold's dashes)
+function B747_cdu_legs_spd_alt(st, r, i)
+  local l = r.legs[i]
+  if not l then return nil, nil end
+  return cons_field(l, fl_above(st, r, i)), pred_text(st, r, i)
+end
+function B747_cdu_legs_field(spd, alt) return field(spd, alt, "") end
 
 local function legs_small(st, pgNo, hold_at, fmsID)
   local r = R.shown(st)
@@ -365,8 +456,10 @@ local function legs_small(st, pgNo, hold_at, fmsID)
       t = leg_title(st, r, i)
     end
     lines[#lines + 1] = pad(t)
-    -- (not under ABEAM PTS> at 4R or RTE COPY> at 5R)
-    local free = not hold_at and not (ab and k == 4) and not (cp and k == 5)
+    -- (not under ABEAM PTS> at 4R or RTE COPY> at 5R); (2026-12-01, MOD
+    -- audit 1-2) RTE LEGS HOLD AT's too (FCOM p.1414 (11.43.26)'s figure:
+    -- .710/17000 on its three lines; PPOS> at 6R, under none); before, none
+    local free = not (ab and k == 4) and not (cp and k == 5)
     lines[#lines + 1] = (free and pred_text(st, r, i)) or BLANK
   end
   if ab then
@@ -376,7 +469,7 @@ local function legs_small(st, pgNo, hold_at, fmsID)
     lines[10] = string.sub(lines[10], 1, 16) .. "RTE COPY"
   end
   if hold_at then
-    lines[12] = BLANK
+    lines[12] = "        HOLD AT         "
   elseif dto_mod(st) then
     lines[12] = "                INTC CRS"
   elseif plan_mode(fmsID) then
@@ -458,7 +551,9 @@ function fmsFunctions.legsr6(fmsO, value)
     -- the route this page shows (FCOM p.1332); the RTE pages' rteactivate
     -- knows their pages only and took the active route (INVALID ENTRY)
     B747_fmc_route_entry(fmsO, R.activate(st))
-  elseif st.active and not st.mod then
+  elseif st.active then
+    -- (2026-12-01, MOD audit 1-6) MOD RTE DATA on a modification too
+    -- (before, KEY/FUNCTION INOP)
     fmsFunctions.setpage(fmsO, "RTEDATA")
   else
     fmsO["notify"] = "KEY/FUNCTION INOP"
