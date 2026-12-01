@@ -477,6 +477,16 @@ T.equal(pp.crs, 60, "inbound the track at EXEC (estimate)")
 T.check(R.sequence(st, 1), "the hold sequenced (LNAV: its exit)")
 T.check(st.rte.passed[#st.rte.passed] == pp and st.rte.legs[1].fix.ident == "CHARL", "CHARL next")
 T.equal(select(2, R.hold_ppos(R.new(N, db), {lat = 36, lon = 140})), R.INVALID_ENTRY, "PPOS: not without an active route")
+-- (2026-12-01, MOD audit 3-4) an entered INBD CRS kept at EXEC: only the
+-- default follows the track; no track (EXEC without one): PPOS>'s
+R.hold_ppos(st, {lat = 36.3, lon = 140.8, trk = 10}, nil)
+T.equal(R.hold_set(st, 1, {crs = 200}), nil, "INBD CRS 200 on the PPOS hold")
+R.exec(st, {lat = 36.35, lon = 140.85, trk = 120})
+T.equal(st.rte.legs[1].crs, 200, "the entered course kept at EXEC")
+T.check(R.sequence(st, 1), "(sequenced)")
+R.hold_ppos(st, {lat = 36.4, lon = 140.9, trk = 33.4}, nil)
+R.exec(st, {lat = 36.45, lon = 140.95})
+T.equal(st.rte.legs[1].crs, 33, "EXEC without a track: PPOS>'s")
 
 -- CRS REVERSAL AT FA FIX (step 7c; FCOM p.1435): the route coming to the
 -- final approach fix against the final approach course

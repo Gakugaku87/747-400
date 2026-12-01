@@ -248,8 +248,15 @@ T.equal(small(1), "                    1/2 ", "the first hold")
 T.equal(line(7):sub(1, 11), "052`/R TURN", "inbound the track (045 true, 052 magnetic: estimate)")
 T.equal(line(13), "<ERASE        EXIT HOLD>", "EXIT HOLD> on the active leg of the modified route (FMSPG p.162)")
 rt:set("sim/flightmodel/position/latitude", 35.21)
+-- (2026-12-01, MOD audit 3-4) the airplane turned before EXEC: the
+-- default inbound course the track at EXEC (FCOM p.1415: the fix there;
+-- the course: estimate). Before, the RTE pages' EXEC gave no track: the
+-- course stayed PPOS>'s 052
+rt:set("sim/flightmodel/position/hpath", 90)
 key("key/execute")
 T.check(line(3):find("^N35E140"), "EXEC: the fix where the airplane is then, N35E140 (FCOM p.1415): " .. line(3))
+T.equal(line(7):sub(1, 11), "097`/R TURN", "inbound the track at EXEC (090 true, 097 magnetic: estimate; before: 052)")
+T.equal(st.rte.legs[1].crs, 97, "the hold's course 097")
 T.check(math.abs(st.rte.legs[1].fix.lat - 35.21) < 1e-9, "its position at EXEC")
 T.equal(line(13), "<NEXT HOLD    EXIT HOLD>", "ACT: EXIT HOLD>")
 T.check(xpfms():find("\n28 N35E140 DRCT [^\n]*\n28 ~ DRCT "), "X-Plane's plan: the PPOS hold's fix and racetrack")

@@ -471,8 +471,9 @@ end
 function fmsFunctions.rteexec(fmsO, value)
   B747_fms_eo_exec()
   B747_fms_rta_exec()
-  -- the airplane's position: a direct-to's start (step 5e)
-  if R.exec_both(B747_fmc_route, B747_fmc_route2, {lat = simDR_latitude, lon = simDR_longitude}) then
+  -- the airplane's position: a direct-to's start (step 5e); (2026-12-01)
+  -- its magnetic track: a PPOS hold's default inbound course (FCOM p.1415; estimate)
+  if R.exec_both(B747_fmc_route, B747_fmc_route2, {lat = simDR_latitude, lon = simDR_longitude, trk = B747_fmc_track_mag()}) then
     B747_fms_vnav_exec()
     B747_fmc_route_changed()
   end

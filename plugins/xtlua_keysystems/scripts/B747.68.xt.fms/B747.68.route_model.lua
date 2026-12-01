@@ -83,7 +83,8 @@ end
 
 -- EXEC: the modification or the activation; false when there is none.
 -- `ppos`: the airplane's position ({lat, lon}), where a direct-to's path
--- starts (step 5e)
+-- starts (step 5e); its trk (magnetic) a PPOS hold's default inbound
+-- course (2026-12-01: the RTE pages' EXEC gives it)
 local start_of_dto, latlon_name
 function M.exec(st, ppos)
     if st.mod then
