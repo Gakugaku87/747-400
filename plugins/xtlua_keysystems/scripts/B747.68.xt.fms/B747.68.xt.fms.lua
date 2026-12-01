@@ -5186,13 +5186,17 @@ do
   -- without its TO), the STAR, the approach, the destination; the
   -- modification when there is one (FMSPG p.317); nil without an origin
   -- and a destination. The form an estimate (the FANS route clearance's
-  -- data as text)
+  -- data as text). (2026-12-01) `active`: the active route itself, its
+  -- modification left out: the reports' route (CONFIRM ASSIGNED ROUTE,
+  -- RTE REPORT, the emergency's DIVERTING TO: FMSPG p.329 (8-60), p.348
+  -- (8-79)); before, a pending modification went to ATC as the route
   local function proc_name(p, name)
     return name .. ((p.trans and p.trans ~= "") and ("." .. p.trans) or "")
   end
-  function B747_fms_atc_route_text(n)
+  function B747_fms_atc_route_text(n, active)
     local R = B747_route_model
-    local r = R.shown(B747_fmc_route_num(n))
+    local st = B747_fmc_route_num(n)
+    local r = active and st.rte or R.shown(st)
     if not r.origin or not r.dest then return nil end
     local parts = {r.origin.ident}
     if r.runway and r.runway.ident then parts[#parts + 1] = r.runway.ident end
@@ -5376,7 +5380,10 @@ do
     local s
     local before = table.getn(acarsSystem.messageSendQueue.values)
     if which == "ATC" then
-      local text = P.atc_text(P.values(pr, d), {offset = B747_route_model.shown(B747_fmc_route).offset,
+      -- (2026-12-01) the active offset, not a pending one's (FMSPG p.343
+      -- (8-74): "If an offset is active"); before, OFFSET R10 before EXEC
+      -- sent DEVIATING R10NM, an active one's went with a DIRECT TO pending
+      local text = P.atc_text(P.values(pr, d), {offset = B747_fmc_route.rte.offset,
         alt_ft = simDR_pressureAlt1, mcp_ft = B747DR_fms_vnav_mcp_alt,
         mcp_text = B747_cdu_model.format_alt(math.floor(B747DR_fms_vnav_mcp_alt + 0.5), tonumber(fmsModules["data"]["transalt"]) or 18000)})
       fmsFunctions.acarsSystemSendATC(fmsO, json.encode({type = "cpdlc", msg = text, RR = "N"}))
@@ -5451,10 +5458,13 @@ do
     c.mcp = B747_cdu_model.format_alt(math.floor(mcp + 0.5), ta)
     if mcp > simDR_pressureAlt1 + A.LEVEL_FT then c.mcp_dir = "CLIMBING"
     elseif mcp < simDR_pressureAlt1 - A.LEVEL_FT then c.mcp_dir = "DESCENDING" end
+    -- (2026-12-01) the active route and its offset, a pending modification
+    -- left out (FMSPG p.329-330 (8-60, 8-61): "the active route", "the FMC
+    -- is currently active on an offset route"; p.334 (8-65))
     if B747_fmc_route.active then
-      c.route = B747_fms_atc_route_text(B747_fmc_route.num or 1)
+      c.route = B747_fms_atc_route_text(B747_fmc_route.num or 1, true)
       c.rte_name = "RTE " .. (B747_fmc_route.num or 1)
-      local off = B747_route_model.shown(B747_fmc_route).offset
+      local off = B747_fmc_route.rte.offset
       if off and off ~= 0 then c.offset_text = string.format("%s%dNM", off < 0 and "L" or "R", math.abs(off)) end
     end
     c.ppos = latlon(simDR_latitude, simDR_longitude)
@@ -5607,7 +5617,9 @@ do
   function B747_fms_emergency_mode() return mode end
   function B747_fms_emergency_ctx()
     local c = B747_fms_report_ctx()
-    local r = B747_route_model.shown(B747_fmc_route)
+    -- (2026-12-01) DIVERT TO's default: the active route's destination, a
+    -- pending modification's left out (FMSPG p.348 (8-79))
+    local r = B747_fmc_route.rte
     c.dest = B747_fmc_route.active and r.dest and r.dest.ident or nil
     c.mcp_ft, c.alt_ft = B747DR_fms_vnav_mcp_alt, simDR_pressureAlt1
     c.fuel_k = B747_fms_posrep_defaults().fuel_k

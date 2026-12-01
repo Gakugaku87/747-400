@@ -173,9 +173,10 @@ for k = 1, 5 do fmsFunctionsDefs["ATCVERIFYREPORT"]["L" .. k]={"atcverifyrep","L
 fmsFunctionsDefs["ATCVERIFYREPORT"]["R1"]={"atcverifyrep","arm"}
 fmsFunctionsDefs["ATCVERIFYREPORT"]["R5"]={"atcverifyrep","send"}
 fmsFunctionsDefs["ATCVERIFYREPORT"]["L6"]={"setpage","ATCREPORT"}
--- a waypoint of the active route (FMSPG p.336)
+-- a waypoint of the active route (FMSPG p.336 (8-67)); (2026-12-01) the
+-- active route itself: before, a pending modification's
 local function in_route(name)
-  local r = B747_route_model.shown(B747_fmc_route)
+  local r = B747_fmc_route.rte
   if r.dest and r.dest.ident == name then return true end
   if r.origin and r.origin.ident == name then return true end
   for _, l in ipairs(r.legs) do
