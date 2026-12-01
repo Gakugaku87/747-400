@@ -852,7 +852,9 @@ end
 -- before, the active route's index on the modification's legs, another
 -- leg after a DIRECT TO; INVALID DELETE where the modification has no such
 -- leg: estimate), the page MOD then (FCOM p.1238 (11.31.4): a modification
--- shows MOD in the title; before, ACT with ERASE at 6L)
+-- shows MOD in the title; before, ACT with ERASE at 6L). (2-3) The CLB
+-- page's with ENG OUT's or ALL ENG's modification as the page chooses it:
+-- by that modification's predictions (B747_fms_eo_mod_preds)
 function fmsFunctions.vnavcons(fmsO, value)
   local sp = fmsO["scratchpad"]
   if sp == "" then return end
@@ -860,7 +862,7 @@ function fmsFunctions.vnavcons(fmsO, value)
   local pg = value == "clb" and 1 or 3
   local st = B747_fmc_route
   local onMod = B747_fms_vnav_page_mod(pg)
-  local w = B747_fms_vnav_wpts(onMod)[value]
+  local w = B747_fms_vnav_wpts(onMod, pg == 1 and B747_fms_eo().mod ~= nil)[value]
   if not (w and w.leg and w.leg.alt) then fmsO["notify"] = "INVALID DELETE" return end
   local i = w.i
   if st.mod and not onMod then

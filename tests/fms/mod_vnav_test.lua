@@ -188,6 +188,24 @@ T.equal(pad(), "INVALID DELETE", "1R DELETE of ZZV, not on the modification: INV
 clear()
 key("ls_key/L6")
 T.check(st.mod == nil, "ERASE")
+-- (2-3) ENG OUT> on the CLB page: the MOD E/O CLB page's 1R by the
+-- engine-out predictions, its DELETE the constraint the page shows. Here
+-- those predictions given with the T/C at once (no climb constraint: 1R
+-- blank): DELETE INVALID DELETE (before, the all-engine predictions' ZZV
+-- went, a constraint the page did not show)
+key("func_key/des")
+key("ls_key/R5")                 -- ENG OUT>
+T.check(P.B747_fms_eo().mod == "ENG OUT" and line(1):find("MOD E/O"), "ENG OUT>: MOD E/O CLB: " .. line(1))
+local realEoPreds = P.B747_fms_eo_mod_preds
+P.B747_fms_eo_mod_preds = function() return {pts = {}, sc = {}, tc = 0}, false end
+key("func_key/des")
+T.check(not line(3):find("3000A"), "1R by the engine-out predictions (here none before their T/C): " .. line(3))
+delete("R1")
+T.check(pad() == "INVALID DELETE" and st.mod == nil, "DELETE: INVALID DELETE, nothing deleted (before, ZZV's 3000A): " .. pad())
+clear()
+P.B747_fms_eo_mod_preds = realEoPreds
+key("ls_key/L6")                 -- ERASE
+T.check(P.B747_fms_eo().mod == nil and line(1):find("ACT .* CLB") and line(3):find("230/3000A$"), "ERASE: ACT ... CLB, ZZV again: " .. line(1) .. "|" .. line(3))
 
 -- 2-3 and 2-4: ENG OUT> in the cruise at FL250: the MOD E/O CRZ page's
 -- ETA/FUEL from the engine-out predictions (FCOM p.1350 (11.42.6): "The
