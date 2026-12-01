@@ -377,8 +377,10 @@ local function legs_small(st, pgNo, hold_at, fmsID)
       t = leg_title(st, r, i)
     end
     lines[#lines + 1] = pad(t)
-    -- (not under ABEAM PTS> at 4R or RTE COPY> at 5R)
-    local free = not hold_at and not (ab and k == 4) and not (cp and k == 5)
+    -- (not under ABEAM PTS> at 4R or RTE COPY> at 5R); (2026-12-01, MOD
+    -- audit 1-2) RTE LEGS HOLD AT's too (FCOM p.1414 (11.43.26)'s figure:
+    -- .710/17000 on its three lines; PPOS> at 6R, under none); before, none
+    local free = not (ab and k == 4) and not (cp and k == 5)
     lines[#lines + 1] = (free and pred_text(st, r, i)) or BLANK
   end
   if ab then
