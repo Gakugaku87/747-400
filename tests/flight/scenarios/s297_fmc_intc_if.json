@@ -37,7 +37,7 @@
     { "do": "cdu", "note": "ILS16RY（1R）、1 ページ目へ", "keys": ["R1", "PREV"] },
     { "do": "check", "note": "TRANS の 3R が LAKES（2026-12-01 の MOD の監査の組 5 から、進入の遷移は 19 桁目から左詰め：FCOM p.1404 の図）", "dref": "laminar/B747/fms3/Line07_L", "op": "matches", "value": " LAKES *$", "stop": true },
     { "do": "cdu", "note": "TRANS LAKES（3R）", "keys": ["R3"] },
-    { "do": "wait", "note": "<SEL>LAKES", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "<SEL>LAKES$", "timeout": 10, "stop": true },
+    { "do": "wait", "note": "<SEL>LAKES（遷移は 19 桁目から左詰め、24 桁は空白：2026-12-01 の組 5）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "<SEL>LAKES *$", "timeout": 10, "stop": true },
     { "do": "cdu", "note": "RTE、ACTIVATE（6R）、EXEC", "keys": ["RTE", "R6", "EXEC"] },
     { "do": "cdu", "note": "LEGS", "keys": ["LEGS"] },
     { "do": "cdu", "note": "LAKES へ DIRECT TO（1L）、EXEC：現在位置から LAKES への脚にする（2026-11-13 の 1 回目は、ACTIVATE のままの出発地からの脚 DTK 187° の 5.9 NM 横で LNAV が入らなかった）", "keys": ["LAKES", "L1", "EXEC"] },

@@ -37,7 +37,7 @@
     { "do": "check", "note": "SAKUR5<SEL>", "dref": "laminar/B747/fms3/Line03_L", "op": "contains", "value": "SAKUR5<SEL>" },
     { "do": "check", "note": "34L が 2 行目", "dref": "laminar/B747/fms3/Line05_L", "op": "contains", "value": "34L" },
     { "do": "cdu", "keys": ["R2"] },
-    { "do": "check", "note": "<SEL>34L", "dref": "laminar/B747/fms3/Line03_L", "op": "contains", "value": "<SEL>34L" },
+    { "do": "check", "note": "<SEL>34L（2026-12-01 の MOD の監査の組 5 から、右の <SEL> は 14〜18 桁、滑走路は 22 桁目から：FCOM p.1301 の図）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "<SEL> +34L$" },
     { "do": "cdu", "keys": ["LEGS"] },
     { "do": "check", "note": "最初の点 D337F", "dref": "laminar/B747/fms3/Line03_L", "op": "contains", "value": "D337F" },
     { "do": "check", "note": "次は NRE001（radial 001 まで）", "dref": "laminar/B747/fms3/Line05_L", "op": "contains", "value": "NRE001" },
