@@ -2,9 +2,23 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-11-26 13 時（PC のセッション「段1-3実装」：Release `custom-2026.11.26`）。その前は 2026-11-26 11 時（F/D だけのときの縦の指令、加速の後の A/P の降下、全発の加速の上昇の割合）。
+最終更新：2026-12-01 17 時（PC のセッション「段1-3実装」：経路の変更（MOD）の予測、X-Plane で合格してコミット。同じ種類の不具合の監査と、その直しの始まり）。その前は 2026-11-26 13 時（Release `custom-2026.11.26`）。
 
 ## いまどこか
+
+- **経路の変更（MOD）の予測（2026-12-01、PC のセッション「段1-3実装」、Opus 5.5）**：利用者の飛行の写真（巡航中に LEGS で DIRECT TO、MOD RTE 1 LEGS）。配置は FCOM p.1333 の図どおりで正常だったが、予測が空白だった。利用者の「MODの予測も直すようにして。ただまだXPを僕が使ってるから実装だけやっといて」（notes/ATA-34-61-FMC.md §192）。
+  - 直し：
+    - 変更中の経路の予測（`B747_fms_mod_preds`）を実行中の経路と同じ計算で作る。旋回は変更中の経路の LNAV の道筋で、速さは同じ脚の予測の値。新しい脚は今の速さ（**推定**）。
+    - LEGS の MOD ページに予測を出す。計算がまだのときは破線（FMSPG p.125）。
+    - PROGRESS の 4L は、変更中は題を MOD にして、変更後の経路の目的地の予測を出す（FCOM p.1372 (11.42.28)、FMSPG p.147）。
+    - INTC CRS の行の破線を 14 文字に（FCOM p.1333 の図）。
+  - 試験：新しい `mod_preds_test`（32 件）、`legs_pages_test` に 1 件。全 332 本・23,069 件が合格。
+  - X-Plane（17 時台、A330 のセッションから借りた）：新しい `s442` 22/0（MOD の予測、14 文字の破線、PROGRESS の MOD と EXEC の後の値の一致）、`s131` 21/0、`s95` 26/0、`s87` 29/0。1 回目はメモリ不足でキットが始めず、利用者の許可で NVIDIA Overlay（約 10 GB、11-23 から）を止めた。
+  - **同じ種類の不具合の監査**（利用者の「同じようなバグが発生してないか調べることはできる？Fable使っても良いけど」→「全部かまして」）：Fable のエージェント 3 体（A：変更中の CDU、B：ND と予測を使う側、C：FCOM の図と配置）。主なものは自分でも確かめた。
+    - 高 3：RTE DATA が変更中に実行中の経路の予測を行番号で当てる、ATC の送信文が変更中の経路を読む、IRS PROGRESS の TO・XTK が変更で変わる。
+    - 中：MOD RTE HOLD の予測、CLB DIR の後の MOD CLB の制限、HOLD AT の LEGS の予測、ACTIVATE の後の ERASE、RTA の変更中の CRZ の ERASE、ENG OUT の変更中の予測、WIND DATA LOAD の脚の番号、RTA PROGRESS の MAX SPD（5L）、SPD RESTR、PROGRESS の LAST の高度、ARRIVALS の見出しと ROUTE>。ND の変更の点の記号・保留中のオフセット・PLAN の中心。まだ作っていない ARRIVALS の項目と DEP/ARR INDEX の ARR>。
+    - 低：ERASE が全部の変更を消さない、RTA PROGRESS の ALT/ETA、MOD LEGS の RTE DATA>、DEPARTURES の <SEL>、HOLD の予測、ALL ENG の EPR、PPOS ホールドのコース、ND の変更の線の旋回半径、配置の桁と字体の約 20 件。
+    - 直し：組 1〜5 を別の worktree で並べて作り、まとめて X-Plane で確かめる。組 6（配置）はその後。報告は `D:\b747_review\mod_audit\`（エージェントのプローブ）とこのセッションの記録。
 
 - **Release `custom-2026.11.26`（2026-11-26 昼、利用者の「Release作って」）**：`custom` `c76ed649`（overhaul `19026d1b`：F/D だけのときの縦の指令、全発の加速の上昇の割合）から `make_release.sh` で作った（注釈付きタグ、コミット `769fe099`。2,006 ファイル・779 MB。前の版との違いは `B747.70.afds_pitch_model.lua` と `B747.70.xt.autopilot.lua` だけ）。タグは push 済み。内蔵ブラウザの GitHub のサインインが切れていたので、題「747-400 custom 2026-11-26（飛行用）」とノート（リポジトリの外の `D:\b747_review\release_check\notes_custom-2026.11.26.md`）を利用者に渡し、利用者が GitHub で公開した（Latest）。
   - 確かめ（`D:\b747_review\release_check\run_check_1126.sh`、12:08〜12:55）：タグの中身を `Aircraft/747-400-release-test` に展開し、3D 一式と GE のリバリー（JAL JA8913）を重ねた。`r01` 4/0（エンジン型式 GE、CDU の IDENT CF6-80C2-B1F・AIRAC 2611、外からの写真）。既定のリバリー（P&W）で `v_300t_f20` 5/0、`s07` 7/0、`s334` 30/0、`s438` 14/0、`s109` 23/0（推力減の後の最低 161.4 kt）、`s440` 29/0 と警告 1（読み込み 10 秒後の重さ 379.2 t が目安の 380 t の少し下：開発の機体の回は同じ所で 380.0 t。加速の間の最低 +659.5 fpm）。開発の機体を読み込み直し（`s306` 2/0）、フォルダーを消した。Log.txt のエラーの行の種類は 11-25 の確かめと同じ 211、XTLua の誤りのファイルなし。X-Plane は開発の機体のまま動かしてある（`startup_running` 0・`has_joystick` 0 は利用者の値のまま）。
