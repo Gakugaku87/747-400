@@ -92,7 +92,10 @@ local m = P.eo_lrc(pw, 1, 300000, 32000)
 T.check(line(5):find("^" .. string.format("%%.%03d", math.floor(m * 1000 + 0.5))), string.format("LRC SPD .%03d: ", math.floor(m * 1000 + 0.5)) .. line(5))
 T.check(small(4):find("^ LRC SPD"), "the label LRC SPD: " .. small(4))
 local opt = P.eo_opt_alt(pw, 1, 300000, 0, 0)
-T.check(line(9):find(string.format("FL%03d  FL320$", opt / 100)), string.format("OPT FL%03d, MAX FL320: ", opt / 100) .. line(9))
+-- (2026-12-01, MOD audit group 6) OPT in 14-18, MAX in 20-24 (FCOM p.1351:
+-- "ICAO         FL254 FL261"); before, OPT in 13-17
+T.equal(line(9), string.format("ICAO         FL%03d FL320", opt / 100), string.format("OPT FL%03d in 14-18, MAX FL320 in 20-24", opt / 100))
+T.equal(small(8), " STEP SIZE    OPT    MAX", "OPT's and MAX's labels over them (FCOM p.1351)")
 T.check(line(11):find("^<E/O SPD") and line(11):find("ALL ENG>$"), "<E/O SPD and ALL ENG>: " .. line(11))
 T.check(not line(13):find("LRC>$"), "no LRC> in LRC: " .. line(13))
 -- <E/O SPD: the minimum drag speed, title E/O CRZ, LRC> back

@@ -193,12 +193,25 @@ local function wpt_text(l, trans)
   return ((spd .. "/" .. string.format("%5s", alt)):gsub("%s+$", ""))
 end
 -- the CLB page's ERROR (FCOM p.1327: 350LO 2LONG): the feet low to the
--- nearest 10, the NM long to the nearest one (at least 1; estimates)
+-- nearest 10, the NM long to the nearest one (at least 1; estimates).
+-- (2026-12-01, MOD audit group 6) the numbers large, LO and LONG small,
+-- column 24 blank ("250         350LO 2LONG ": FCOM p.1327's and p.1341's
+-- figures, 350 in 13-15); the large text and the small, 24 characters
+-- each. Before, all large and right-aligned to 24
 local function err_text(w)
   local ft = math.floor(w.err_ft / 10 + 0.5) * 10
-  if not w.err_nm then return string.format("%dLO", ft) end
-  return string.format("%dLO %dLONG", ft, math.max(1, math.floor(w.err_nm + 0.5)))
+  local parts = {{tostring(ft), "LO"}}
+  if w.err_nm then parts[2] = {tostring(math.max(1, math.floor(w.err_nm + 0.5))), "LONG"} end
+  local L, S = "", ""
+  for k, p in ipairs(parts) do
+    if k > 1 then L, S = L .. " ", S .. " " end
+    L = L .. p[1] .. string.rep(" ", #p[2])
+    S = S .. string.rep(" ", #p[1]) .. p[2]
+  end
+  return string.format("%23s ", L), string.format("%23s ", S)
 end
+-- the CLB page's ERROR's small text (LO, LONG) with error_line's large
+local errSmall = string.rep(" ", 24)
 -- the page active (6-1/6-2 step 9d2a): the FMC's phase (B747.68.xt.fms.lua's
 -- B747_fms_vnav_page: 1 CLB, 2 CRZ with the cruise climb and descent, 3
 -- DES; before, the AP's old flightPhase), the CRZ page's CRZ CLB or CRZ
@@ -264,6 +277,10 @@ local function clb_trans_above()
 end
 -- the CRZ page's labels that change: AT, AVAIL AT or TO T/D; EPR or N1
 local crzAtLabel, crzThrLabel = "AT", "N1"
+-- (2026-12-01, MOD audit group 6) 2R's time and distance shown: its NM
+-- small at 23-24 (FCOM p.1347)
+local crzAtNM = false
+local CRZ_NM_SMALL = "                      NM"
 function fmsFunctions.vnavspd(fmsO, value)
   if value == "clb" then
     setFMSData("clbspdmode", "E") setFMSData("clbspd", "") setFMSData("clbspdmach", "")
@@ -322,10 +339,11 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       local pageMod = B747_fms_vnav_page_mod(1)
       local w = B747_fms_vnav_wpts(pageMod, B747_fms_eo().mod ~= nil).clb
       spdalt, error_line, nxWpt = "", "", nil
+      errSmall = string.rep(" ", 24)
       if w then
         spdalt = wpt_text(w.leg, tonumber(fmsModules["data"]["transalt"]) or 18000)
         nxWpt = w.name
-        if w.err_ft then error_line = err_text(w) end
+        if w.err_ft then error_line, errSmall = err_text(w) end
       end
 
       -- MAX ANGLE: the minimum drag speed at the weight and altitude (the
@@ -389,7 +407,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
           "                        ",
           lr(crzText, spdalt),
           "                        ",
-          lr(eoSpd, (string.gsub(error_line, "%s+$", ""))),
+          lr(eoSpd, (string.gsub(error_line, "^%s+", ""))),
           "                        ",
           lr("", fmsModules["data"]["transalt"]),
           "                        ",
@@ -406,7 +424,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       "                        ",
       lr(fmsModules["data"]["crzalt"], spdalt),
       "                        ",
-      lr(spdText, (string.gsub(error_line, "%s+$", ""))),
+      lr(spdText, (string.gsub(error_line, "^%s+", ""))),
                                         --**** LO  ** LONG
       "                        ",
       -- (2026-11-09) SPD TRANS not displayed above its altitude (FCOM
@@ -446,7 +464,10 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       local gw = B747_fms_gw_kg()
       local optFt = B747_perf_db.opt_alt(perf, gw)
       local maxFt = math.min(B747_perf_db.max_alt(perf, gw, isaDev), 45100)
-      local optmax = string.format("FL%03.0f  FL%03.0f", optFt / 100, maxFt / 100)
+      -- (2026-12-01, MOD audit group 6) OPT in 14-18, MAX in 20-24 ("ICAO
+      -- FL358 FL376": FCOM p.1347's figure, p.1346, p.1351, p.1352); before,
+      -- OPT in 13-17
+      local optmax = string.format("FL%03.0f FL%03.0f", optFt / 100, maxFt / 100)
 
       -- STEP TO and AT (step 8b2; FCOM p.1257, p.1348-1349, FMSPG p.133): a
       -- crew's STEP TO or the FMC's by the step size, blank without an
@@ -462,9 +483,14 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       local tdNM, nearTD, stepTo = step.td, step.near_td, step.to
       local atText = ""
       crzAtLabel = "AT"
+      crzAtNM = false
+      -- (2026-12-01, MOD audit group 6) the time in 13-16, z at 17, the
+      -- slash at 18, the distance right-aligned in 19-22, NM small at 23-24
+      -- (".810        1004z/1200NM": FCOM p.1347's figure, p.1351, p.1354;
+      -- crzAtNM); before, NM large
       local function eta_text(hours, nm)
         local _, h, m = get_ETA_for_Distance(0, hours * 3600)
-        return string.format("%02d%02dz/%4dNM", h, m, math.floor(nm + 0.5))
+        return string.format("%02d%02dz/%4d  ", h, m, math.floor(nm + 0.5))
       end
       if nearTD then
         crzAtLabel = "TO T/D"
@@ -496,7 +522,9 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       local crzActive, crzChg = vnav_active(2)
       if crzActive and crz > 0 and eo.mod ~= "ALL ENG" then
         local v = B747_perf_db.level_setting(perf, gw, crz, cmdMach, isaDev)
-        thrText = perf.N1 and string.format("%.1f%%", v) or string.format("%.2f", v)
+        -- (2026-12-01, MOD audit group 6) N1 in columns 2-6 (" 95.1%":
+        -- FCOM p.1346's figure, p.1351's " 91.3%"); before, 1-5
+        thrText = perf.N1 and string.format("%5.1f%%", v) or string.format("%.2f", v)
       end
 
       -- the destination's ETA and fuel: the predictions' (step 8c; FCOM
@@ -562,7 +590,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
         local eoThr = ""
         if eoActive and crzFt > 0 then
           local v = B747_fms_eo_setting(crzFt, eoMach)
-          eoThr = perf.N1 and string.format("%.1f%%", v) or string.format("%.2f", v)
+          eoThr = perf.N1 and string.format("%5.1f%%", v) or string.format("%.2f", v)
         end
         local optFt = B747_fms_eo_opt()
         local eoStep = nil
@@ -574,17 +602,19 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
         -- (step 9h4b) AT: in the driftdown the predictions' level off at CRZ
         -- ALT (FCOM p.1268, p.1353), else TO T/D near it
         local ddAt = (eoActive and pred and pred.lvl_dd and B747_fms_vnav_dd()) and eta_text(pred.lvl_t / 3600, pred.lvl) or nil
+        local eoAt = ddAt or (nearTD and atText) or ""
+        crzAtNM = eoAt:find("z/") ~= nil
         crzAtLabel = ddAt and "AT" or nearTD and "TO T/D" or ""
         return{
           vnav_title(title, eoActive, eo.mod == "ENG OUT"),
           "                        ",
           lr(crzText, eoStep and string.format("FL%03d", math.floor(eoStep / 100 + 0.5)) or ""),
           "                        ",
-          lr(eoSpd, ddAt or (nearTD and atText) or ""),
+          lr(eoSpd, eoAt),
           "                        ",
           lr(eoThr, etafuel),
           "                        ",
-          string.format("%-12s", vnav_text("stepsize")) .. string.format("FL%03.0f  FL%03.0f", optFt / 100, maxFt / 100),
+          string.format("%-13s", vnav_text("stepsize")) .. string.format("FL%03.0f FL%03.0f", optFt / 100, maxFt / 100),
           "------------------------",
           lr(eo.crz ~= "EO" and "<E/O SPD" or "", "ALL ENG>"),
           "                        ",
@@ -592,6 +622,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
         }
       end
       fmsFunctionsDefs["VNAV"]["R5"]={"eoeng","out"}
+      crzAtNM = atText:find("z/") ~= nil
       return{
         vnav_title(int_title(crzActive, rtaMach and "RTA" or spd_title(mode, cas, (not cas) and mach or nil)) .. " CRZ" .. (crzChg and " " .. crzChg or ""), crzActive,
           eo.mod == "ALL ENG"),
@@ -602,7 +633,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       "                        ",
       lr(thrText, etafuel),
       "                        ",
-      string.format("%-12s", vnav_text("stepsize"))..optmax,
+      string.format("%-13s", vnav_text("stepsize"))..optmax,
       "------------------------",
       lr((mode~="E" or rtaMach) and "<ECON" or "", "ENG OUT>"),
       "                        ",
@@ -638,12 +669,19 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       local wp = B747_fms_vnav_wpts(pageMod)
       local edText, atText = "", ""
       nxWpt, edShown = nil, wp.ed ~= nil
-      if wp.ed then
-        edText = B747_cdu_model.format_alt(wp.ed.alt, B747_fms_trans_lvl()) .. " " .. wp.ed.name
-      end
+      -- (2026-12-01, MOD audit group 6) E/D AT's altitude right-aligned in
+      -- columns 1-5, its waypoint from column 8 (" 2800  PELLY": FCOM
+      -- p.1390's and p.1391's figures); before, "2800 PELLY" from column 1.
+      -- Where 1R's constraint leaves no room (a block's), packed as before
+      -- (estimate)
       if wp.des then
         atText = wpt_text(wp.des.leg, B747_fms_trans_lvl())
         nxWpt = wp.des.name
+      end
+      if wp.ed then
+        local a = B747_cdu_model.format_alt(wp.ed.alt, B747_fms_trans_lvl())
+        edText = string.format("%5s  %s", a, wp.ed.name)
+        if #edText + 1 + #atText > 24 then edText = a .. " " .. wp.ed.name end
       end
       local mode = vnav_text("desspdmode")
       -- (step 9e2) END OF DES past the E/D (FCOM p.1391)
@@ -684,9 +722,12 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       -- line's waypoint and altitude, FPA V/B V/S dashes until a WPT/ALT
       -- entry (none here: no entry yet). Before, boxes on every airplane
       -- always (the old AP's condition, never met)
+      -- (2026-12-01, MOD audit group 6) FPA in columns 14-16, V/B in 18-20,
+      -- V/S in 22-24 ("---/------   2.9 3.2 800": FCOM p.1391's figure);
+      -- before, FPA and V/B one column left and V/S's dashes in 21-24
       local wptAlt, fpaLine = "", ""
       if B747DR_fms_engine_type == 1 then
-        fpaLine = "   -.- -.- ----"
+        fpaLine = "-.- -.- ---"
         if wp.des then
           local c = B747_route_model.constraint_text(wp.des.leg, B747_fms_trans_lvl()) or ""
           local alt = c:match("^.-/(.*)$") or ""
@@ -703,7 +744,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       "                        ",
       wptAlt ~= "" and lr(tr3, wptAlt) or string.format("%-24s", tr3),
       "                        ",
-      string.format("%-24s", rs4 .. fpaLine),
+      fpaLine ~= "" and (string.format("%-13s", rs4) .. fpaLine) or string.format("%-24s", rs4),
       "------------------------",
       lr(mode=="S" and "<ECON" or "", "FORECAST>"),
       "                        ",
@@ -730,7 +771,8 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       lr(" CRZ ALT", nxWpt and ("AT " .. nxWpt) or ""),
       "                        ",
       lr(" E/O SPD", error_line ~= "" and "ERROR" or ""),
-      "                        ",
+      -- (2026-12-01, MOD audit group 6) ERROR's LO and LONG (err_text)
+      error_line ~= "" and errSmall or "                        ",
       "               TRANS ALT",
       "                        ",
       "                 MAX ALT",
@@ -747,10 +789,11 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       " CRZ ALT         STEP TO",
       "                        ",
       lr(lbl, crzAtLabel ~= "" and crzAtLabel or " "),
-      "                        ",
+      -- (2026-12-01, MOD audit group 6) 2R's NM small (FCOM p.1351)
+      crzAtNM and CRZ_NM_SMALL or "                        ",
       string.format(" %-10s", crzThrLabel)..dICAO.." ETA/FUEL",
       "                        ",
-      " STEP SIZE  OPT      MAX",
+      " STEP SIZE    OPT    MAX",
       "                        ",
       "                        ",
       "                        ",
@@ -767,7 +810,7 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       lr(" CRZ ALT", nxWpt and ("AT " .. nxWpt) or ""),
       "                        ",
       lr(spd_label("clbspdmode"), error_line ~= "" and "ERROR" or ""),
-      "                        ",
+      error_line ~= "" and errSmall or "                        ",
       " SPD TRANS     TRANS ALT",
       "                        ",
       " SPD RESTR     MAX ANGLE",
@@ -784,10 +827,10 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       " CRZ ALT         STEP TO",
       "                        ",
       lr(B747_fms_rta_mach() and " RTA SPD " or spd_label("crzspdmode"), crzAtLabel),
-      "                        ",
+      crzAtNM and CRZ_NM_SMALL or "                        ",
       string.format(" %-10s", crzThrLabel)..dICAO.." ETA/FUEL",  
       "                        ",
-      " STEP SIZE  OPT      MAX",
+      " STEP SIZE    OPT    MAX",
       "                        ",
       "                        ",
       "                        ", 
@@ -802,7 +845,8 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       -- (CDU-3) WPT/ALT and FPA V/B V/S the 570's only (FCOM p.1390-1391);
       -- (2026-12-01, the MOD audit 2-5) 4L's title SPD RESTR (FCOM p.1390
       -- (11.43.2), p.1391 (11.43.3), p.1392's figures and text; before, SPD
-      -- REST), FPA where it was (column 13)
+      -- REST), FPA where it was (column 13). (2026-12-01, MOD audit group 6)
+      -- FPA in 14-16, V/B in 18-20, V/S in 22-24 (FCOM p.1391's figure)
       local ge = B747DR_fms_engine_type == 1
       return{
       "                    3/3 ",
@@ -812,7 +856,7 @@ fmsPages["VNAV"].getSmallPage=function(self,pgNo,fmsID)
       "                        ",
       ge and " SPD TRANS       WPT/ALT" or " SPD TRANS              ",
       "                        ",
-      ge and " SPD RESTR  FPA V/B  V/S" or " SPD RESTR              ",
+      ge and " SPD RESTR   FPA V/B V/S" or " SPD RESTR              ",
       "                        ",
       "                        ",
       "                        ", 

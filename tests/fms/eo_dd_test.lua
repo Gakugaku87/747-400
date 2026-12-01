@@ -147,9 +147,11 @@ T.check(pred.lvl_t >= (33500 - crz) / 1250 * 60 and pred.lvl_t <= (33500 - crz) 
 key("func_key/des")
 T.check(line(1):find("ACT E/O LRC D/D"), "ACT E/O LRC D/D: " .. line(1))
 T.check(small(4):find("AT$"), "2R's label AT: " .. small(4))
-local at = line(5):match("(%d%d%d%dz/ *%d+NM)$")
-T.check(at ~= nil, "2R the level off's ETA and distance: " .. line(5))
-T.equal(tonumber(at and at:match("/ *(%d+)NM")), math.floor(pred.lvl + 0.5), "its distance the predictions'")
+-- (2026-12-01, MOD audit group 6) the distance right-aligned in 19-22, NM
+-- small at 23-24 (FCOM p.1351's "2244 / 100NM"); before, NM large
+local at = line(5):match("(%d%d%d%dz/ *%d+)  $")
+T.check(at ~= nil and small(5) == string.rep(" ", 22) .. "NM", "2R the level off's ETA and distance, NM small: " .. line(5) .. "|" .. small(5))
+T.equal(tonumber(at and at:match("/ *(%d+)$")), math.floor(pred.lvl + 0.5), "its distance the predictions'")
 -- PROGRESS: E/O SPD and LEVEL AT (FCOM p.1372-1373; FMSPG p.3.4-19)
 key("func_key/prog")
 T.check(small(10):find("^ E/O SPD") and small(10):find("LEVEL AT$") and not small(10):find("TO LEVEL"),

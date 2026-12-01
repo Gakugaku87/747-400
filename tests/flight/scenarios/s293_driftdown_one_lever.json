@@ -64,7 +64,7 @@
     { "do": "snapshot", "note": "driftdown の始め", "drefs": [ "laminar/B747/autopilot/dist/cruise_alt", "laminar/B747/fms/vnav/mach", "laminar/B747/fms/vnav/mach_mode", "laminar/B747/fms/vnav/vs", "laminar/B747/fms/vnav/at", "laminar/B747/fms/vnav/mode", "laminar/B747/fms/vnav/alt", "sim/cockpit2/engine/actuators/EPR_target_bug[0]", "laminar/B747/engines/display_EPR[0]", "laminar/B747/engines/display_EPR[2]", "sim/cockpit2/engine/actuators/throttle_ratio[0]", "laminar/B747/autopilot/FMA/autothrottle_mode", "sim/flightmodel/position/vh_ind_fpm", "sim/flightmodel/misc/machno" ] },
     { "do": "sleep", "seconds": 3 },
     { "do": "check", "note": "2R の見出しは AT（水平になる時刻と距離：FCOM p.1353）", "dref": "laminar/B747/fms3/Line04_S", "op": "matches", "value": "AT$" },
-    { "do": "check", "note": "2R は時刻と距離", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]{4}z/ *[0-9]+NM$" },
+    { "do": "check", "note": "2R は時刻と距離", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]{4}z/ *[0-9]+ {2}$", "cite": "FCOM p.1351 (NM small since the MOD audit group 6, 2026-12-01)" },
     { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },
     { "do": "shot", "name": "cdu_dd_crz" },
     { "do": "mark", "note": "driftdown の降下" },

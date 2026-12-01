@@ -30,7 +30,7 @@
     { "do": "sleep", "seconds": 6, "note": "ECON の計算" },
     { "do": "check", "note": "ACT ECON CRZ", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT ECON CRZ" },
     { "do": "check", "note": "STEP TO（ICAO の西向きの高度）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "FL(310|350|390|430)$" },
-    { "do": "check", "note": "AT：最適な STEP の点の時刻と距離か NOW", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "([0-9]{4}z/ *[0-9]+NM|NOW)$" },
+    { "do": "check", "note": "AT：最適な STEP の点の時刻と距離か NOW", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "([0-9]{4}z/ *[0-9]+ {2}|NOW)$", "cite": "FCOM p.1347 (NM small since the MOD audit group 6, 2026-12-01)" },
     { "do": "check", "note": "EPR の見出し（PW）", "dref": "laminar/B747/fms3/Line06_S", "op": "contains", "value": "EPR" },
     { "do": "check", "note": "水平飛行の EPR", "dref": "laminar/B747/fms3/Line07_L", "op": "matches", "value": "^1\\.[0-9]{2} " },
     { "do": "snapshot", "note": "CRZ のページと、期待値を求める重量・外気温・高度・風・方位・型式・経路の距離", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line04_S", "laminar/B747/fms3/Line05_L", "laminar/B747/fms3/Line06_S", "laminar/B747/fms3/Line07_L", "laminar/B747/fms3/Line09_L", "sim/flightmodel/weight/m_total", "sim/cockpit2/temperature/outside_air_temp_degc", "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "sim/cockpit2/gauges/indicators/wind_heading_deg_mag", "sim/cockpit2/gauges/indicators/wind_speed_kts", "sim/flightmodel/position/mag_psi", "laminar/B747/engines/type", "laminar/B747/autopilot/dist/remaining_distance", "laminar/B747/autopilot/dist/top_of_descent", "sim/cockpit2/clock_timer/zulu_time_hours", "sim/cockpit2/clock_timer/zulu_time_minutes" ] },

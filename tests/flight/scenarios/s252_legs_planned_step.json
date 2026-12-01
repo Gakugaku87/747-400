@@ -70,7 +70,7 @@
     { "do": "cmd", "note": "VNAV のページ（CRZ）", "name": "laminar/B747/fms1/func_key/des" },
     { "do": "sleep", "seconds": 1 },
     { "do": "check", "note": "STEP TO FL350（計画ステップ：FCOM p.1257）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "FL350$" },
-    { "do": "check", "note": "AT はその地点の時刻と距離", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]{4}z/ *[0-9]+NM$" },
+    { "do": "check", "note": "AT はその地点の時刻と距離", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]{4}z/ *[0-9]+ {2}$", "cite": "FCOM p.1351 (NM small since the MOD audit group 6, 2026-12-01)" },
     { "do": "snapshot", "note": "CRZ のページ", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line04_S", "laminar/B747/fms3/Line05_L", "laminar/B747/autopilot/dist/cruise_alt", "sim/flightmodel/position/longitude" ] },
     { "do": "shot", "name": "cdu_crz_planned_step" },
     { "do": "sleep", "seconds": 5, "note": "OFF のままでは何も起きない" },

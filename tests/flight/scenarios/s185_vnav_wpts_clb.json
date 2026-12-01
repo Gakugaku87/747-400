@@ -50,7 +50,8 @@
     { "do": "check", "note": "制限の表示（TRANS ALT の上は FL、右寄せ）", "dref": "laminar/B747/fms3/Line03_L", "op": "matches", "value": "/FL300A$" },
     { "do": "snapshot", "note": "ERROR の行（予測が SULPU で 30,000 ft の下：xxxLO yyLONG、p.1329）", "drefs": [ "laminar/B747/fms3/Line04_S", "laminar/B747/fms3/Line05_L", "sim/cockpit2/gauges/indicators/altitude_ft_pilot" ] },
     { "do": "check", "note": "ERROR の見出し", "dref": "laminar/B747/fms3/Line04_S", "op": "contains", "value": "ERROR" },
-    { "do": "check", "note": "ERROR：xxxLO yyLONG", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]+LO [0-9]+LONG" },
+    { "do": "check", "note": "ERROR：xxxLO yyLONG の数は大きい字（2026-12-01 の監査 組 6 から LO と LONG は小さい字、24 桁は空き：FCOM p.1327 の図）", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]+ {3}[0-9]+ {5}$" },
+    { "do": "check", "note": "LO と LONG は小さい字", "dref": "laminar/B747/fms3/Line05_S", "op": "matches", "value": "LO +LONG $", "cite": "FCOM p.1327" },
     { "do": "shot", "name": "cdu_clb_at_error" },
     { "do": "set", "note": "操縦輪を戻す", "dref": "sim/graphics/view/hide_yoke", "value": 1 },
     { "do": "view", "name": "forward" }

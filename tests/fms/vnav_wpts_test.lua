@@ -126,6 +126,16 @@ T.check(line(1):find("DES"), "the DES page: " .. line(1))
 local ed = legs[rwy]
 local edAlt = (ed.fix.elev or 0) + 50
 T.check(line(3):find("^ *" .. edAlt .. " " .. ed.fix.ident), "E/D AT " .. edAlt .. " " .. ed.fix.ident .. " (p.1392): " .. line(3))
+-- (2026-12-01, MOD audit group 6) E/D AT's altitude right-aligned in 1-5,
+-- its waypoint from column 8 (" 2800  PELLY": FCOM p.1390, p.1391); with
+-- the window's 1R (no room) packed as before (estimate), in 24 columns
+T.equal(#line(3), 24, "with the window at 1R: 24 columns: " .. line(3))
+local realWpts = fms.ns.B747_fms_vnav_wpts
+fms.ns.B747_fms_vnav_wpts = function() return {ed = {alt = 2800, name = "PELLY"}, des = {leg = {spd = 240, alt = 6000}, name = "RUBEL"}} end
+frames(0.3)
+T.equal(line(3), " 2800  PELLY   240/ 6000", "E/D AT ' 2800  PELLY' (FCOM p.1390's figure): " .. line(3))
+fms.ns.B747_fms_vnav_wpts = realWpts
+frames(0.3)
 T.check(r.pts[alpha2].x >= r.td, "the STAR's ALPHA after the T/D")
 T.check(small(2):find("AT ALPHA$"), "AT ALPHA: " .. small(2))
 -- (above the transition level, TRANS LVL, a flight level: as the LEGS pages)
@@ -140,8 +150,11 @@ T.check(not line(9):find("[%*%-]%.[%*%-]"), "nor their data: " .. line(9))
 T.check(line(9):find("^%-%-%-/%-%-%-%-%-%s*$"), "4L SPD RESTR's dashes alone: " .. line(9))
 rt:set("laminar/B747/engines/type", 1)
 frames(0.3)
-T.check(small(8):find("FPA V/B  V/S$"), "the GE (570): FPA V/B V/S (FCOM p.1391): " .. small(8))
-T.check(line(9):find("%-%.%- %-%.%- %-%-%-%-$"), "dashes until a WPT/ALT entry (p.1394, 11.43.6; before: boxes): " .. line(9))
+-- (2026-12-01, MOD audit group 6) FPA in 14-16, V/B in 18-20, V/S in 22-24
+-- (FCOM p.1391's "---/------   2.9 3.2 800"); before, FPA and V/B one
+-- column left and V/S's dashes in 21-24
+T.check(small(8):find("   FPA V/B V/S$"), "the GE (570): FPA V/B V/S (FCOM p.1391): " .. small(8))
+T.equal(line(9):sub(14), "-.- -.- ---", "dashes in FPA's 14-16, V/B's 18-20, V/S's 22-24 until a WPT/ALT entry (p.1394, 11.43.6; before: boxes): " .. line(9))
 T.check(small(6):find("WPT/ALT$"), "WPT/ALT's label (p.1393, 11.43.5): " .. small(6))
 T.check(line(7):find("ALPHA/11000A" .. upper .. "B$"), "WPT/ALT: the AT line's waypoint and altitude: " .. line(7))
 rt:set("laminar/B747/engines/type", 0)
@@ -171,8 +184,12 @@ key("func_key/des")
 local ta = tonumber(fms.ns.fmsModules.data.transalt) or 18000
 T.check(line(3):find((20000 > ta and "/FL200A" or "/20000A") .. "$"), "the constraint, TRANS ALT " .. ta .. ": " .. line(3))
 T.check(small(4):find("ERROR$"), "the ERROR label: " .. small(4))
-T.check(line(5):find(string.format("%dLO %dLONG$", ft, nm)),
-    string.format("%dLO %dLONG (%.0f ft predicted): %s", ft, nm, h, line(5)))
+-- (2026-12-01, MOD audit group 6) the numbers large, LO and LONG small,
+-- column 24 blank ("250         350LO 2LONG ": FCOM p.1327, p.1341)
+local errL = string.format("%d  %s%d    ", ft, " ", nm)
+local errS = string.rep(" ", #tostring(ft)) .. "LO " .. string.rep(" ", #tostring(nm)) .. "LONG"
+T.check(line(5):sub(-#errL - 1) == errL .. " " and small(5) == string.format("%23s ", errS),
+    string.format("%dLO %dLONG (%.0f ft predicted): %s|%s", ft, nm, h, line(5), small(5)))
 -- the descent from here (the predictions with no T/C nor T/D, an E/D:
 -- s186 at the T/D): the DES page's AT the next constraint ahead
 local realPreds = fms.ns.B747_fms_preds
