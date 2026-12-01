@@ -21,7 +21,6 @@ local BLANK = "                        "
 local function pad(s) return string.sub(s .. BLANK, 1, 24) end
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - #l - #r)) .. r end
 local function route() return R.shown(B747_fmc_route) end
-local function trans_alt() return tonumber(fmsModules["data"]["transalt"]) or 18000 end
 local function crz_alt() return B747_cdu_model.parse_alt((string.gsub(fmsModules["data"]["crzalt"], "%s+$", ""))) end
 local function airplane() return {lat = simDR_latitude, lon = simDR_longitude} end
 
@@ -260,6 +259,31 @@ local function hold_avail(i, l)
   local min = math.max(0, math.floor(spare / (4 * ff) * 60))
   return string.format("%d+%02d", math.floor(min / 60), min % 60)
 end
+-- (2026-12-01, MOD audit 1-4) 1R SPD/TGT ALT: the large and the small
+-- text. FCOM p.1418 (11.43.30) item 7: dashes or the hold's target
+-- speed/altitude from its RTE LEGS line, small for the FMC's predictions,
+-- large for constraints (FCOM p.1415 (11.43.27)'s figure: 272/19000
+-- small; FMSPG p.158's 262/FL390); FMSPG p.161 (3.4-32), p.223: dashes
+-- without a target altitude when the predicted altitude at the fix is
+-- undefined or not the cruise altitude ("the cruise altitude": the
+-- predictions' cruise, after their T/C and before their T/D, within 500
+-- ft of CRZ ALT, as B747.68.pred_model.lua's cruise starts within 500 ft
+-- at the present altitude: an estimate). The constraint large as before,
+-- the predictions small as on the hold's LEGS line
+-- (B747_cdu_legs_spd_alt: the speed the FMC's there, no holding speed of
+-- its own: estimate; FMSPG p.158's 262 is BEST SPEED's, FCOM p.1415's 272
+-- is not). Before, "---/-----" without a constraint, no predictions
+local function spd_alt(i, l)
+  local cons, pt = B747_cdu_legs_spd_alt(B747_fmc_route, route(), i)
+  if cons then return cons, pt end
+  local pred, making = shown_preds()
+  local p = pred and pred.pts[i]
+  local crz = crz_alt()
+  local cruise = p ~= nil and crz ~= nil and math.abs(p.h - crz) <= 500
+    and not (pred.tc and p.x < pred.tc) and not (pred.td and p.x > pred.td)
+  if making or not (pt and cruise) then return "---/-----", nil end
+  return "", pt
+end
 local FIX_LABEL = {HM = " FIX", HA = " HOLD AT", HF = " PROC HOLD"}
 
 fmsPages["RTEHOLD"]=createPage("RTEHOLD")
@@ -288,7 +312,7 @@ fmsPages["RTEHOLD"].getPage=function(self,pgNo,fmsID)
   local time = l.time and string.format("%.1f", l.time) or "-.-"
   local dist = l.dist and string.format("%.1f", l.dist) or "--.-"
   lines[2] = BLANK
-  lines[3] = lr(l.fix.ident, R.constraint_text(l, trans_alt()) or "---/-----")
+  lines[3] = lr(l.fix.ident, (spd_alt(i, l)))
   lines[4] = BLANK
   -- (CDU-4) FIX ETA, HOLD AVAIL and BEST SPEED, dashes without them
   local best = best_speed(l)
@@ -306,7 +330,7 @@ end
 fmsPages["RTEHOLD"].getSmallPage=function(self,pgNo,fmsID)
   local n = math.max(1, #R.holds(route()))
   local lines = {string.format("%23s ", pgNo .. "/" .. n)}
-  local _, l = hold_of(pgNo)
+  local i, l = hold_of(pgNo)
   if not l then
     for k = 2, 13 do lines[k] = BLANK end
     return lines
@@ -314,7 +338,9 @@ fmsPages["RTEHOLD"].getSmallPage=function(self,pgNo,fmsID)
   local time = l.time and string.format("%.1f", l.time) or "-.-"
   local dist = l.dist and string.format("%.1f", l.dist) or "--.-"
   lines[2] = lr(FIX_LABEL[l.pt] or " FIX", "SPD/TGT ALT")
-  lines[3] = BLANK
+  -- (MOD audit 1-4) the predictions in small font
+  local _, pt = spd_alt(i, l)
+  lines[3] = pt or BLANK
   lines[4] = lr(" QUAD/RADIAL", "FIX ETA")
   lines[5] = lr("", "Z")
   lines[6] = lr(" INBD CRS/DIR", "EFC TIME")

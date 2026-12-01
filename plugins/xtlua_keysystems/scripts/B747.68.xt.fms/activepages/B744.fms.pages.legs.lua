@@ -358,6 +358,18 @@ local function pred_text(st, r, i)
   end
   return string.rep(" ", 24 - #spd - 1 - #alt) .. spd .. "/" .. alt
 end
+-- (2026-12-01, MOD audit 1-4) the RTE HOLD page's SPD/TGT ALT
+-- (B744.fms.pages.hold.lua; FCOM p.1418 (11.43.30) item 7: the target
+-- speed/altitude from the RTE LEGS page): leg i's constraint (large, its
+-- place as on its LEGS line) and its prediction (small: pred_text), each
+-- nil without one
+function B747_cdu_legs_spd_alt(st, r, i)
+  local l = r.legs[i]
+  if not l then return nil, nil end
+  local cons = R.constraint_text(l, fl_above(st, r, i))
+  if cons and l.spd and not (l.alt or l.step) then cons = cons .. string.rep(" ", PRED_ALT_W) end
+  return cons, pred_text(st, r, i)
+end
 
 local function legs_small(st, pgNo, hold_at, fmsID)
   local r = R.shown(st)
