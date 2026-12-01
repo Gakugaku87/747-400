@@ -353,7 +353,10 @@ fmsPages["RTEHOLD"].getSmallPage=function(self,pgNo,fmsID)
   lines[6] = lr(" INBD CRS/DIR", "EFC TIME")
   lines[7] = lr("", "Z")
   lines[8] = lr(" LEG TIME", "HOLD AVAIL")
-  lines[9] = pad(string.rep(" ", #time) .. " MIN")
+  -- (2026-12-01, MOD audit group 6) MIN right after the time ("1.5MIN":
+  -- FCOM p.1415's and p.1417's figures, FMSPG p.158); before, a space
+  -- between
+  lines[9] = pad(string.rep(" ", #time) .. "MIN")
   lines[10] = lr(" LEG DIST", "BEST SPEED")
   lines[11] = lr(string.rep(" ", #dist) .. "NM", "KT")
   lines[12] = BLANK

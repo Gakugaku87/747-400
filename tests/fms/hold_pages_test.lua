@@ -111,7 +111,9 @@ T.equal(small(5), lr("", "Z"), "its Z small (FCOM p.1415)")
 T.equal(line(7), lr("007`/R TURN", "---- "), "inbound the leg's course into BRAVO (north: 007 magnetic), right turns (FMSPG p.160); EFC dashes")
 T.equal(small(7), lr("", "Z"), "its Z")
 T.equal(line(9), lr("1.0", "-+--"), "LEG TIME 1.0 (no altitude above 14,000 ft: FMSPG p.222)")
-T.equal(small(9), "    MIN                 ", "MIN")
+-- (2026-12-01, MOD audit group 6) MIN right after the time, columns 4-6
+-- ("1.5MIN": FCOM p.1415, p.1417; FMSPG p.158); before, 5-7
+T.equal(small(9), "   MIN                  ", "MIN in columns 4-6 after 1.0")
 T.equal(line(11), lr("--.-", "---  "), "LEG DIST dashes; BEST SPEED dashes")
 T.equal(small(11), lr("    NM", "KT"), "NM, KT small (FCOM p.1415)")
 T.equal(line(13), "<ERASE                  ", "ERASE on the modification; no EXIT HOLD (not the active leg)")
