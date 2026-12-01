@@ -215,8 +215,13 @@ local function vnav_6r(pg)
   return p or ""
 end
 local function vnav_6l(other)
-  -- (step 9h4a) the engine-out modification too
-  if B747_fmc_route.mod or B747_fms_eo().mod then
+  -- (step 9h4a) the engine-out modification too; (2026-12-01, the MOD
+  -- audit 2-2) RTA's too (RTA PROGRESS's FIX or time to EXEC): FCOM p.1354
+  -- (11.42.10) item 3, the CRZ page's RTA PROGRESS with no modification
+  -- pending, ERASE with one; FMSPG p.132 (3.4-3) 6L. The CLB and DES
+  -- pages' as the other modifications' (estimate: the sources do not say
+  -- for RTA). Before, <RTA PROGRESS stayed
+  if B747_fmc_route.mod or B747_fms_eo().mod or B747_fms_rta().mod then
     fmsFunctionsDefs["VNAV"]["L6"] = {"rteerase", ""}
     return "<ERASE"
   end

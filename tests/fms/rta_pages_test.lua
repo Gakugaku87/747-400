@@ -183,6 +183,25 @@ key("func_key/next_pg")
 T.check(line(13):find("^<RTA PROGRESS"), "the CRZ page's 6L <RTA PROGRESS: " .. line(13))
 key("ls_key/L6")
 T.check(line(1):find("RTA PROGRESS") and small(1):find("3/3"), "6L: RTA PROGRESS 3/3")
+-- (2026-12-01, the MOD audit 2-2) an RTA modification pending: the CRZ
+-- page's 6L <ERASE (FCOM p.1354 (11.42.10) item 3; before, <RTA PROGRESS
+-- stayed), the CLB and DES pages' too (estimate); its push erases it,
+-- <RTA PROGRESS again
+enter("DELTA", "L1")
+T.check(s.mod ~= nil and s.mod.fix == "DELTA", "DELTA: an RTA modification")
+key("func_key/des")
+key("func_key/next_pg")
+T.check(line(1):find("CRZ") and line(13):find("^<ERASE"), "the CRZ page's 6L <ERASE: " .. line(13))
+key("func_key/prev_pg")
+T.check(line(1):find("CLB") and line(13):find("^<ERASE"), "the CLB page's 6L <ERASE: " .. line(13))
+key("func_key/next_pg")
+key("func_key/next_pg")
+T.check(line(1):find("DES") and line(13):find("^<ERASE"), "the DES page's 6L <ERASE (over <OFFPATH DES): " .. line(13))
+key("func_key/prev_pg")
+key("ls_key/L6")
+T.check(s.mod == nil and line(13):find("^<RTA PROGRESS"), "ERASE: the RTA modification gone, <RTA PROGRESS: " .. line(13))
+key("ls_key/L6")
+T.check(line(1):find("RTA PROGRESS") and not line(1):find("MOD"), "RTA PROGRESS, no MOD: " .. line(1))
 
 -- ENG OUT active: blank, no entries (FCOM p.1269, p.1384); its execution
 -- ends an active RTA
