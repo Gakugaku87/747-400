@@ -99,6 +99,8 @@ T.equal(small(6):gsub("%s+$", ""), " UPLINK", "and over <RTE DATA (FMSPG p.369)"
 -- RTE DATA's LOAD>: the modification (FCOM p.1363-1364)
 key("ls_key/L3")
 T.check(line(1):find("ACT RTE 1 DATA"), "RTE DATA: " .. line(1))
+-- (2026-12-01, MOD audit group 6) the title in FCOM's columns 3-16
+T.equal(line(1), "  ACT RTE 1 DATA        ", "ACT RTE 1 DATA in columns 3-16 (FCOM p.1361)")
 T.equal(line(13), "<LEGS              LOAD>", "<LEGS and LOAD>")
 T.equal(small(12):gsub("^%s+", ""), "WIND DATA", "WIND DATA over it")
 key("ls_key/R6")

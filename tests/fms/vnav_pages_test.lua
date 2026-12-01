@@ -146,6 +146,9 @@ T.check(line(1):find("ECON CRZ") and line(5):find("^%." .. m3(crz)), "<ECON: ECO
 -- DES: ECON .Mach/CAS, SEL, <ECON
 vnav(3)
 T.check(line(1):find("ECON DES"), "DES: ECON DES: " .. line(1))
+-- (2026-12-01, MOD audit group 6) the title's last character at column 16
+-- (FCOM p.1390's ACT ECON DES in 5-16)
+T.equal(line(1), "        ECON DES        ", "ECON DES ending at column 16 (FCOM p.1390)")
 T.check(line(5):find("^%." .. m3(desMach) .. "/" .. k3(desCas)), "ECON SPD ." .. m3(desMach) .. "/" .. k3(desCas) .. ": " .. line(5))
 type_in(".800/300")
 key("ls_key/L2")

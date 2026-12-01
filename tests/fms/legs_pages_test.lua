@@ -166,8 +166,11 @@ key("func_key/legs")
 key("ls_key/R6")
 key("key/execute")
 T.check(line(1):find("ACT RTE 1 LEGS"), "ACT RTE 1 LEGS: " .. line(1))
+-- (2026-12-01, MOD audit group 6) the titles in FCOM's columns 3-16
+T.equal(line(1), "  ACT RTE 1 LEGS        ", "ACT RTE 1 LEGS in columns 3-16 (FCOM p.1330)")
 enter("CHARL", "L1")
 T.check(line(1):find("MOD RTE 1 LEGS"), "DIRECT TO CHARL: MOD RTE 1 LEGS (FMSPG p.142): " .. line(1))
+T.equal(line(1), "  MOD RTE 1 LEGS        ", "MOD RTE 1 LEGS in columns 3-16 (FCOM p.1333)")
 T.check(rt:get("laminar/B747/fms/exec_light_pilot") == 1 and rt:get("laminar/B747/fms/exec_light_copilot") == 1,
     "the EXEC lights on with a modification (FCOM p.1238)")
 T.equal(line(3), "CHARL      /FL220AFL240B", "CHARL the active waypoint")

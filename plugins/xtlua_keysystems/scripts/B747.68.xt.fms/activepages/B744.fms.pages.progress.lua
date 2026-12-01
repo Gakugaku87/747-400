@@ -1,19 +1,23 @@
 -- the title: the FMC's flight number from the RTE page (FCOM p.1371;
--- 6-1/6-2 step 3c)
+-- 6-1/6-2 step 3c). (2026-12-01, MOD audit group 6) in FCOM's columns
+-- (B747_cdu_model.title: "  TBC12345 PROGRESS 1/3 ", FCOM p.1371, p.1374,
+-- p.1377, p.1380; FMSPG p.146's "NW73" from column 4 the same); before,
+-- the flight number right-aligned in columns 1-8 (TBC12345 PROGRESS 1-17)
 local function progress_title()
   local fltno=string.gsub(fmsModules["data"]["fltno"],"%s+$","")
-  if fltno=="" or string.find(fltno,"^%-+$") then return "        PROGRESS        " end
-  return string.format("%-24s",string.format("%8s PROGRESS",fltno))
+  if fltno=="" or string.find(fltno,"^%-+$") then return B747_cdu_model.title("PROGRESS") end
+  return B747_cdu_model.title(fltno.." PROGRESS")
 end
 -- (6-1/6-2 step 9h5a) the pages: the 109's three with RTA PROGRESS 3/3,
 -- the 570's two (FCOM p.1375's PROGRESS 1/2: no RTA)
 local function prog_pages() return B747DR_fms_engine_type == 1 and 2 or 3 end
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - string.len(l) - string.len(r))) .. r end
--- a title centred in the 22 columns before the page number (as the other
--- pages': s158's 24 ran ACT RTA PROGRESS into 3/3)
+-- RTA PROGRESS's title: (2026-12-01, MOD audit group 6) in FCOM's columns
+-- ("  ACT RTA PROGRESS", 3-18: FCOM p.1383; B747_cdu_model.title); before,
+-- centred in the 22 columns before the page number (4-19; s158's 24 had
+-- run ACT RTA PROGRESS into 3/3)
 local function centre(t)
-  local pad = math.floor((22 - string.len(t)) / 2)
-  return string.rep(" ", pad) .. t .. string.rep(" ", 24 - pad - string.len(t))
+  return B747_cdu_model.title(t)
 end
 -- (step 9h5a) RTA PROGRESS (FCOM p.1383-1385; FMSPG p.3.4-52~55; before,
 -- fixed text): ACT, MOD or no word in the title; 1L FIX (boxes with a

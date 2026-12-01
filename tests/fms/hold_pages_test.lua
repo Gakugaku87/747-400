@@ -112,6 +112,8 @@ T.equal(line(13), "<ERASE                  ", "ERASE on the modification; no EXI
 T.check(rt:get("laminar/B747/fms/exec_light_pilot") == 1, "the EXEC light")
 key("key/execute")
 T.check(line(1):find("ACT RTE 1 HOLD"), "EXEC: ACT RTE 1 HOLD: " .. line(1))
+-- (2026-12-01, MOD audit group 6) the title in FCOM's columns 3-16
+T.equal(line(1), "  ACT RTE 1 HOLD        ", "ACT RTE 1 HOLD in columns 3-16 (FCOM p.1417)")
 T.equal(line(13), "<NEXT HOLD              ", "NEXT HOLD")
 local plan = xpfms()
 T.check(plan:find("\n11 BRAVO Z1 [^\n]*\n11 BRAVO DRCT [^\n]*\n28 ~ DRCT "), "X-Plane's plan: BRAVO, the hold at BRAVO, its racetrack")

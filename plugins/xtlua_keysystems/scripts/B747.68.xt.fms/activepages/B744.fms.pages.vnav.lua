@@ -105,12 +105,14 @@ function B747_fms_crz_step(perf, isaDev, gw, optFt)
   end
   return s
 end
--- a page title centred in the room left of the page number, ACT if active,
--- MOD if modified (step 9d2b: its 6R's modification to execute)
+-- a page title, ACT if active, MOD if modified (step 9d2b: its 6R's
+-- modification to execute). (2026-12-01, MOD audit group 6) in FCOM's
+-- columns (B747_cdu_model.title: "   ACT 250KT CLB" p.1327, "    ACT ECON
+-- CRZ" p.1347, "  ACT E/O LRC CRZ" p.1351, "    ACT ECON DES" p.1390);
+-- before, centred in the 22 columns left of the page number (one column
+-- right of the figures'; E/O CLB and RTA CRZ the same)
 local function vnav_title(text, active, mod)
-  local s = (mod and "MOD " or active and "ACT " or "") .. text
-  local pad = math.max(0, math.floor((22 - string.len(s)) / 2))
-  return string.rep(" ", pad) .. s .. string.rep(" ", math.max(0, 24 - pad - string.len(s)))
+  return B747_cdu_model.title((mod and "MOD " or active and "ACT " or "") .. text)
 end
 -- the title's speed: ECON, LRC, or the selected XXXKT, or M.XXX once at it
 local function spd_title(mode, cas, mach)

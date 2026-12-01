@@ -91,8 +91,10 @@ fmsPages["RTEDATA"].getPage = function(self, pgNo, fmsID)
     six = lr(st.mod and "<ERASE" or "<LEGS", (r6 == "SEND" or r6 == "LOAD") and (r6 .. ">") or r6)
     if r6 == "LOAD" then dashes = "--------------          " end
   end
+  -- (2026-12-01, MOD audit group 6) the title in FCOM's columns ("  ACT
+  -- RTE 1 DATA": FCOM p.1361, p.1362; B747_cdu_model.title); before, 6-19
   return {
-    string.format("%-24s", string.format("     %s RTE %d DATA", st.mod and "MOD" or "ACT", st.num)),
+    B747_cdu_model.title(string.format("%s RTE %d DATA", st.mod and "MOD" or "ACT", st.num)),
     BLANK, large[1], BLANK, large[2], BLANK, large[3], BLANK, large[4], BLANK, large[5],
     dashes,
     six

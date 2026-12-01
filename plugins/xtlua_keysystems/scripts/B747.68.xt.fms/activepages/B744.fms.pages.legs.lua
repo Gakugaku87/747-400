@@ -100,10 +100,13 @@ local function ctr_to_page(st, pgNo)
   if i then set_ctr(st, r, i) end
 end
 
+-- (2026-12-01, MOD audit group 6) the title in FCOM's columns
+-- (B747_cdu_model.title: "  ACT RTE 1 LEGS", FCOM p.1330, p.1333, p.1414;
+-- FMSPG p.125); before, centred in 24 (6-19)
 local function title(st)
   local s = R.status(st)
   local t = (s ~= "" and (s .. " ") or "") .. "RTE " .. st.num .. " LEGS"
-  return pad(string.rep(" ", math.floor((24 - #t) / 2)) .. t)
+  return B747_cdu_model.title(t)
 end
 
 -- the airplane's position (the active waypoint's leg)

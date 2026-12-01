@@ -293,7 +293,10 @@ end
 fmsPages["RTEHOLD"].getPage=function(self,pgNo,fmsID)
   local s = R.status(B747_fmc_route)
   local t = (s ~= "" and (s .. " ") or "") .. "RTE " .. B747_fmc_route.num .. " HOLD"
-  local lines = {pad(string.rep(" ", math.floor((24 - #t) / 2)) .. t)}
+  -- (2026-12-01, MOD audit group 6) the title in FCOM's columns ("  ACT
+  -- RTE 1 HOLD": FCOM p.1415, p.1417; FMSPG p.158; B747_cdu_model.title);
+  -- before, centred in 24 (6-19)
+  local lines = {B747_cdu_model.title(t)}
   local i, l = hold_of(pgNo)
   if not l then
     -- no hold left (exited, deleted): RTE LEGS HOLD AT, as the HOLD key
