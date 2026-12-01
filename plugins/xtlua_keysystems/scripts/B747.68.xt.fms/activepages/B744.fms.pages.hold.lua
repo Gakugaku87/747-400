@@ -414,11 +414,27 @@ function fmsFunctions.holdefc(fmsO, value)
   B747_fmc_route_entry(fmsO, R.hold_efc(B747_fmc_route, i, sp))
 end
 -- 6L: <NEXT HOLD, RTE LEGS HOLD AT for another hold (FCOM p.1418); ERASE
--- on a modification
+-- on a modification. (2026-12-01, MOD audit 1-7) ERASE erases every
+-- pending modification as the other pages' ERASE (rteerase: the route's,
+-- the VNAV pages', ENG OUT's and RTA's; FMSPG p.160 (3.4-31): "deletes any
+-- vertical and/or lateral modifications that are pending"), then the hold
+-- shown, or the RTE LEGS page when that hold went with the modification
+-- (FMSPG p.160; FCOM p.1418 item 6: NEXT HOLD then). Before, the route's
+-- modification alone: an ENG OUT one stayed with the EXEC light on
 function fmsFunctions.holdnext(fmsO, value)
   if B747_fmc_route.mod then
-    R.erase(B747_fmc_route)
-    B747_fmc_route_changed()
+    local _, l = hold_of(fmsO.pgNo)
+    local key = l and (l.orig or l)
+    fmsFunctions.rteerase(fmsO, value)
+    local r = route()
+    for k, j in ipairs(R.holds(r)) do
+      local h = r.legs[j]
+      if key and (h.orig or h) == key then
+        fmsO.targetCustomFMC, fmsO.targetPage, fmsO.targetpgNo = true, "RTEHOLD", k
+        return
+      end
+    end
+    B747_cdu_legs_page(fmsO)
     return
   end
   fmsO.targetCustomFMC, fmsO.targetPage, fmsO.targetpgNo = true, "LEGSHOLD", 1

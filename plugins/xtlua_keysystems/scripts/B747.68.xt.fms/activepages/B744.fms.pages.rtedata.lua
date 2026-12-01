@@ -121,12 +121,15 @@ end
 -- LEGS: the active route's LEGS pages (6R on the 109, 6L on the 570);
 -- (step 12h2) 6L ERASE on the wind uplink's modification, 6R the
 -- datalink's SEND and LOAD; (2026-12-01, MOD audit 1-1) 6L ERASE on any
--- modification, on the 109 too (ATA34_2 p.578)
+-- modification, on the 109 too (ATA34_2 p.578); (2026-12-01, MOD audit
+-- 1-7) erasing every pending modification as the other pages' ERASE
+-- (rteerase: the route's, the VNAV pages', ENG OUT's and RTA's; ATA34_2
+-- p.553 (34-61 p.127), FMSPG p.132 (3.4-3), p.182 (3.4-53): all pending
+-- modifications); before, the route's alone
 function fmsFunctions.rtedatalegs(fmsO, value)
   local dl = is570() and B747_fms_datalink()
   if value == "L" and B747_fmc_route.mod then
-    B747_route_model.erase(B747_fmc_route)
-    B747_fmc_route_changed()
+    fmsFunctions.rteerase(fmsO, value)
     return
   end
   if dl and value == "R" then
