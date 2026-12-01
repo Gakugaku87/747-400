@@ -6590,6 +6590,11 @@ function waypoint_eta_display()
 		  B747DR_waypoint_ata = B747DR_ND_waypoint_eta
 		  B747DR_last_waypoint = B747DR_ND_current_waypoint
 		  B747DR_last_waypoint_fuel=simDR_fueL_tank_weight_total_kg
+		  -- (2026-12-01, the MOD audit 2-8) its altitude then and whether
+		  -- the FMC was in the descent (PROGRESS 1's LAST ALT: FCOM p.1371
+		  -- (11.42.27); its flight level by the transition level then)
+		  B747DR_last_waypoint_alt=simDR_pressureAlt1
+		  B747DR_last_waypoint_des=B747_fms_vnav_phase()=="DES"
 		end
 		B747DR_ND_current_waypoint = fms_current_waypoint
 		B747DR_ND_waypoint_distance = string.format("%5.1f".."nm", fms_distance_to_waypoint)

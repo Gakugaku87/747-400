@@ -528,10 +528,25 @@ fmsPages["PROGRESS"].getSmallPage=function(self,pgNo,fmsID)
     -- TO line's titles); none: blank
     local toPart=(toText=="" and "") or (toText=="LEVEL AT" and toText) or "TO "..toText
     local label=progSpdLabel..string.rep(" ",math.max(1,24-#progSpdLabel-#toPart))..toPart
+    -- (2026-12-01, the MOD audit 2-8) LAST's ALT: the altitude where it was
+    -- passed (B747.68.xt.fms.lua's waypoint_eta_display), in columns 8-12
+    -- (FCOM p.1371 (11.42.27)'s figure: "CYN    FL244 1332Z  53.8"; p.1374
+    -- (11.42.30) and the text: "last waypoint identifier and altitude
+    -- (ALT)"), FLXXX above the transition altitude (the descent's
+    -- transition level when passed in the descent, as the LEGS pages'),
+    -- else feet to the nearest 10 (estimate, as RTA PROGRESS's ALT/ETA);
+    -- blank before a waypoint is passed. Before, no altitude
+    local last=B747DR_last_waypoint
+    local altText=""
+    local ft=B747DR_last_waypoint_alt
+    if type(ft)=="number" and type(last)=="string" and last~="" and last~="-----" then
+      local ta=(B747DR_last_waypoint_des and B747_fms_trans_lvl and B747_fms_trans_lvl()) or tonumber(fmsModules["data"]["transalt"]) or 18000
+      altText=B747_cdu_model.format_alt(math.floor(ft/10+0.5)*10,ta)
+    end
     return {
 string.format("                    1/%d ", prog_pages()),
 " LAST   ALT   ATA   FUEL",
-string.format("%-5s", B747DR_last_waypoint).."        "..string.sub(B747DR_waypoint_ata,1,4).."z "..fuel_ata ,
+string.format("%-5s  %5s %sz %s", last, altText, string.sub(B747DR_waypoint_ata,1,4), fuel_ata),
 " TO      DTG  ETA       ",
 "                 Z      ",
 " NEXT                   ",
