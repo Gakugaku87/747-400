@@ -159,6 +159,20 @@ T.check(small(8):find("^ DEST"), "the page left: DEST again (FMSPG p.251)")
 key("func_key/prog", "fmsR")
 T.check(small(10, "fmsR"):find("^ IRS R"), "the right CDU: IRS R")
 T.check(line(5, "fmsR"):find("^ALPHA"), "its TO still ALPHA (its own IRU)")
+-- (2026-12-01, MOD audit 3-2) an IRS LEGS change pending: IRS PROGRESS's
+-- TO the active route's, only 4L MOD (FMSPG p.250 (5-13)); before, TO
+-- the modification's first waypoint
+key("func_key/legs")
+for _ = 1, 3 do key("key/clear") end
+enter(second, "L1")
+T.check(line(1):find("MOD IRS LEGS") and line(3):find("^" .. second), "direct to " .. second .. " pending: MOD IRS LEGS: " .. line(3))
+key("func_key/prog")
+T.check(line(5):find("^N35E140%s+%d+NM"), "TO: still the active N35E140 (before: " .. second .. "): " .. line(5))
+T.check(small(8):find("^ MOD"), "4L MOD (FMSPG p.250): " .. small(8))
+T.check(line(9):find("^ZZBB%s+%d+NM"), "the destination along the modification: " .. line(9))
+key("func_key/legs")
+key("ls_key/L6")
+T.check(line(1):find("ACT IRS LEGS") and line(3):find("^N35E140"), "<ERASE: ACT IRS LEGS, N35E140 again")
 
 -- (6-1/6-2 step 11e3) NAV RAD: ALTN NAV RADIO (FCOM p.1427-1428; FMSPG
 -- p.252-254): an entry tunes the left CDU's side at once (FCOM p.1422);

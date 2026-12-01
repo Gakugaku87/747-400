@@ -134,6 +134,38 @@ T.check(s.alt == nil, "a route change: the alternate gone (FMSPG p.251)")
 T.equal(M.progress(s, here).dest.title, "MOD", "MOD with a modification (FMSPG p.250)")
 M.erase(s)
 T.equal(M.progress(s, here).dest.title, "DEST", "ERASE: DEST again")
+-- (2026-12-01, MOD audit 3-2) a modification pending: TO, NEXT, XTK
+-- ERROR and DTK the active route's, only 4L MOD with the modification's
+-- distance (FMSPG p.250-251 (5-13, 5-14); FCOM p.1425-1426). Before, all
+-- the modification's: a direct to CCC pending made TO CCC, NEXT DDD and
+-- XTK the new leg's
+M.enter(s, 1, "CCC", nil, here)
+T.check(s.mod and idents(s.mod) == "CCC,DDD", "MOD IRS LEGS: direct to CCC from here")
+pp = M.progress(s, here)
+T.equal(pp.to.ident, "AAA", "TO: still the active route's AAA (before: CCC)")
+T.near(pp.to.dtg, 6.0, 0.05, "its DTG the active leg's")
+T.equal(pp.next and pp.next.ident, "BBB", "NEXT: the active route's BBB (before: DDD)")
+T.check(pp.xtk > 2.4 and pp.xtk < 2.5, "XTK ERROR: off the active leg, 2.46 nm right (before: 0): " .. pp.xtk)
+T.near(pp.dtk, 0, 0.01, "DTK: the active leg's north")
+T.equal(pp.dest.title, "MOD", "4L MOD (FMSPG p.250)")
+T.near(pp.dest.dtg, M.distance(here, C) + M.distance(C, Dd) + M.distance(Dd, route.dest), 0.2,
+    "4L's distance along the modification: direct to CCC, DDD, DST")
+-- an enroute alternate: a waypoint of the active route (FMSPG p.251), its
+-- distance along the active route; BBB not in the modification
+T.equal(M.set_alternate(s, "BBB", nil), nil, "BBB on 4L")
+pp = M.progress(s, here)
+T.equal(pp.dest.title, "ENROUTE WPT", "BBB: ENROUTE WPT (before: not in the modification, INVALID ENTRY)")
+T.near(pp.dest.dtg, 6 + M.distance(A, B), 0.2, "along the active route to BBB")
+M.erase(s)
+-- the active route without a leg, a modification with one: 4L's MOD only
+do
+    local e = M.new()
+    e.dest = {ident = "DST", lat = 37.0, lon = 141.5}
+    T.equal(M.enter(e, 1, "N3600.0E14030.0", R.parse_latlon("N3600.0E14030.0"), here), nil, "a waypoint on an empty route")
+    local p = M.progress(e, here)
+    T.check(p.to == nil and p.next == nil and p.xtk == nil, "no active leg: no TO, NEXT, XTK")
+    T.equal(p.dest and p.dest.title, "MOD", "4L MOD along the modification")
+end
 -- an enroute alternate passed: DEST again
 M.set_alternate(s, "AAA", nil)
 M.sequence(s, {lat = 35.01, lon = 140.0}, 5000)
