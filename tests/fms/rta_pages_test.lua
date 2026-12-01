@@ -203,6 +203,63 @@ T.check(s.mod == nil and line(13):find("^<RTA PROGRESS"), "ERASE: the RTA modifi
 key("ls_key/L6")
 T.check(line(1):find("RTA PROGRESS") and not line(1):find("MOD"), "RTA PROGRESS, no MOD: " .. line(1))
 
+-- (2026-12-01, the MOD audit 2-7) ALT/ETA with a route modification: its
+-- own predictions at the FIX on it (an estimate, as PROGRESS's MOD line:
+-- FCOM p.1372 (11.42.28); FCOM p.1383 (11.42.39) the FIX in the active or
+-- pending active route). Before, the active route's index alone: DELTA on
+-- both routes the active route's value, CHARL only on the modification
+-- blank
+local function alt_eta(p)
+    local _, h, mi, frac = fms.ns.get_ETA_for_Distance(0, p.t)
+    local ta = tonumber(fms.ns.fmsModules.data["transalt"]) or 18000
+    local alt = p.h >= ta - 1 and string.format("FL%03d", math.floor(p.h / 100 + 0.5))
+        or string.format("%d", math.floor(p.h / 10 + 0.5) * 10)
+    return string.format("%s/%02d%02d.%dz", alt, h, mi, math.min(9, math.floor(frac * 10)))
+end
+local function ends(text, tail) return text:sub(-#tail) == tail end
+local st = fms.ns.B747_fmc_route
+enter("DELTA", "L1")
+enter("1740", "R1")
+key("key/execute")
+frames(11)
+key("func_key/prog")
+key("func_key/prev_pg")
+local ai = fms.ns.B747_fms_rta_leg("DELTA")
+local actP = fms.ns.B747_fms_preds().pts[ai]
+T.check(s.active and s.active.fix == "DELTA" and ends(line(5), alt_eta(actP)), "ACT: DELTA's ALT/ETA the active route's " .. alt_eta(actP) .. ": " .. line(5))
+key("func_key/legs")
+enter("DELTA", "L1")             -- DIRECT TO DELTA
+frames(0.5)
+T.check(st.mod ~= nil and st.mod.legs[1].fix.ident == "DELTA", "DIRECT TO DELTA: a route modification")
+key("func_key/prog")
+key("func_key/prev_pg")
+local mp = fms.ns.B747_fms_mod_preds()
+local modP = mp and mp.pts[fms.ns.B747_fms_rta_leg("DELTA", st.mod)]
+T.check(modP and modP.t < actP.t - 60, string.format("the modification's DELTA earlier (%.0f s; the active route's %.0f s)", modP and modP.t or -1, actP.t))
+T.check(modP and ends(line(5), alt_eta(modP)) and not ends(line(5), alt_eta(actP)),
+    "ALT/ETA the modification's " .. (modP and alt_eta(modP) or "?") .. " (before, the active route's " .. alt_eta(actP) .. "): " .. line(5))
+key("ls_key/L6")                 -- ERASE
+T.check(st.mod == nil and s.active and s.active.fix == "DELTA" and ends(line(5), alt_eta(fms.ns.B747_fms_preds().pts[ai])),
+    "ERASE: the active route's ALT/ETA again: " .. line(5))
+-- a FIX on the modification only: DIRECT TO CHARL (not on the active
+-- route), CHARL as the RTA's FIX: its ALT/ETA (before, blank)
+key("func_key/legs")
+enter("CHARL", "L1")
+frames(0.5)
+T.check(st.mod ~= nil and st.mod.legs[1].fix.ident == "CHARL" and fms.ns.B747_fms_rta_leg("CHARL") == nil,
+    "DIRECT TO CHARL: on the modification, not on the active route")
+key("func_key/prog")
+key("func_key/prev_pg")
+enter("CHARL", "L1")
+mp = fms.ns.B747_fms_mod_preds()
+local cP = mp and mp.pts[fms.ns.B747_fms_rta_leg("CHARL", st.mod)]
+T.check(s.mod and s.mod.fix == "CHARL" and line(3):find("^CHARL"), "CHARL: the RTA's modification: " .. line(3))
+T.check(cP and ends(line(5), alt_eta(cP)), "its ALT/ETA the modification's " .. (cP and alt_eta(cP) or "?") .. " (before, blank): " .. line(5))
+key("ls_key/L6")                 -- ERASE: the route's and RTA's modifications
+T.check(st.mod == nil and s.mod == nil and s.active and s.active.fix == "DELTA", "ERASE: both modifications gone, DELTA's RTA active")
+delete("L1")
+T.check(s.active == nil, "DELETE on the FIX: ended")
+
 -- ENG OUT active: blank, no entries (FCOM p.1269, p.1384); its execution
 -- ends an active RTA
 enter("DELTA", "L1")

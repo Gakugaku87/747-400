@@ -1499,9 +1499,11 @@ function B747_fms_rta_in_route(fix)
   end
   return false
 end
--- the FIX's leg in the active route ahead (the predictions' index), or nil
-function B747_fms_rta_leg(fix)
-  for i, l in ipairs(B747_fmc_route.rte.legs) do
+-- the FIX's leg in the active route ahead (the predictions' index), or nil;
+-- (2026-12-01, the MOD audit 2-7) in route `rt` when given (the
+-- modification's, for its own predictions: RTA PROGRESS's ALT/ETA)
+function B747_fms_rta_leg(fix, rt)
+  for i, l in ipairs((rt or B747_fmc_route.rte).legs) do
     if l.fix and l.fix.ident == fix then return i end
   end
   return nil

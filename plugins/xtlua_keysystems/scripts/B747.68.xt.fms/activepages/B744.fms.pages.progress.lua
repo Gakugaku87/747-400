@@ -18,7 +18,8 @@ end
 -- (step 9h5a) RTA PROGRESS (FCOM p.1383-1385; FMSPG p.3.4-52~55; before,
 -- fixed text): ACT, MOD or no word in the title; 1L FIX (boxes with a
 -- route, blank with ENG OUT), 1R RTA (boxes after the FIX, its title
--- then), 2R ALT/ETA (the predictions' at the FIX in the active route),
+-- then), 2R ALT/ETA (the predictions' at the FIX in the active route; the
+-- route's modification's with one: 2026-12-01, 2-7),
 -- 5L MAX SPD (.880 small by default; 2026-12-01, the MOD audit 2-6: FCOM
 -- p.1383 (11.42.39)'s figure has it on the line above the dashes, item 3
 -- at the fifth key, FMSPG p.181 "5L MAX SPD"; before, 3L), 6L <ERASE with
@@ -40,10 +41,21 @@ local function rta_page(small)
   L[3] = lr(r and r.fix or ((avail and route) and "*****" or ""),
     r and (r.time and R.time_text(r.time, r.suffix) or "*******") or "")
   -- ALT/ETA: the predictions' altitude (FL at or above the transition
-  -- altitude) and ETA (a tenth of a minute) at the FIX
+  -- altitude) and ETA (a tenth of a minute) at the FIX. (2026-12-01, the
+  -- MOD audit 2-7) with a modification of the active route, its own
+  -- predictions at the FIX on it (B747_fms_mod_preds; blank while they are
+  -- being made): FCOM p.1383 (11.42.39) the FIX a waypoint "in the active
+  -- or pending active route", p.1384 ALT/ETA "predicted altitude and ETA
+  -- at RTA fix"; the modified route's as PROGRESS's MOD line (FCOM p.1372
+  -- (11.42.28)) is an estimate. Before, the active route's index alone: a
+  -- FIX only on the modification blank, one on both the active route's
   local altEta = ""
   local pred = B747_fms_preds()
   local i = r and B747_fms_rta_leg(r.fix)
+  local st = B747_fmc_route
+  if r and st.active and st.mod then
+    pred, i = (B747_fms_mod_preds()), B747_fms_rta_leg(r.fix, st.mod)
+  end
   local p = (pred and i) and pred.pts[i] or nil
   if p then
     local _, h, m, frac = get_ETA_for_Distance(0, p.t)
