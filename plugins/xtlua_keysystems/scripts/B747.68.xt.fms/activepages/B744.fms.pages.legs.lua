@@ -298,7 +298,8 @@ local function legs_page(st, pgNo, defs, hold_at, fmsID)
     -- RTE DATA on the active route (FCOM p.1332; step 8d2)
     right = "RTE DATA>"
   end
-  lines[12] = d and "-------------           " or (plan and "-----------------       " or "------------------------")
+  -- (2026-12-01) INTC CRS's line: 14 dashes (FCOM p.1333's figure; before, 13)
+  lines[12] = d and "--------------          " or (plan and "-----------------       " or "------------------------")
   lines[13] = lr(left, right)
   return lines
 end
@@ -307,21 +308,30 @@ end
 -- p.1332): the speed before an altitude constraint's slash, "speed/
 -- altitude" without one (a Mach above the crossover, FL above the
 -- transition altitude); dashes in the descent's region (the arrival's
--- legs) without a descent path (no E/D); the active route as it is (none
--- on a modification), from the trajectory predictions (step 8c). (2026-11-19,
--- §170 2) The altitude after a speed constraint alone's slash (FCOM p.1332:
--- "Waypoint speed and altitude predictions display in small font", the
--- constraints large); none under a speed and altitude constraint. Before
--- (§48, no source), none under any speed constraint
+-- legs) without a descent path (no E/D); the active route as it is, from
+-- the trajectory predictions (step 8c). (2026-11-19, §170 2) The altitude
+-- after a speed constraint alone's slash (FCOM p.1332: "Waypoint speed and
+-- altitude predictions display in small font", the constraints large);
+-- none under a speed and altitude constraint. Before (§48, no source), none
+-- under any speed constraint. (2026-12-01; the user's flight) the active
+-- route's modification its own (B747_fms_mod_preds: FCOM p.1333's MOD RTE
+-- 1 LEGS with 285/ 9280), dashes while they are being made (FMSPG p.125:
+-- every line's, estimate); before, none on a modification
 local function pred_text(st, r, i)
-  local pred = B747_fms_preds()
-  if not (pred and st.active and r == st.rte) then return nil end
-  local l, p = r.legs[i], pred.pts[i]
-  if not (l and p) or l.disc or l.pending then return nil end
+  if not st.active then return nil end
+  local pred, making = nil, false
+  if r == st.rte then
+    pred = B747_fms_preds()
+  elseif r == st.mod then
+    pred, making = B747_fms_mod_preds()
+  end
+  if not (pred or making) then return nil end
+  local l, p = r.legs[i], pred and pred.pts[i]
+  if not (l and (p or making)) or l.disc or l.pending then return nil end
   if l.spd and (l.alt or l.step) then return nil end
   -- (none after the E/D: the missed approach's)
-  if pred.ed_i and i > pred.ed_i then return nil end
-  local dashes = not pred.ed and (l.proc == "STAR" or l.proc == "APPR")
+  if pred and pred.ed_i and i > pred.ed_i then return nil end
+  local dashes = making or (not pred.ed and (l.proc == "STAR" or l.proc == "APPR"))
   local spd, alt = "---", "-----"
   if not dashes then
     spd = p.machMode and string.format(".%03d", math.floor(p.mach * 1000 + 0.5)) or string.format("%3d", math.floor(p.cas + 0.5))
