@@ -199,31 +199,34 @@ local q = pred.pts[ai]
 T.check(q and math.abs(q.h - 10000) < 1, string.format("(the predicted altitude at DELTA's hold %.0f ft: CRZ ALT FL100)", q and q.h or -1))
 local legsPg, legsRow = math.ceil(ai / 5), (ai - 1) % 5 + 1
 local legsSmall = P.fmsPages["LEGS"]:getSmallPage(legsPg, "fmsL")[2 * legsRow + 1]
-T.check(legsSmall:find("%d+/%s*%d+$"), "the hold's LEGS line: its predicted speed/altitude: " .. legsSmall)
+T.check(legsSmall:find("%d+/%s*%d+ $"), "the hold's LEGS line: its predicted speed/altitude: " .. legsSmall)
 T.equal(line(3), lr("DELTA", ""), "1R: no large text (before: ---/-----)")
 T.equal(small(3), legsSmall, "1R: the LEGS line's prediction in small font (FCOM p.1418 item 7)")
 local qspd = q.machMode and string.format(".%03d", math.floor(q.mach * 1000 + 0.5)) or string.format("%3d", math.floor(q.cas + 0.5))
-T.equal(small(3), string.format("%24s", string.format("%s/%5d", qspd, math.floor(q.h / 10 + 0.5) * 10)),
-    "speed/altitude: " .. small(3))
+-- (2026-12-01, MOD audit group 6) in the LEGS field's columns: the speed
+-- in 15-17 (a Mach in 14-17), the altitude in 19-23 (FCOM p.1417's "220/
+-- 4000 "); before, right-aligned to 24
+T.equal(small(3), string.rep(" ", 13) .. string.format("%4s/%5d ", qspd, math.floor(q.h / 10 + 0.5) * 10),
+    "speed/altitude in columns 14-23: " .. small(3))
 -- the predicted altitude at the fix not the cruise altitude: dashes
 -- (FMSPG p.161)
 local h0 = q.h
 q.h = 8000
 local pg = P.fmsPages["RTEHOLD"]:getPage(1, "fmsL")
 local spg = P.fmsPages["RTEHOLD"]:getSmallPage(1, "fmsL")
-T.equal(pg[3], lr("DELTA", "---/-----"), "predicted 8,000 ft under FL100: dashes (FMSPG p.161)")
+T.equal(pg[3], lr("DELTA", " ---/----- "), "predicted 8,000 ft under FL100: dashes (FMSPG p.161), in the field's columns")
 T.equal(spg[3], string.rep(" ", 24), "none small")
 -- within 500 ft of FL100 in the cruise (an airplane level a little off
 -- CRZ ALT: the predictions' cruise there): the predictions
 q.h = 10300
 spg = P.fmsPages["RTEHOLD"]:getSmallPage(1, "fmsL")
-T.check(spg[3]:find("/10300$"), "predicted 10,300 ft in the cruise: shown: " .. spg[3])
+T.check(spg[3]:find("/10300 $"), "predicted 10,300 ft in the cruise: shown: " .. spg[3])
 q.h = h0
 -- past the predictions' T/D (the descent): dashes
 local td0 = pred.td
 pred.td = q.x - 1
 pg = P.fmsPages["RTEHOLD"]:getPage(1, "fmsL")
-T.equal(pg[3], lr("DELTA", "---/-----"), "past the T/D: dashes")
+T.equal(pg[3], lr("DELTA", " ---/----- "), "past the T/D: dashes")
 pred.td = td0
 -- a target altitude (8000, the hold's constraint: FCOM p.1418 item 7):
 -- large, the predicted speed small before it as on the LEGS line;
@@ -231,8 +234,8 @@ pred.td = td0
 enter("8000", "R1")
 frames(0.3)
 T.check(st.mod ~= nil and line(1):find("MOD RTE 1 HOLD"), "8000 at 1R: MOD RTE 1 HOLD: " .. line(1))
-T.equal(line(3), lr("DELTA", "/8000"), "the constraint large: " .. line(3))
-T.check(small(3):find("^%s+%.?%d%d%d     $"), "the predicted speed small before it: [" .. small(3) .. "]")
+T.equal(line(3), lr("DELTA", "    / 8000 "), "the constraint large, the altitude in 19-23: " .. line(3))
+T.check(small(3):find("^%s+%.?%d%d%d       $") and #small(3) == 24, "the predicted speed small before it, in 14-17: [" .. small(3) .. "]")
 local mhi = hold_i(st.mod, "DELTA")
 local mlegs = P.fmsPages["LEGS"]:getSmallPage(math.ceil(mhi / 5), "fmsL")[2 * ((mhi - 1) % 5 + 1) + 1]
 T.equal(small(3), mlegs, "as on its MOD RTE 1 LEGS line")
@@ -241,6 +244,6 @@ T.check(st.mod == nil and line(3) == lr("DELTA", ""), "ERASE: the predictions ag
 -- the missed approach's hold (after the E/D: no predictions) its
 -- constraint alone
 key("func_key/next_pg")
-T.check(line(3):find("^ZZV%s+/4000A$") and small(3) == string.rep(" ", 24), "the missed approach's hold: /4000A large, none small: " .. line(3))
+T.check(line(3):find("^ZZV%s+/ 4000A$") and small(3) == string.rep(" ", 24), "the missed approach's hold: / 4000A large, none small: " .. line(3))
 
 T.done()

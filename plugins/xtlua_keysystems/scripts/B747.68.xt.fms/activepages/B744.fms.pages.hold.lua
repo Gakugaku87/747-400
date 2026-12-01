@@ -272,7 +272,11 @@ end
 -- the predictions small as on the hold's LEGS line
 -- (B747_cdu_legs_spd_alt: the speed the FMC's there, no holding speed of
 -- its own: estimate; FMSPG p.158's 262 is BEST SPEED's, FCOM p.1415's 272
--- is not). Before, "---/-----" without a constraint, no predictions
+-- is not). Before, "---/-----" without a constraint, no predictions.
+-- (2026-12-01, MOD audit group 6) the constraint, the predictions and the
+-- dashes in the LEGS field's columns (speed 15-17, slash 18, altitude
+-- 19-23: FCOM p.1415's "272/19000 ", p.1417's "220/ 4000 "; FMSPG
+-- p.158's "262/FL390"); before, right-aligned to 24
 local function spd_alt(i, l)
   local cons, pt = B747_cdu_legs_spd_alt(B747_fmc_route, route(), i)
   if cons then return cons, pt end
@@ -281,7 +285,7 @@ local function spd_alt(i, l)
   local crz = crz_alt()
   local cruise = p ~= nil and crz ~= nil and math.abs(p.h - crz) <= 500
     and not (pred.tc and p.x < pred.tc) and not (pred.td and p.x > pred.td)
-  if making or not (pt and cruise) then return "---/-----", nil end
+  if making or not (pt and cruise) then return B747_cdu_legs_field("---", "-----"), nil end
   return "", pt
 end
 local FIX_LABEL = {HM = " FIX", HA = " HOLD AT", HF = " PROC HOLD"}

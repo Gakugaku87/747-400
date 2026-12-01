@@ -44,7 +44,7 @@
     { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },
     { "do": "shot", "name": "cdu_crz_pred" },
     { "do": "cdu", "note": "LEGS（段 8d：小さい字の予測）", "keys": ["LEGS"] },
-    { "do": "check", "note": "AKAGI の予測の速さと高度（制限なし：.853/FL350 の形）", "dref": "laminar/B747/fms3/Line03_S", "op": "matches", "value": "[.][0-9]{3}/FL3[0-9]{2}$" },
+    { "do": "check", "note": "AKAGI の予測の速さと高度（制限なし：.853/FL350 の形。2026-12-01 の監査 組 6 から高度は 19〜23 桁で 24 桁は空き：FCOM p.1330 の図）", "dref": "laminar/B747/fms3/Line03_S", "op": "matches", "value": "[.][0-9]{3}/FL3[0-9]{2} $" },
     { "do": "snapshot", "note": "LEGS の 1・2 ページ目（大きい字と小さい字）", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line03_S", "laminar/B747/fms3/Line05_L", "laminar/B747/fms3/Line05_S", "laminar/B747/fms3/Line07_L", "laminar/B747/fms3/Line07_S", "laminar/B747/fms3/Line09_L", "laminar/B747/fms3/Line09_S", "laminar/B747/fms3/Line11_L", "laminar/B747/fms3/Line11_S" ] },
     { "do": "shot", "name": "cdu_legs_pred" },
     { "do": "cdu", "note": "NEXT：LEGS 2", "keys": ["NEXT"] },

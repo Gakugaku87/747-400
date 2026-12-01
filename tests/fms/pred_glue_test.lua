@@ -256,10 +256,15 @@ key("func_key/legs")
 local function spd_of(p) return p.machMode and string.format(".%03d", math.floor(p.mach * 1000 + 0.5)) or string.format("%3d", math.floor(p.cas + 0.5)) end
 local function alt_of(p) return p.h > 18000 and string.format("FL%03d", math.floor(p.h / 100 + 0.5)) or string.format("%5d", math.floor(p.h / 10 + 0.5) * 10) end
 local cons1 = fms.ns.B747_route_model.constraint_text(legsR[1], 18000)
-T.equal(small(3), string.rep(" ", 24 - #cons1 - #spd_of(r.pts[1])) .. spd_of(r.pts[1]) .. string.rep(" ", #cons1),
-    "(600) with " .. cons1 .. ": its predicted speed before the slash: " .. small(3) .. "|" .. line(3))
-T.equal(small(5), string.rep(" ", 24 - #spd_of(r.pts[2]) - 1 - #alt_of(r.pts[2])) .. spd_of(r.pts[2]) .. "/" .. alt_of(r.pts[2]),
-    "(INTC) without a constraint: speed/altitude: " .. small(5))
+-- (2026-12-01, MOD audit group 6) the LEGS field's columns: the speed
+-- in 15-17 (a Mach in 14-17), the slash at 18, the altitude in 19-23
+-- (FCOM p.1330's "BANDR         346/17000 ", "VAMPS 328/ 8000A" with 328
+-- small); before, right-aligned to 24
+local function fld(spd, alt) return string.rep(" ", 13) .. string.format("%4s/%5s ", spd, alt) end
+T.equal(small(3), string.rep(" ", 13) .. string.format("%4s", spd_of(r.pts[1])) .. string.rep(" ", 7),
+    "(600) with " .. cons1 .. ": its predicted speed before the slash, in 14-17: " .. small(3) .. "|" .. line(3))
+T.equal(small(5), fld(spd_of(r.pts[2]), alt_of(r.pts[2])),
+    "(INTC) without a constraint: speed/altitude in the field's columns: " .. small(5))
 T.equal((small(7):gsub("%s+$", "")), "", "ZZV with 230/3000A: none: " .. line(7))
 -- (2026-11-19, notes/ATA-34-61-FMC.md §170 2) a speed constraint alone
 -- ("210/", as a procedure's): large before the altitude's five places, the
@@ -270,14 +275,14 @@ legsR[2].spd = 210
 fms.ns.B747_fms_preds_now()
 frames(1)
 local rS = fms.ns.B747_fms_preds()
-T.equal(line(5):sub(-9), "210/     ", "(INTC) with 210 alone: 210/ before the altitude's places: " .. line(5))
-T.equal(small(5), string.rep(" ", 24 - #alt_of(rS.pts[2])) .. alt_of(rS.pts[2]),
-    "(INTC) with 210 alone: its predicted altitude after the slash, small: " .. small(5))
+T.equal(line(5):sub(-11), " 210/      ", "(INTC) with 210 alone: 210/ in 15-18, before the altitude's places: " .. line(5))
+T.equal(small(5), string.rep(" ", 18) .. alt_of(rS.pts[2]) .. " ",
+    "(INTC) with 210 alone: its predicted altitude after the slash in 19-23, small: " .. small(5))
 T.equal(#alt_of(rS.pts[2]), 5, "the predicted altitude's five places")
 legsR[2].spd = nil
 fms.ns.B747_fms_preds_now()
 frames(1)
-T.equal(small(5), string.rep(" ", 24 - #spd_of(r.pts[2]) - 1 - #alt_of(r.pts[2])) .. spd_of(r.pts[2]) .. "/" .. alt_of(r.pts[2]),
+T.equal(small(5), fld(spd_of(r.pts[2]), alt_of(r.pts[2])),
     "(INTC) without it again: speed/altitude: " .. small(5))
 key("func_key/next_pg")
 key("func_key/next_pg")

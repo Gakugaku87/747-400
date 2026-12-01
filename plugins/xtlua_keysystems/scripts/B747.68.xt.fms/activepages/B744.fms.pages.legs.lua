@@ -198,18 +198,50 @@ end
 -- before the altitude's five places, where the predicted altitude goes in
 -- small font (pred_text; FCOM p.1332: constraints large, predictions small,
 -- each in its own place); the same place without a prediction (estimate).
--- Before, it stood at the end, no prediction after it
-local PRED_ALT_W = 5
+-- Before, it stood at the end, no prediction after it.
+-- (2026-12-01, MOD audit group 6) The speed/altitude field in fixed
+-- columns, the constraint's (large) and the prediction's (small) alike
+-- (FCOM p.1330's, p.1333's, p.1405's and p.1414's figures; FMSPG p.119,
+-- p.125: "LACRE         250/ 2500A", "BANDR         346/17000 ", "ELN
+-- .710/17000 ", "SXC 352/11000B"): the speed in columns 15-17 (a Mach in
+-- 14-17), the slash at 18, the altitude right-aligned in 19-23, its A, B
+-- or S at 24. Before, the whole text right-aligned to 24 and the altitude
+-- packed ("ZZV 230/3000A", "ALPHA 284/15540"). A block ("FL220AFL240B")
+-- has no figure and no room: right-aligned to 24 as before (estimate)
+local function field(spd, alt, suffix)
+  return string.format("%4s/%5s%1s", spd or "", alt or "", suffix or "")
+end
+local function block(l) return l.alt and l.akind == "AB" end
+-- leg l's constraint in the field (11 characters, columns 14-24), the
+-- block's text; nil without one
+local function cons_field(l, fl)
+  if not (l.alt or l.spd or l.step) then return nil end
+  if block(l) then return R.constraint_text(l, fl) end
+  local alt, suffix = "", ""
+  if l.alt then
+    alt, suffix = B747_cdu_model.format_alt(l.alt, fl), l.akind or ""
+  elseif l.step then
+    alt, suffix = B747_cdu_model.format_alt(l.step, fl), "S"
+  end
+  return field(l.spd and tostring(l.spd) or "", alt, suffix)
+end
+-- a name and the field in 24 characters (the field's column 14, blank
+-- but for a Mach, may follow the name at once: "BANDR   <CTR> 346/17000":
+-- FCOM p.1330), nil when they do not fit
+local function join(name, cons)
+  local gap = 24 - #name - #cons
+  if gap < 0 or (gap == 0 and cons:sub(1, 1) ~= " ") then return nil end
+  return name .. string.rep(" ", gap) .. cons
+end
 local function leg_line(st, r, i, ctr)
   local l = r.legs[i]
   local name = R.leg_name(l)
-  local cons = R.constraint_text(l, fl_above(st, r, i)) or ""
-  if l.spd and not (l.alt or l.step) then cons = cons .. string.rep(" ", PRED_ALT_W) end
+  local cons = cons_field(l, fl_above(st, r, i)) or ""
   if ctr then
-    local c = name .. string.rep(" ", math.max(1, 8 - #name)) .. "<CTR>"
-    if #c + 1 + #cons <= 24 then name = c end
+    local c = join(name .. string.rep(" ", math.max(1, 8 - #name)) .. "<CTR>", cons)
+    if c then return c end
   end
-  return lr(name, cons)
+  return join(name, cons) or lr(name, cons)
 end
 
 -- the active route's direct-to modification: the INTC CRS line at 6R
@@ -331,7 +363,11 @@ end
 -- under any speed constraint. (2026-12-01; the user's flight) the active
 -- route's modification its own (B747_fms_mod_preds: FCOM p.1333's MOD RTE
 -- 1 LEGS with 285/ 9280), dashes while they are being made (FMSPG p.125:
--- every line's, estimate); before, none on a modification
+-- every line's, estimate); before, none on a modification. (2026-12-01,
+-- MOD audit group 6) in the field's columns (field): the speed in 15-17
+-- (a Mach in 14-17), the altitude in 19-23 ("BANDR 346/17000 ", "VAMPS
+-- 328/ 8000A" with 328 small: FCOM p.1330; "HUMPP 285/ 9280 ": p.1333);
+-- before, right-aligned to 24
 local function pred_text(st, r, i)
   if not st.active then return nil end
   local pred, making = nil, false
@@ -352,27 +388,35 @@ local function pred_text(st, r, i)
     spd = p.machMode and string.format(".%03d", math.floor(p.mach * 1000 + 0.5)) or string.format("%3d", math.floor(p.cas + 0.5))
     alt = p.h > fl_above(st, r, i) and string.format("FL%03d", math.floor(p.h / 100 + 0.5)) or string.format("%5d", math.floor(p.h / 10 + 0.5) * 10)
   end
+  -- a speed constraint alone: the altitude after its slash
   if l.spd then
-    return string.rep(" ", 24 - #alt) .. alt
+    return string.rep(" ", 18) .. string.format("%5s ", alt)
   end
   if l.alt or l.step then
-    local cons = R.constraint_text(l, fl_above(st, r, i)) or ""
-    return string.rep(" ", 24 - #cons - #spd) .. spd .. string.rep(" ", #cons)
+    -- a block: before its text (no figure: estimate)
+    if block(l) then
+      local cons = R.constraint_text(l, fl_above(st, r, i)) or ""
+      return string.rep(" ", math.max(0, 24 - #cons - #spd)) .. spd .. string.rep(" ", #cons)
+    end
+    -- an altitude constraint: the speed before its slash
+    return string.rep(" ", 13) .. string.format("%4s", spd) .. string.rep(" ", 7)
   end
-  return string.rep(" ", 24 - #spd - 1 - #alt) .. spd .. "/" .. alt
+  return string.rep(" ", 13) .. field(spd, alt, "")
 end
 -- (2026-12-01, MOD audit 1-4) the RTE HOLD page's SPD/TGT ALT
 -- (B744.fms.pages.hold.lua; FCOM p.1418 (11.43.30) item 7: the target
 -- speed/altitude from the RTE LEGS page): leg i's constraint (large, its
 -- place as on its LEGS line) and its prediction (small: pred_text), each
--- nil without one
+-- nil without one. (2026-12-01, MOD audit group 6) the constraint in the
+-- LEGS field's columns 14-24 (FCOM p.1417's "BATUM 220/ 4000 ";
+-- FMSPG p.158's "262/FL390"); B747_cdu_legs_field: the field of a
+-- speed and an altitude text (the hold's dashes)
 function B747_cdu_legs_spd_alt(st, r, i)
   local l = r.legs[i]
   if not l then return nil, nil end
-  local cons = R.constraint_text(l, fl_above(st, r, i))
-  if cons and l.spd and not (l.alt or l.step) then cons = cons .. string.rep(" ", PRED_ALT_W) end
-  return cons, pred_text(st, r, i)
+  return cons_field(l, fl_above(st, r, i)), pred_text(st, r, i)
 end
+function B747_cdu_legs_field(spd, alt) return field(spd, alt, "") end
 
 local function legs_small(st, pgNo, hold_at, fmsID)
   local r = R.shown(st)
