@@ -2082,12 +2082,22 @@ function B747_fms_vnav_phase() return vnavState.phase end
 -- than UNABLE_TOL_FT: the feet low and how far past it the climb reaches
 -- that altitude (ERROR: p.1329); des, the next one after the T/D (DES's AT
 -- XXXXX: p.1392); ed, the E/D's waypoint and altitude (E/D AT: p.1392).
--- Without predictions by the FMC's phase. {i, name, leg} each, or nil
-function B747_fms_vnav_wpts()
+-- Without predictions by the FMC's phase. {i, name, leg} each, or nil.
+-- (2026-12-01, the MOD audit 2-1) `mod`: for a MOD CLB or DES page (its
+-- CLB DIR, DES DIR, DES NOW or 1R DELETE pending: B747_fms_vnav_page_mod)
+-- the route's modification's legs and its own predictions
+-- (B747_fms_mod_preds; by the FMC's phase while they are being made):
+-- FCOM p.1238 (11.31.4), a modification shows MOD in the page's title, the
+-- page the modified data; p.1329 (11.41.5) CLB DIR deletes the
+-- constraints. Before, the active route's: the MOD CLB page after CLB DIR
+-- still showed AT ZZV 230/3000A at 1R. `i` the leg's index in the legs
+-- used
+function B747_fms_vnav_wpts(mod)
   local st = B747_fmc_route
   local out = {}
   if not st.active then return out end
   local legs, p = st.rte.legs, B747_fms_preds()
+  if mod and st.mod then legs, p = st.mod.legs, (B747_fms_mod_preds()) end
   local ph = vnavState.phase
   for i, l in ipairs(legs) do
     if l.fix and (l.alt or l.spd) then
@@ -2517,23 +2527,35 @@ end
 -- MCP altitude kept; DES DIR's between the airplane and the MCP altitude;
 -- DES NOW's those of the legs before the T/D, the climb's and cruise's)
 -- for EXEC (the EXEC light: FMSPG p.3.5-5); its EXEC begins DES NOW's
--- early descent, ERASE drops it
-local vnavMod = nil
-function B747_fms_vnav_mod() return vnavMod end
-function B747_fms_vnav_prompt(pg)
+-- early descent, ERASE drops it. (2026-12-01, the MOD audit 2-1) `kind`
+-- the 6R push's, `pg` the pages (1 CLB, 3 DES) whose push or 1R DELETE
+-- (fmsFunctions.vnavcons) made the route's modification: MOD in their
+-- titles, their data the modification's (FCOM p.1238 (11.31.4): a
+-- modification to the active route shows MOD in the page's title; before,
+-- the 1R DELETE's page stayed ACT with ERASE at 6L); none once the route
+-- has no modification (one table: the main chunk is at Lua's 200 locals)
+local vnavMod = {kind = nil, pg = {}}
+function B747_fms_vnav_mod() return vnavMod.kind end
+function B747_fms_vnav_page_mod(pg) return B747_fmc_route.mod ~= nil and vnavMod.pg[pg] == true end
+function B747_fms_vnav_mod_made(pg) vnavMod.pg[pg] = true end
+-- (2026-12-01, 2-1) `mod`: a MOD page's, from the route's modification's
+-- constraints (CLB DIR> gone from the MOD CLB page once its push deleted
+-- them: before, the active route's kept it)
+function B747_fms_vnav_prompt(pg, mod)
   local st = B747_fmc_route
   if not st.active then return nil end
+  local r = (mod and st.mod) or st.rte
   local active = B747_fms_vnav_page()
   local alt = simDR_pressureAlt1
   if pg == 1 then
     local crz = B747BR_cruiseAlt
     if active ~= 1 or not (crz and crz > 0) then return nil end
-    local any = vnav_con_legs(st.rte, function(i, l, clb, lo, hi) return clb and hi > alt and lo < crz end)
+    local any = vnav_con_legs(r, function(i, l, clb, lo, hi) return clb and hi > alt and lo < crz end)
     return any and "CLB DIR>" or nil
   elseif pg == 3 then
     if active == 3 then
       local ed = vnavGeo and vnavGeo.hed or 0
-      local any = vnav_con_legs(st.rte, function(i, l, clb, lo, hi) return not clb and lo < alt and hi > ed end)
+      local any = vnav_con_legs(r, function(i, l, clb, lo, hi) return not clb and lo < alt and hi > ed end)
       return any and "DES DIR>" or nil
     end
     local td = B747_fms_vnav_td()
@@ -2543,7 +2565,8 @@ function B747_fms_vnav_prompt(pg)
 end
 function B747_fms_vnav_select(kind)
   local st, R = B747_fmc_route, B747_route_model
-  if not st.active or B747_fms_vnav_prompt(kind == "CLB DIR" and 1 or 3) ~= kind .. ">" then return end
+  local pg = kind == "CLB DIR" and 1 or 3
+  if not st.active or B747_fms_vnav_prompt(pg, B747_fms_vnav_page_mod(pg)) ~= kind .. ">" then return end
   local alt, mcp = simDR_pressureAlt1, B747DR_fms_vnav_mcp_alt
   local r = R.edit(st)
   vnav_con_legs(r, function(i, l, clb, lo, hi)
@@ -2561,15 +2584,15 @@ function B747_fms_vnav_select(kind)
     if del then l.alt, l.alt2, l.akind = nil, nil, nil end
     return false
   end)
-  vnavMod = kind
+  vnavMod.kind, vnavMod.pg[pg] = kind, true
   B747_fmc_route_changed()
 end
 -- EXEC (the route's after its modification) and ERASE
 function B747_fms_vnav_exec()
-  if vnavMod == "DES NOW" then B747_vnav_model.des_now(vnavState) end
-  vnavMod = nil
+  if vnavMod.kind == "DES NOW" then B747_vnav_model.des_now(vnavState) end
+  vnavMod.kind, vnavMod.pg[1], vnavMod.pg[3] = nil, nil, nil
 end
-function B747_fms_vnav_erase() vnavMod = nil end
+function B747_fms_vnav_erase() vnavMod.kind, vnavMod.pg[1], vnavMod.pg[3] = nil, nil, nil end
 -- (2026-11-24, review FMC-8) the takeoff's reference altitude: the
 -- barometric altitude the FMC records as the airplane accelerates through
 -- 100 kt on the ground (FCOM p.667 (4.20.9): for LNAV and VNAV, the flap
@@ -2621,7 +2644,7 @@ local function update_vnav()
   local g = vnavGeo
   -- (step 9d2b) the modification gone (executed or erased elsewhere): its
   -- VNAV part too
-  if vnavMod and not B747_fmc_route.mod then vnavMod = nil end
+  if not B747_fmc_route.mod and (vnavMod.kind or vnavMod.pg[1] or vnavMod.pg[3]) then B747_fms_vnav_erase() end
   local perf = B747_fms_perf()
   inp.alt = simDR_pressureAlt1
   inp.vs = simDR_vvi_fpm_pilot

@@ -208,9 +208,13 @@ end
 -- (step 9d2b) 6R's CLB DIR>, DES NOW> or DES DIR> (B747_fms_vnav_prompt)
 -- and its push (a modification of the active route for EXEC); ERASE at 6L
 -- while a modification waits (ATA34_2 p.558, p.564); EXEC on these pages
--- the route's (and DES NOW's early descent: B744.fms.pages.rte.lua)
+-- the route's (and DES NOW's early descent: B744.fms.pages.rte.lua).
+-- (2026-12-01, the MOD audit 2-1) a MOD page's (B747_fms_vnav_page_mod)
+-- from the route's modification (FCOM p.1238 (11.31.4); p.1329 (11.41.5):
+-- CLB DIR> with a climb constraint between the airplane and CRZ ALT, its
+-- push deletes them: none left, no CLB DIR> on the MOD CLB page)
 local function vnav_6r(pg)
-  local p = B747_fms_vnav_prompt(pg)
+  local p = B747_fms_vnav_prompt(pg, B747_fms_vnav_page_mod(pg))
   fmsFunctionsDefs["VNAV"]["R6"] = p and {"vnavdir", (string.gsub(p, ">$", ""))} or nil
   return p or ""
 end
@@ -306,8 +310,13 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       -- (step 12b2) the next speed or altitude constraint before the T/C
       -- (AT XXXXX: FCOM p.1328) and its ERROR (p.1329) from the active route
       -- and the predictions (B747_fms_vnav_wpts; before, X-Plane's FMS legs
-      -- and their altitudes: FL001 at a point without a constraint)
-      local w = B747_fms_vnav_wpts().clb
+      -- and their altitudes: FL001 at a point without a constraint).
+      -- (2026-12-01, the MOD audit 2-1) the MOD page's (its CLB DIR or 1R
+      -- DELETE pending) from the route's modification and its predictions
+      -- (FCOM p.1238 (11.31.4); before, the active route's: AT ZZV
+      -- 230/3000A after CLB DIR had deleted it)
+      local pageMod = B747_fms_vnav_page_mod(1)
+      local w = B747_fms_vnav_wpts(pageMod).clb
       spdalt, error_line, nxWpt = "", "", nil
       if w then
         spdalt = wpt_text(w.leg, tonumber(fmsModules["data"]["transalt"]) or 18000)
@@ -372,7 +381,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
         local eoActive = active and eo.active and eo.mod == nil
         return{
           vnav_title(eo_base(eo) .. eo_spd_title(eoActive, spdPart) .. " CLB", eoActive,
-            eo.mod == "ENG OUT" or B747_fms_vnav_mod() == "CLB DIR"),
+            eo.mod == "ENG OUT" or pageMod),
           "                        ",
           lr(crzText, spdalt),
           "                        ",
@@ -389,7 +398,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       end
       fmsFunctionsDefs["VNAV"]["R5"]={"eoeng","out"}
       return{
-        vnav_title(title .. " CLB", active, B747_fms_vnav_mod() == "CLB DIR" or eo.mod == "ALL ENG"),
+        vnav_title(title .. " CLB", active, pageMod or eo.mod == "ALL ENG"),
       "                        ",
       lr(fmsModules["data"]["crzalt"], spdalt),
       "                        ",
@@ -606,8 +615,13 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       -- (step 12b2) E/D AT, the E/D's altitude and waypoint, and AT XXXXX,
       -- the next constraint after the T/D (FCOM p.1392), from the active route
       -- and the predictions (B747_fms_vnav_wpts; before, X-Plane's FMS legs
-      -- and the old AP's E/D: boxes without them); blank without them
-      local wp = B747_fms_vnav_wpts()
+      -- and the old AP's E/D: boxes without them); blank without them.
+      -- (2026-12-01, the MOD audit 2-1) the MOD page's (its DES NOW, DES
+      -- DIR or 1R DELETE pending) from the route's modification and its
+      -- predictions (FCOM p.1238 (11.31.4), p.1393 (11.43.5): DES DIR
+      -- deletes the constraints above the MCP altitude)
+      local pageMod = B747_fms_vnav_page_mod(3)
+      local wp = B747_fms_vnav_wpts(pageMod)
       local edText, atText = "", ""
       nxWpt, edShown = nil, wp.ed ~= nil
       if wp.ed then
@@ -666,7 +680,7 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
         end
       end
       return{
-        vnav_title(desTitle, desActive, B747_fms_vnav_mod() == "DES NOW" or B747_fms_vnav_mod() == "DES DIR"),
+        vnav_title(desTitle, desActive, pageMod),
       "                        ",
       --"  **** *****    ***/****",
       lr(edText, atText),
@@ -820,12 +834,32 @@ end
 -- next constraint (AT XXXXX): no entry, DELETE takes its altitude
 -- constraint off the lateral route (FMSPG p.114, p.187), a modification to
 -- EXEC as on the LEGS pages (its speed constraint stays). Before, the key
--- did nothing (KEY/FUNCTION INOP)
+-- did nothing (KEY/FUNCTION INOP). (2026-12-01, the MOD audit 2-1) the
+-- constraint the page shows (a MOD page's from the route's modification),
+-- deleted on the modification's same leg (the leg it copies: `orig`;
+-- before, the active route's index on the modification's legs, another
+-- leg after a DIRECT TO; INVALID DELETE where the modification has no such
+-- leg: estimate), the page MOD then (FCOM p.1238 (11.31.4): a modification
+-- shows MOD in the title; before, ACT with ERASE at 6L)
 function fmsFunctions.vnavcons(fmsO, value)
   local sp = fmsO["scratchpad"]
   if sp == "" then return end
   if sp ~= "DELETE" then fmsO["notify"] = "INVALID ENTRY" return end
-  local w = B747_fms_vnav_wpts()[value]
+  local pg = value == "clb" and 1 or 3
+  local st = B747_fmc_route
+  local onMod = B747_fms_vnav_page_mod(pg)
+  local w = B747_fms_vnav_wpts(onMod)[value]
   if not (w and w.leg and w.leg.alt) then fmsO["notify"] = "INVALID DELETE" return end
-  B747_fmc_route_entry(fmsO, B747_route_model.delete_alt_constraint(B747_fmc_route, w.i))
+  local i = w.i
+  if st.mod and not onMod then
+    local o = w.leg.orig or w.leg
+    i = nil
+    for k, l in ipairs(st.mod.legs) do
+      if (l.orig or l) == o then i = k break end
+    end
+    if not i then fmsO["notify"] = "INVALID DELETE" return end
+  end
+  local err = B747_route_model.delete_alt_constraint(st, i)
+  B747_fmc_route_entry(fmsO, err)
+  if not err then B747_fms_vnav_mod_made(pg) end
 end
