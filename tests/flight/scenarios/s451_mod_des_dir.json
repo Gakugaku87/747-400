@@ -76,6 +76,7 @@
     { "do": "check", "note": "MOD ... DES", "dref": "laminar/B747/fms3/Line01_L", "op": "matches", "value": "MOD .*DES", "stop": true },
     { "do": "check", "note": "EXEC の灯", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 1 },
     { "do": "check", "note": "6L ERASE", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<ERASE" },
+    { "do": "check", "note": "6R は空き：残る制限は E/D の滑走路（RW06L 63 ft、E/D は 59 ft）だけで、機体と E/D の間に制限は無い（FCOM p.1393 (11.43.5)。2026-12-01 の 1 回目は DES DIR> が残った）", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<ERASE *$" },
     { "do": "snapshot", "note": "MOD DES のページ（1R は変更後の経路の次の制限：前の snapshot の点と違うか、空白。直す前は同じ点のまま）", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line02_S", "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line13_L" ] },
     { "do": "shot", "name": "cdu_mod_des_dir" },
     { "do": "cdu", "note": "ERASE（6L）", "keys": ["L6"] },
