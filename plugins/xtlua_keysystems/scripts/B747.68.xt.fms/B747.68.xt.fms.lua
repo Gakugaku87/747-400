@@ -3406,6 +3406,11 @@ end
 -- the wind) at the active waypoint and the fix sequenced last, the
 -- predictions' true airspeed at the others' fixes with the wind now
 -- (B747_fms_turns')
+-- (2026-12-01; the MOD audit's group 4, the ND: notes/ATA-34-61-FMC.md) the
+-- modification's line:
+--  - its turns at the active route's predicted speeds at the same legs
+--    (B747_fms_mod_active_pts: before, at the predictions of the active
+--    route's legs of the same numbers)
 B747DR_nd_line_n=find_dataref("laminar/B747/nd/line/n")
 B747DR_nd_line_lat=find_dataref("laminar/B747/nd/line/lat")
 B747DR_nd_line_lon=find_dataref("laminar/B747/nd/line/lon")
@@ -3525,10 +3530,19 @@ function B747_fmc_nd_line()
   end
   local m=st.active and st.mod or nil
   if m and #m.legs>0 then
+    -- (2026-12-01; 4-5) the turns' speeds: the active route's predictions
+    -- at the same legs (a modification's legs keep theirs as orig; a new
+    -- leg's the speed now), as the modification's own path's
+    -- (B747_fmc_lnav_build). Before, the predictions at the active route's
+    -- legs of the same numbers: after a DIRECT TO or an inserted waypoint
+    -- another leg's speed
+    local mpts=B747_fms_mod_active_pts(m) or false
     local mp=P.build(m.legs,B747_route_model.leg_from(m,1),{var=lnav_var,alt=simDR_pressureAlt1,
-      kt=B747_fmc_turn_kt_into,prev=B747_fmc_nd_line_prev_of()})
+      kt=function(i) return B747_fmc_turn_kt_into(i,mpts) end,prev=B747_fmc_nd_line_prev_of()})
     o.style,o.prev,o.shape,o.shown=D.MOD,nil,P.shape(mp,HOLD_SYMBOL_KT),shown_in(m.legs)
+    o.kt=function(i) return B747_fmc_turn_kt(i,mpts) end
     D.route(mp,o,pts)
+    o.kt=B747_fmc_turn_kt
   end
   -- (2026-11-04) FIX INFO's radial lines; the circles, the fixes and the
   -- PRED points
