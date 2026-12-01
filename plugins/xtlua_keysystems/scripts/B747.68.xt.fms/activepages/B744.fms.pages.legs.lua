@@ -299,8 +299,15 @@ local function legs_page(st, pgNo, defs, hold_at, fmsID)
     right = "STEP>"
   elseif not st.active and not st.activating then
     right = "ACTIVATE>"
-  elseif st.active and not st.mod then
-    -- RTE DATA on the active route (FCOM p.1332; step 8d2)
+  elseif st.active then
+    -- RTE DATA on the active route (FCOM p.1332; step 8d2); (2026-12-01,
+    -- MOD audit 1-6) on its modification's too (ATA34_2 p.577 (34-61
+    -- p.151): "shown only on active or modified RTE LEGS pages and when not
+    -- in PLN mode"; MOD RTE DATA: B744.fms.pages.rtedata.lua), a
+    -- direct-to's INTC CRS before it (FMSPG p.144). Before, blank there.
+    -- A pending activation's stays blank (FCOM p.1332 item 8's "after
+    -- pushing ACTIVATE" read as after its EXEC: RTE DATA is the active
+    -- route's, FCOM p.1360)
     right = "RTE DATA>"
   end
   -- (2026-12-01) INTC CRS's line: 14 dashes (FCOM p.1333's figure; before, 13)
@@ -463,7 +470,9 @@ function fmsFunctions.legsr6(fmsO, value)
     -- the route this page shows (FCOM p.1332); the RTE pages' rteactivate
     -- knows their pages only and took the active route (INVALID ENTRY)
     B747_fmc_route_entry(fmsO, R.activate(st))
-  elseif st.active and not st.mod then
+  elseif st.active then
+    -- (2026-12-01, MOD audit 1-6) MOD RTE DATA on a modification too
+    -- (before, KEY/FUNCTION INOP)
     fmsFunctions.setpage(fmsO, "RTEDATA")
   else
     fmsO["notify"] = "KEY/FUNCTION INOP"

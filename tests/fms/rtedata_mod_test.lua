@@ -12,6 +12,9 @@
 --    the active route's leg of the same number);
 --  - <ERASE at 6L on the 109's layout too (ATA34_2 p.578: on all MOD
 --    pages), and on the 570's in place of <LEGS.
+-- (MOD audit 1-6) MOD RTE LEGS's 6R RTE DATA> on a modification not a
+-- direct-to (ATA34_2 p.577 (34-61 p.151)); before, blank and KEY/FUNCTION
+-- INOP.
 B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("rtedata_mod")
 local xtlua = dofile("tests/lib/xtlua.lua")
@@ -200,5 +203,28 @@ T.check(st.mod == nil and exec_light() == 0, "ERASE: the modification gone")
 T.check(line(1):find("ACT RTE 1 DATA"), "ACT RTE 1 DATA: " .. line(1))
 T.equal(line(13), lr("", "LEGS>"), "6L blank again")
 T.check(W.wind(st.rte, dI, 35000) == 270, "the wind entered stays on the active route (entries at once)")
+
+-- (MOD audit 1-6) a modification not a direct-to (a constraint): MOD RTE 1
+-- LEGS's 6R RTE DATA> (ATA34_2 p.577 (34-61 p.151): on active or modified
+-- RTE LEGS pages; before, blank and KEY/FUNCTION INOP), to MOD RTE 1 DATA
+key("func_key/legs")
+enter("FL090", "R2")
+T.check(st.mod ~= nil and line(1):find("MOD RTE 1 LEGS"), "a constraint: MOD RTE 1 LEGS: " .. line(1))
+T.equal(line(13), lr("<ERASE", "RTE DATA>"), "<ERASE and RTE DATA> (before, 6R blank)")
+key("ls_key/R6")
+T.check(line(1):find("MOD RTE 1 DATA"), "RTE DATA>: MOD RTE 1 DATA (before, KEY/FUNCTION INOP): " .. line(1))
+T.equal((line(14):gsub("%s+$", "")), "", "no message")
+frames(0.3)
+mp = P.B747_fms_mod_preds()
+T.check(mp ~= nil and small(3) == row_text(mp.pts[1]), "its first row the modification's: " .. small(3))
+key("ls_key/L6")
+T.check(st.mod == nil, "ERASE")
+-- a direct-to: INTC CRS at 6R before RTE DATA> (FMSPG p.144)
+key("func_key/legs")
+enter("DELTA", "L1")
+T.check(small(12):find("INTC CRS") and not line(13):find("RTE DATA>"), "DIRECT TO: INTC CRS at 6R: " .. line(13))
+key("ls_key/L6")
+-- the active route without a modification: RTE DATA> as before
+T.equal(line(13), lr("<RTE 2 LEGS", "RTE DATA>"), "ACT RTE 1 LEGS: <RTE 2 LEGS and RTE DATA>")
 
 T.done()
