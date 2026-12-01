@@ -19,9 +19,12 @@ end
 -- fixed text): ACT, MOD or no word in the title; 1L FIX (boxes with a
 -- route, blank with ENG OUT), 1R RTA (boxes after the FIX, its title
 -- then), 2R ALT/ETA (the predictions' at the FIX in the active route),
--- 3L MAX SPD (.880 small by default), 6L <ERASE with a modification, 6R
--- PRIOR RTA>; 2L RTA SPD's speed with step 9h5b. Its large lines or
--- (small) its small ones; the keys' functions set with the large
+-- 5L MAX SPD (.880 small by default; 2026-12-01, the MOD audit 2-6: FCOM
+-- p.1383 (11.42.39)'s figure has it on the line above the dashes, item 3
+-- at the fifth key, FMSPG p.181 "5L MAX SPD"; before, 3L), 6L <ERASE with
+-- a modification, 6R PRIOR RTA>; 2L RTA SPD's speed with step 9h5b. Its
+-- large lines or (small) its small ones; the keys' functions set with the
+-- large
 local function rta_page(small)
   local R = B747_rta_model
   local s = B747_fms_rta()
@@ -53,16 +56,16 @@ local function rta_page(small)
   -- (step 9h5b) RTA SPD: the active RTA's cruise Mach
   local rm = B747_fms_rta_mach()
   L[5] = lr((rm and s.mod == nil) and string.format(".%03d", math.floor(rm * 1000 + 0.5)) or "", altEta)
-  S[6] = lr(" MAX SPD", "")
+  S[10] = lr(" MAX SPD", "")
   local mach = string.format(".%03d", math.floor(R.max(s) * 1000 + 0.5))
-  if s.max then L[7] = lr(mach, "") else S[7] = lr(mach, "") end
+  if s.max then L[11] = lr(mach, "") else S[11] = lr(mach, "") end
   L[12] = "------------------------"
   local erase = B747_fmc_route.mod ~= nil or B747_fms_eo().mod ~= nil or s.mod ~= nil
   local prior = avail and R.prior_shown(s, B747_fms_rta_in_route)
   L[13] = lr(erase and "<ERASE" or "", prior and "PRIOR RTA>" or "")
   if not small then
     local defs = fmsFunctionsDefs["PROGRESS"]
-    defs["L1"], defs["R1"], defs["L3"] = {"rtafix", ""}, {"rtatime", ""}, {"rtamax", ""}
+    defs["L1"], defs["R1"], defs["L5"] = {"rtafix", ""}, {"rtatime", ""}, {"rtamax", ""}
     defs["L6"] = erase and {"rteerase", ""} or nil
     defs["R6"] = prior and {"rtaprior", ""} or nil
   end
@@ -140,6 +143,18 @@ end
 local function put(line, col, text)
   return line:sub(1, col - 1) .. text .. line:sub(col + #text)
 end
+-- PROGRESS 2's <USE and USE> (5L, 5R) with FUEL DISAGREE; (2026-12-01,
+-- the MOD audit 2-6) set at each drawing of the page, its cached lines'
+-- too: RTA PROGRESS's MAX SPD is 5L now, and the keys are one table for
+-- the CDUs (B744.createfms.lua's copy after each CDU's drawing)
+local function prog2_keys(o)
+  local defs = fmsFunctionsDefs["PROGRESS"]
+  if o.disagree then
+    defs["L5"], defs["R5"] = {"fueluse", "TOTALIZER"}, {"fueluse", "CALCULATED"}
+  else
+    defs["L5"], defs["R5"] = nil, nil
+  end
+end
 function prog2(mult)
   local L, S = {}, {}
   for i = 1, 13 do L[i], S[i] = string.rep(" ", 24), string.rep(" ", 24) end
@@ -183,13 +198,8 @@ function prog2(mult)
     L[9] = string.format(" %4.1f  %4.1f   %4.1f  %4.1f", o[1] * mult / 1000, o[2] * mult / 1000, o[3] * mult / 1000, o[4] * mult / 1000)
   end
   -- the quantities and the prompts
-  local defs = fmsFunctionsDefs["PROGRESS"]
-  if o.disagree then
-    L[11] = "<USE                USE>"
-    defs["L5"], defs["R5"] = {"fueluse", "TOTALIZER"}, {"fueluse", "CALCULATED"}
-  else
-    defs["L5"], defs["R5"] = nil, nil
-  end
+  if o.disagree then L[11] = "<USE                USE>" end
+  prog2_keys(o)
   S[11] = "        FUEL QTY        "
   S[12] = " TOTALIZER    CALCULATED"
   if o.fqis and o.show_totalizer then L[13] = put(L[13], 1, string.format("%5.1f", o.fqis * mult / 1000)) end
@@ -358,16 +368,20 @@ fmsPages["PROGRESS"].getPage=function(self,pgNo,fmsID)
   -- review CDU-1) pages 1 and 2's keys before the lines kept for a second:
   -- each CDU's keys are a copy of the page's after its drawing
   -- (B744.createfms.lua), and with them set only when the lines were made
-  -- PROGRESS 1/3 had RTA PROGRESS's (3/3 on the other CDU)
+  -- PROGRESS 1/3 had RTA PROGRESS's (3/3 on the other CDU). (2026-12-01,
+  -- the MOD audit 2-6) MAX SPD's 5L: page 1 none at 5L and 5R, page 2 its
+  -- <USE and USE> (prog2_keys) also when its lines are the cached ones
   if pgNo~=3 then
     fmsFunctionsDefs["PROGRESS"]["L1"]=nil
     fmsFunctionsDefs["PROGRESS"]["R1"]=nil
-    fmsFunctionsDefs["PROGRESS"]["L3"]=nil
   end
   if pgNo==1 then
+    fmsFunctionsDefs["PROGRESS"]["L5"]=nil
+    fmsFunctionsDefs["PROGRESS"]["R5"]=nil
     fmsFunctionsDefs["PROGRESS"]["L6"]={"setpage","POSREPORT"}
     fmsFunctionsDefs["PROGRESS"]["R6"]={"setpage","POSINIT_2"}
   elseif pgNo==2 then
+    prog2_keys(B747_fms_fuel().out)
     fmsFunctionsDefs["PROGRESS"]["L6"]=nil
     fmsFunctionsDefs["PROGRESS"]["R6"]=nil
   end
