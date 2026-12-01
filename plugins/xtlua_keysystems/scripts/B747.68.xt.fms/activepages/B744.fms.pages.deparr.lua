@@ -5,43 +5,89 @@
 -- p.1299-1302, p.1400-1405). A selection shows <SEL> inboard of it, the
 -- others of its kind no longer show and the route has a modification
 -- (on the inactive route the change itself); after EXEC <SEL> is <ACT>;
--- leaving the page and coming back shows all the options again with the
--- prompts. RTE 2's from the INDEX's RTE 2 lines (step 7e4; FCOM
--- p.1299-1300). Before: X-Plane's DEP ARR page.
+-- executing or erasing the modification, or leaving the page and coming
+-- back, shows all the options again with the prompts. RTE 2's from the
+-- INDEX's RTE 2 lines (step 7e4; FCOM p.1299-1300). (2026-12-01) The
+-- INDEX's origin ARR> and OTHER (FCOM p.1299-1300), the columns of FCOM's
+-- figures. Before: X-Plane's DEP ARR page.
 local R = B747_route_model
 local P = B747_proc_model
 local BLANK = "                        "
 local function pad(s) return string.sub(s .. BLANK, 1, 24) end
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - #l - #r)) .. r end
 local function short_rwy(id) return (id:gsub("^RW", "")) end
+-- `s` from column `col` (1-24) of a line
+local function put(line, s, col)
+  col = math.max(1, col)
+  line = pad(line)
+  return pad(string.sub(line, 1, col - 1) .. s .. string.sub(line, col + #s))
+end
 
--- each CDU's view: the airport, the page's kind, the options narrowed by a
--- selection on this visit (FCOM p.1301-1302, p.1401), the route (num: 1
--- or 2)
+-- each CDU's view: the page's options narrowed by a selection on this
+-- visit (FCOM p.1301-1302, p.1401) and the modification that selection
+-- made (`modref`), the route (num: 1 or 2), and (2026-12-01) `mode`: nil
+-- the route's own airport, "origin" ARRIVALS for the route's origin (the
+-- INDEX's 1R and 3R: FCOM p.1300), "other" OTHER's airport `apt` (FCOM
+-- p.1300)
 local view = {}
 local function v_of(fmsID)
   local v = view[fmsID]
   if not v then v = {narrow = false}; view[fmsID] = v end
   return v
 end
--- the route of the view in use, set where a page or a key starts
-local curNum = 1
-local function use(fmsID) curNum = v_of(fmsID).num or B747_fmc_route.num end
+-- the route and the view in use, set where a page or a key starts
+local curNum, curV = 1, {narrow = false}
+local function use(fmsID)
+  curV = v_of(fmsID)
+  curNum = curV.num or B747_fmc_route.num
+end
 local function st_cur() return B747_fmc_route_num(curNum) end
 local function route() return R.shown(st_cur()) end
-
--- <SEL> or <ACT>: a selection not yet executed, or one of the active route
-local function marker(field, value)
-  local st = st_cur()
-  local shown = R.shown(st)
-  local function sel_of(r) return r and r[field[1]] and r[field[1]][field[2]] end
-  if sel_of(shown) ~= value then return nil end
-  if st.active and sel_of(st.rte) == value and not st.mod then return "<ACT>" end
-  if st.active and st.mod and sel_of(st.rte) == value then return "<ACT>" end
-  return "<SEL>"
+-- the selections the page shows: the route's, none on a page for viewing
+-- only (OTHER's and the origin's ARRIVALS: FCOM p.1300, data viewed but
+-- not selected)
+local NONE = {}
+local function sel_route() return curV.mode and NONE or route() end
+-- (2026-12-01) the selection's options narrowed until EXEC or ERASE ends
+-- the modification it made (FCOM p.1302 item 5: executing a modification
+-- displays all options and <SEL> or <ACT>; p.1404 item 2: ERASE displays
+-- the lists). Before, until the page was left
+local function narrowed()
+  local v = curV
+  if v.narrow and v.modref ~= nil and st_cur().mod ~= v.modref then v.narrow, v.modref = false, nil end
+  return v.narrow and not v.mode
+end
+-- the page's airport: the route's origin or destination, OTHER's
+local function airport(page)
+  if curV.mode == "other" then return curV.apt end
+  local r = route()
+  local a = (page == "ARRIVALS" and curV.mode ~= "origin") and r.dest or r.origin
+  return a and a.ident
 end
 
--- the rows of a column: {text, action} five a page
+-- <SEL> or <ACT>: a selection not yet executed, or one of the active
+-- route. (2026-12-01, the MOD audit's A12) a runway's too: before, every
+-- runway in the route showed <SEL> while any modification was pending
+-- (FCOM p.1302 item 5: <SEL> is a selection not yet executed)
+local function marker(get, value)
+  if curV.mode or value == nil then return nil end
+  local st = st_cur()
+  if get(R.shown(st)) ~= value then return nil end
+  if st.active and get(st.rte) == value then return "<ACT>" end
+  return "<SEL>"
+end
+local function SID(r) return r.sid and r.sid.name end
+local function SID_TRANS(r) return r.sid and r.sid.trans end
+local function DEP_RWY(r) return r.runway and r.runway.ident end
+local function STAR(r) return r.star and r.star.name end
+local function STAR_TRANS(r) return r.star and r.star.trans end
+local function APPR(r) return r.appr and r.appr.id end
+local function APPR_TRANS(r) return r.appr and r.appr.trans end
+
+-- the rows of a column: items five a page; an item {text, mark, act, group
+-- (its title: shown over the first of its group and on each page's first
+-- row), col (the right column's: the first column), endcol (the right
+-- column's: the last, without col), small (small font after it)}
 local function page_rows(list, pgNo)
   local out = {}
   for k = 1, 5 do out[k] = list[(pgNo - 1) * 5 + k] end
@@ -51,81 +97,96 @@ local function num_pages_of(left, right)
   return math.max(1, math.ceil(math.max(#left, #right) / 5))
 end
 
+-- the columns of FCOM's figures (2026-12-01; before, the right column's
+-- items right-aligned with <SEL> against them, a left <SEL> against its
+-- item): a left item from the 1st column, its <SEL> from the 7th (FCOM
+-- p.1404: EAT    <SEL>; FMSPG p.90: SXC5  <SEL>); an approach and a
+-- transition from the 19th, a runway from the 22nd, the right <SEL> in
+-- the 14th-18th (FCOM p.1301, p.1404, p.1407); the titles small, the
+-- left's from the 2nd column, the right's to the 24th (TRANS over BATUM:
+-- p.1404); "RTE 1" large in the 10th-14th of the first title line
+-- (p.1301, p.1401), on every page (FMSPG p.89: page 2/2), not on OTHER's
+-- (no route's: estimate). `n` the pages
+local function render(title, left, right, pgNo, n)
+  local L = {pad("   " .. title)}
+  local S = {string.format("%23s ", pgNo .. "/" .. n)}
+  local lrows, rrows = page_rows(left, pgNo), page_rows(right, pgNo)
+  local base = (pgNo - 1) * 5
+  local function head(list, item, k)
+    if not (item and item.group) then return nil end
+    local prev = list[base + k - 1]
+    if k == 1 or not prev or prev.group ~= item.group then return item.group end
+    return nil
+  end
+  for k = 1, 5 do
+    local l, r = lrows[k], rrows[k]
+    local lab, big, sml = BLANK, BLANK, BLANK
+    local lt, rt = head(left, l, k), head(right, r, k)
+    if lt then lab = put(lab, lt, 2) end
+    if rt then lab = put(lab, rt, 25 - #rt) end
+    if l and l.text then
+      big = put(big, l.text, 1)
+      if l.mark then big = put(big, l.mark, math.max(7, #l.text + 1)) end
+    end
+    if r and r.text then
+      local start = r.col and math.min(r.col, 25 - #r.text) or ((r.endcol or 24) - #r.text + 1)
+      big = put(big, r.text, start)
+      if r.mark then big = put(big, r.mark, math.min(14, start - 5)) end
+      if r.small then sml = put(sml, r.small, (r.endcol or 24) + 1) end
+    end
+    L[2 * k], L[2 * k + 1] = BLANK, big
+    S[2 * k], S[2 * k + 1] = lab, sml
+  end
+  if curV.mode ~= "other" then L[2] = put(BLANK, "RTE " .. curNum, 10) end
+  L[12], S[12], S[13] = "------------------------", BLANK, BLANK
+  return L, S
+end
+
 -------------------------------------------------------------------------
 -- DEPARTURES
-local function dep_columns(fmsID)
-  local r = route()
-  local v = v_of(fmsID)
+local function dep_columns()
   local left, right = {}, {}
-  if not r.origin then return left, right end
-  local icao = r.origin.ident
+  local icao = airport("DEPARTURES")
+  if not icao then return left, right end
+  local r = sel_route()
+  local narrow = narrowed()
   local sid = r.sid
   local rwy = r.runway and r.runway.ident
-  if v.narrow and sid then
-    left[#left + 1] = {text = sid.name, mark = marker({"sid", "name"}, sid.name), act = {"sid", sid.name}}
+  if narrow and sid then
+    left[#left + 1] = {text = sid.name, mark = marker(SID, sid.name), act = {"sid", sid.name}, group = "SIDS"}
     local tr = P.transitions(B747_navdb, B747_fmc_navdb, icao, P.SID, sid.name).trans
-    local title = "TRANS"
     for _, t in ipairs(tr) do
       if not sid.trans or sid.trans == t then
-        left[#left + 1] = {text = t, mark = marker({"sid", "trans"}, t), act = {"trans", t}, title = title}
-        title = nil
+        left[#left + 1] = {text = t, mark = marker(SID_TRANS, t), act = {"trans", t}, group = "TRANS"}
       end
     end
   else
     for _, name in ipairs(P.list(B747_navdb, B747_fmc_navdb, icao, P.SID)) do
-      local ok = not (v.narrow and rwy)
+      local ok = not (narrow and rwy)
       if not ok then
         for _, id in ipairs(P.runways(B747_navdb, B747_fmc_navdb, icao, P.SID, name)) do
           if id == rwy then ok = true break end
         end
       end
-      if ok then left[#left + 1] = {text = name, mark = sid and marker({"sid", "name"}, name), act = {"sid", name}} end
+      if ok then left[#left + 1] = {text = name, mark = marker(SID, name), act = {"sid", name}, group = "SIDS"} end
     end
   end
   local rwys
-  if v.narrow and rwy then
+  if narrow and rwy then
     rwys = {rwy}
-  elseif v.narrow and sid then
+  elseif narrow and sid then
     rwys = P.runways(B747_navdb, B747_fmc_navdb, icao, P.SID, sid.name)
   else
     rwys = P.runways(B747_navdb, B747_fmc_navdb, icao, P.SID, nil)
   end
   for _, id in ipairs(rwys) do
-    local m = nil
-    if rwy == id then m = (st_cur().active and not st_cur().mod) and "<ACT>" or "<SEL>" end
-    right[#right + 1] = {text = short_rwy(id), mark = m, act = {"rwy", id}}
+    right[#right + 1] = {text = short_rwy(id), mark = marker(DEP_RWY, id), act = {"rwy", id}, group = "RUNWAYS", col = 22}
   end
   return left, right
 end
 
-local function draw(title, left, right, pgNo, labels)
-  local lines = {pad("   " .. title)}
-  local lrows, rrows = page_rows(left, pgNo), page_rows(right, pgNo)
-  for k = 1, 5 do
-    local l, r = lrows[k], rrows[k]
-    lines[#lines + 1] = BLANK
-    local lt = l and (l.text .. (l.mark and l.mark or "")) or ""
-    local rt = r and ((r.mark and r.mark or "") .. r.text) or ""
-    lines[#lines + 1] = lr(lt, rt)
-  end
-  return lines
-end
-local function small_draw(left, right, pgNo, n, first)
-  local lines = {string.format("%23s ", pgNo .. "/" .. n)}
-  local lrows, rrows = page_rows(left, pgNo), page_rows(right, pgNo)
-  for k = 1, 5 do
-    local l, r = lrows[k], rrows[k]
-    local t = (k == 1 and pgNo == 1) and first or BLANK
-    -- a column's title over its line (TRANS: FCOM p.1403)
-    if l and l.title then t = pad(" " .. l.title .. string.sub(t, 2 + #l.title)) end
-    if r and r.title then t = string.sub(pad(t), 1, 24 - #r.title - 1) .. r.title .. " " end
-    lines[#lines + 1] = pad(t)
-    lines[#lines + 1] = BLANK
-  end
-  return lines
-end
-
-local function six(fmsID, page)
+-- 6L and 6R: ERASE on a modification, else INDEX (FCOM p.1302); ROUTE>
+local function six(page)
   local st = st_cur()
   local defs = fmsFunctionsDefs[page]
   defs["L6"] = st.mod and {"rteerase", ""} or {"setpage", "DEPARRINDEX"}
@@ -136,38 +197,47 @@ end
 fmsPages["DEPARTURES"]=createPage("DEPARTURES")
 fmsPages["DEPARTURES"].getNumPages=function(self, fmsID)
   use(fmsID)
-  local left, right = dep_columns(fmsID)
+  local left, right = dep_columns()
   return num_pages_of(left, right)
 end
-fmsPages["DEPARTURES"].getPage=function(self,pgNo,fmsID)
+local function dep_page(pgNo, fmsID)
   use(fmsID)
-  local r = route()
-  local left, right = dep_columns(fmsID)
-  local lines = draw((r.origin and r.origin.ident or "----") .. " DEPARTURES", left, right, pgNo)
+  local left, right = dep_columns()
+  return render((airport("DEPARTURES") or "----") .. " DEPARTURES", left, right, pgNo, num_pages_of(left, right))
+end
+fmsPages["DEPARTURES"].getPage=function(self,pgNo,fmsID)
+  local L = dep_page(pgNo, fmsID)
   local defs = fmsFunctionsDefs["DEPARTURES"]
   for k = 1, 5 do
     defs["L" .. k] = {"depsel", "L" .. k}
     defs["R" .. k] = {"depsel", "R" .. k}
   end
-  lines[12] = "------------------------"
-  lines[13] = six(fmsID, "DEPARTURES")
-  return lines
+  L[13] = six("DEPARTURES")
+  return L
 end
 fmsPages["DEPARTURES"].getSmallPage=function(self,pgNo,fmsID)
-  use(fmsID)
-  local left, right = dep_columns(fmsID)
-  return small_draw(left, right, pgNo, num_pages_of(left, right), string.format(" SIDS    RTE %d   RUNWAYS", curNum))
+  local _, S = dep_page(pgNo, fmsID)
+  return S
 end
 fmsFunctionsDefs["DEPARTURES"]={}
 fmsFunctionsDefs["DEPARTURES"]["exec"]={"rteexec", ""}
 
+-- the selection made: the options narrowed until the modification ends
+local function selected(fmsID)
+  local v = v_of(fmsID)
+  v.narrow, v.modref = true, st_cur().mod
+  B747_fmc_route_changed()
+end
+
 -- a selection on DEPARTURES: a SID (its runway kept when it serves it), a
--- transition, a runway (a SID that does not serve it out)
+-- transition, a runway (a SID that does not serve it out); none on
+-- OTHER's page (FCOM p.1300)
 function fmsFunctions.depsel(fmsO, value)
   use(fmsO.id)
+  if curV.mode then return end
   local st = st_cur()
   local side, k = value:sub(1, 1), tonumber(value:sub(2))
-  local left, right = dep_columns(fmsO.id)
+  local left, right = dep_columns()
   local item = page_rows(side == "L" and left or right, fmsO.pgNo)[k]
   if not item or not item.act then return end
   local r = route()
@@ -202,47 +272,43 @@ function fmsFunctions.depsel(fmsO, value)
     err = R.set_departure(st, keep and sid.name or nil, a[2], keep and sid.trans or nil)
   end
   if err then fmsO["notify"] = err return end
-  v_of(fmsO.id).narrow = true
-  B747_fmc_route_changed()
+  selected(fmsO.id)
 end
 
 -------------------------------------------------------------------------
--- ARRIVALS (the destination's)
-local function arr_columns(fmsID)
-  local r = route()
-  local v = v_of(fmsID)
+-- ARRIVALS (the destination's; the origin's and OTHER's for viewing)
+local function arr_columns()
   local left, right = {}, {}
-  if not r.dest then return left, right end
-  local icao = r.dest.ident
+  local icao = airport("ARRIVALS")
+  if not icao then return left, right end
+  local r = sel_route()
+  local narrow = narrowed()
   local star, appr = r.star, r.appr
-  if v.narrow and star then
-    left[#left + 1] = {text = star.name, mark = marker({"star", "name"}, star.name), act = {"star", star.name}}
-    local title = "TRANS"
+  if narrow and star then
+    left[#left + 1] = {text = star.name, mark = marker(STAR, star.name), act = {"star", star.name}, group = "STARS"}
     for _, t in ipairs(P.transitions(B747_navdb, B747_fmc_navdb, icao, P.STAR, star.name).trans) do
       if not star.trans or star.trans == t then
-        left[#left + 1] = {text = t, mark = marker({"star", "trans"}, t), act = {"startrans", t}, title = title}
-        title = nil
+        left[#left + 1] = {text = t, mark = marker(STAR_TRANS, t), act = {"startrans", t}, group = "TRANS"}
       end
     end
   else
     local list = P.list(B747_navdb, B747_fmc_navdb, icao, P.STAR)
-    if #list == 0 then left[#left + 1] = {text = "NONE"} end
+    if #list == 0 then left[#left + 1] = {text = "NONE", group = "STARS"} end
     for _, name in ipairs(list) do
-      left[#left + 1] = {text = name, mark = star and marker({"star", "name"}, name), act = {"star", name}}
+      left[#left + 1] = {text = name, mark = marker(STAR, name), act = {"star", name}, group = "STARS"}
     end
   end
-  if v.narrow and appr then
-    right[#right + 1] = {text = P.approach_name(appr.id), mark = marker({"appr", "id"}, appr.id), act = {"appr", appr.id}}
-    local title = "TRANS"
+  if narrow and appr then
+    right[#right + 1] = {text = P.approach_name(appr.id), mark = marker(APPR, appr.id), act = {"appr", appr.id},
+      group = "APPROACHES", col = 19}
     for _, t in ipairs(P.transitions(B747_navdb, B747_fmc_navdb, icao, P.APPCH, appr.id).trans) do
       if not appr.trans or appr.trans == t then
-        right[#right + 1] = {text = t, mark = marker({"appr", "trans"}, t), act = {"apprtrans", t}, title = title}
-        title = nil
+        right[#right + 1] = {text = t, mark = marker(APPR_TRANS, t), act = {"apprtrans", t}, group = "TRANS", col = 19}
       end
     end
   else
     for _, id in ipairs(P.list(B747_navdb, B747_fmc_navdb, icao, P.APPCH)) do
-      right[#right + 1] = {text = P.approach_name(id), mark = appr and marker({"appr", "id"}, id), act = {"appr", id}}
+      right[#right + 1] = {text = P.approach_name(id), mark = marker(APPR, id), act = {"appr", id}, group = "APPROACHES", col = 19}
     end
   end
   return left, right
@@ -251,27 +317,27 @@ end
 fmsPages["ARRIVALS"]=createPage("ARRIVALS")
 fmsPages["ARRIVALS"].getNumPages=function(self, fmsID)
   use(fmsID)
-  local left, right = arr_columns(fmsID)
+  local left, right = arr_columns()
   return num_pages_of(left, right)
 end
-fmsPages["ARRIVALS"].getPage=function(self,pgNo,fmsID)
+local function arr_page(pgNo, fmsID)
   use(fmsID)
-  local r = route()
-  local left, right = arr_columns(fmsID)
-  local lines = draw((r.dest and r.dest.ident or "----") .. " ARRIVALS", left, right, pgNo)
+  local left, right = arr_columns()
+  return render((airport("ARRIVALS") or "----") .. " ARRIVALS", left, right, pgNo, num_pages_of(left, right))
+end
+fmsPages["ARRIVALS"].getPage=function(self,pgNo,fmsID)
+  local L = arr_page(pgNo, fmsID)
   local defs = fmsFunctionsDefs["ARRIVALS"]
   for k = 1, 5 do
     defs["L" .. k] = {"arrsel", "L" .. k}
     defs["R" .. k] = {"arrsel", "R" .. k}
   end
-  lines[12] = "------------------------"
-  lines[13] = six(fmsID, "ARRIVALS")
-  return lines
+  L[13] = six("ARRIVALS")
+  return L
 end
 fmsPages["ARRIVALS"].getSmallPage=function(self,pgNo,fmsID)
-  use(fmsID)
-  local left, right = arr_columns(fmsID)
-  return small_draw(left, right, pgNo, num_pages_of(left, right), string.format(" STARS   RTE %d  APPROACH", curNum))
+  local _, S = arr_page(pgNo, fmsID)
+  return S
 end
 fmsFunctionsDefs["ARRIVALS"]={}
 fmsFunctionsDefs["ARRIVALS"]["exec"]={"rteexec", ""}
@@ -293,12 +359,14 @@ local function star_serves(icao, star, appr)
 end
 function fmsFunctions.arrsel(fmsO, value)
   use(fmsO.id)
+  if curV.mode then return end
   local st = st_cur()
   local side, k = value:sub(1, 1), tonumber(value:sub(2))
-  local left, right = arr_columns(fmsO.id)
+  local left, right = arr_columns()
   local item = page_rows(side == "L" and left or right, fmsO.pgNo)[k]
   if not item or not item.act then return end
   local r = route()
+  local icao = r.dest.ident
   local a = item.act
   local err
   -- (step 11c4; 2026-11-12, notes/ATA-34-61-FMC.md §166) a STAR and an
@@ -322,7 +390,7 @@ function fmsFunctions.arrsel(fmsO, value)
   if a[1] == "star" or a[1] == "appr" then
     local star = a[1] == "star" and a[2] or (r.star and r.star.name)
     local appr = a[1] == "appr" and a[2] or (r.appr and r.appr.id)
-    if star and appr and not star_serves(r.dest.ident, star, appr) then other = false end
+    if star and appr and not star_serves(icao, star, appr) then other = false end
   end
   if a[1] == "star" then
     err = R.set_arrival(st, {name = a[2]}, other)
@@ -335,31 +403,34 @@ function fmsFunctions.arrsel(fmsO, value)
   end
   if err then fmsO["notify"] = err return end
   if other == false then fmsO["notify"] = "ARR N/A FOR RUNWAY" end
-  v_of(fmsO.id).narrow = true
-  B747_fmc_route_changed()
+  selected(fmsO.id)
 end
 
 -------------------------------------------------------------------------
--- DEP/ARR INDEX (FCOM p.1299-1300): RTE 1's and RTE 2's origin (DEP) and
--- destination (ARR) (RTE 2 step 7e4); the origins' ARR (an air turnback)
--- and OTHER airports (viewing only) not yet
+-- DEP/ARR INDEX (FCOM p.1299-1300): RTE 1's and RTE 2's origin (DEP and,
+-- 2026-12-01, ARR: an air turnback's) and destination (ARR) (RTE 2 step
+-- 7e4); (2026-12-01) DEP and ARR of OTHER airports at 6L and 6R (FCOM
+-- p.1299's figure: DEP OTHER ARR over <---- ---->, large: FMSPG p.88)
 fmsPages["DEPARRINDEX"]=createPage("DEPARRINDEX")
 fmsPages["DEPARRINDEX"].getPage=function(self,pgNo,fmsID)
   local defs = fmsFunctionsDefs["DEPARRINDEX"]
-  local function rows(n, dep_key, arr_key)
+  local function rows(n, dep_key, orig_key, arr_key)
     local r = R.shown(B747_fmc_route_num(n))
     defs[dep_key] = r.origin and {"deparrgo", "DEPARTURES:" .. n} or nil
+    defs[orig_key] = r.origin and {"deparrgo", "ARRIVALS:" .. n .. ":O"} or nil
     defs[arr_key] = r.dest and {"deparrgo", "ARRIVALS:" .. n} or nil
     -- (2026-11-05) the columns of FCOM p.1299's figure: the airports from
     -- the 10th column (before, the 9th: "slightly left", the user's report)
-    return lr(r.origin and ("<DEP     " .. r.origin.ident) or "", ""),
+    return lr(r.origin and ("<DEP     " .. r.origin.ident) or "", r.origin and "ARR>" or ""),
       lr(r.dest and ("         " .. r.dest.ident) or "", r.dest and "ARR>" or "")
   end
-  local a1, a2 = rows(1, "L1", "R2")
-  local b1, b2 = rows(2, "L3", "R4")
+  local a1, a2 = rows(1, "L1", "R1", "R2")
+  local b1, b2 = rows(2, "L3", "R3", "R4")
+  defs["L6"] = {"deparrother", "DEPARTURES"}
+  defs["R6"] = {"deparrother", "ARRIVALS"}
   return {
     pad("      DEP/ARR INDEX"), BLANK, a1, BLANK, a2, BLANK, b1, BLANK, b2,
-    BLANK, BLANK, BLANK, BLANK,
+    BLANK, BLANK, " DEP     OTHER      ARR ", "<----              ---->",
   }
 end
 fmsPages["DEPARRINDEX"].getSmallPage=function(self,pgNo,fmsID)
@@ -369,13 +440,38 @@ fmsPages["DEPARRINDEX"].getSmallPage=function(self,pgNo,fmsID)
     pad("        RTE 2  " .. status(2)), BLANK, BLANK, BLANK, BLANK, BLANK, BLANK, BLANK}
 end
 fmsFunctionsDefs["DEPARRINDEX"]={}
-function fmsFunctions.deparrgo(fmsO, value)
-  local page, n = string.match(value, "^(%u+):(%d)$")
-  local v = v_of(fmsO.id)
-  v.narrow, v.num = false, tonumber(n)
+local function go(fmsO, page)
   fmsO.targetCustomFMC = true
   fmsO.targetPage = page
   fmsO.targetpgNo = 1
+end
+-- "DEPARTURES:1", "ARRIVALS:2", "ARRIVALS:1:O" (the origin's)
+function fmsFunctions.deparrgo(fmsO, value)
+  local page, n, o = string.match(value, "^(%u+):(%d)(.*)$")
+  local v = v_of(fmsO.id)
+  v.narrow, v.modref, v.num, v.apt = false, nil, tonumber(n), nil
+  -- (2026-12-01) the origin's ARRIVALS (FCOM p.1300, p.1343): its STARs,
+  -- approaches and runways, viewed. How a selection there goes into the
+  -- route the sources do not say (FCOM p.1300: may be used during an air
+  -- turnback; p.1343: without changing the destination on the route
+  -- page): not made, none selected (estimate)
+  v.mode = o == ":O" and "origin" or nil
+  go(fmsO, page)
+end
+-- (2026-12-01) OTHER (FCOM p.1300; FMSPG p.88; ATA34_2 p.524): the
+-- scratchpad's airport (four characters, in the nav data base) at 6L its
+-- DEPARTURES, at 6R its ARRIVALS, viewed but not selected; an empty
+-- scratchpad nothing (estimate)
+function fmsFunctions.deparrother(fmsO, value)
+  local sp = fmsO["scratchpad"]
+  if sp == "" then return end
+  if sp == "DELETE" then fmsO["notify"] = "INVALID DELETE" return end
+  if not sp:match("^[%u%d][%u%d][%u%d][%u%d]$") then fmsO["notify"] = "INVALID ENTRY" return end
+  if not B747_navdb.airport(B747_fmc_navdb, sp) then fmsO["notify"] = "NOT IN DATA BASE" return end
+  local v = v_of(fmsO.id)
+  v.narrow, v.modref, v.num, v.mode, v.apt = false, nil, B747_fmc_route.num, "other", sp
+  fmsO["scratchpad"] = ""
+  go(fmsO, value)
 end
 
 -- the DEP ARR key's page (FCOM p.1299, p.1301, p.1343, p.1400; the CDU's
@@ -384,7 +480,7 @@ end
 -- origin is not made yet)
 function B747_cdu_deparr_page(fmsO)
   local v = v_of(fmsO.id)
-  v.narrow, v.num = false, B747_fmc_route.num
+  v.narrow, v.modref, v.num, v.mode, v.apt = false, nil, B747_fmc_route.num, nil, nil
   local st = B747_fmc_route
   fmsO.targetCustomFMC = true
   fmsO.targetpgNo = 1
