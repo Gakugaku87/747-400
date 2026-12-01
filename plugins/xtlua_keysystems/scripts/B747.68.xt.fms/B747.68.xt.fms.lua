@@ -1468,6 +1468,19 @@ function B747_fms_eo_exec()
   return true
 end
 function B747_fms_eo_erase() return B747_eo_model.erase(eoState) end
+-- (2026-12-01, the MOD audit 2-3) the engine-out state the predictions are
+-- made for (B747_fms_schedules, B747_fms_pred_input): ENG OUT's active one,
+-- or while B747_fms_eo_mod_preds_update makes them, ENG OUT's or ALL ENG's
+-- modification's as its EXEC would make it ({on, n}). In a do block: the
+-- main chunk's locals are at Lua's 200
+do
+  local view = nil
+  function B747_fms_eo_pred_state()
+    if view then return view.on, view.n end
+    return eoState.active, eoState.n
+  end
+  function B747_fms_eo_pred_view(v) view = v end
+end
 
 -- (step 9h5a) the required time of arrival (B747.68.rta_model.lua; notes/
 -- ATA-34-61-FMC.md §84; FCOM p.1269, p.1383-1385): the RTA PROGRESS page's
@@ -1565,9 +1578,13 @@ function B747_fms_schedules(perf, base)
   end
   -- (step 9h4a) engine out: the E/O climb speed or the crew's, no SPD
   -- TRANS nor SPD REST (the E/O CLB page has none: estimate); E/O LRC, the
-  -- minimum drag speed or the crew's (FCOM p.1342, p.1350-1353)
-  if eoState.active then
-    local n = eoState.n
+  -- minimum drag speed or the crew's (FCOM p.1342, p.1350-1353).
+  -- (2026-12-01, 2-3) by B747_fms_eo_pred_state: a pending ENG OUT's too
+  -- (its MOD page's speeds: eoState.clb and crz), no RTA with it (its EXEC
+  -- ends one: FCOM p.1269); a pending ALL ENG's the all-engine speeds
+  local eoOn, eoN = B747_fms_eo_pred_state()
+  if eoOn then
+    local n = eoN
     local sel = eoState.clb
     if sel then
       clb = {cas = sel.cas or 400, mach = sel.mach}
@@ -1583,7 +1600,7 @@ function B747_fms_schedules(perf, base)
       crzspd = c.mach and {mach = c.mach} or {cas = c.cas}
     end
   end
-  if not base and rtaState.active and rtaState.mach then crzspd = {mach = rtaState.mach} end
+  if not base and not eoOn and rtaState.active and rtaState.mach then crzspd = {mach = rtaState.mach} end
   return clb, des, crzspd
 end
 -- (step 9e3) after a missed approach (B747_fms_missed_approach): the
@@ -1729,8 +1746,10 @@ function B747_fms_pred_input(crz, rt, rtPts)
   local perf, isa = B747_fms_perf(), B747_fms_isa_dev()
   local clb, des, crzspd = B747_fms_schedules(perf)
   -- (step 9h4b) ENG OUT active: the engine-out data (no step climbs:
-  -- estimate)
-  local eo = eoState.active and eoState.n or nil
+  -- estimate); (2026-12-01, 2-3) or ENG OUT's modification's while its own
+  -- predictions are made (B747_fms_eo_pred_state)
+  local eoOn, eoN = B747_fms_eo_pred_state()
+  local eo = eoOn and eoN or nil
   -- the step climbs: STEP SIZE's (none with 0), the crew's STEP TO first
   local steps = nil
   local size = (string.gsub(fmsModules["data"]["stepsize"], "%s+$", ""))
@@ -1942,8 +1961,9 @@ local function rta_update(s, r)
   return r
 end
 function update_preds()
-  -- (2026-12-01) at once for a modification changed or sequenced too
-  if simDRTime < predNext and not B747_fms_mod_preds_stale() then return end
+  -- (2026-12-01) at once for a modification changed or sequenced too; and
+  -- (2-3) for ENG OUT's or ALL ENG's modification changed
+  if simDRTime < predNext and not B747_fms_mod_preds_stale() and not B747_fms_eo_mod_preds_stale() then return end
   predNext = simDRTime + 10
   local s = B747_fms_pred_input(B747BR_cruiseAlt)
   predField = s and s.field or nil
@@ -1967,6 +1987,7 @@ function update_preds()
   vnav_geo_set(s, predResult)
   predUnableNext = unable_next(s, predResult)
   B747_fms_mod_preds_update(s, noFuel)
+  B747_fms_eo_mod_preds_update()
 end
 
 -- (2026-12-01; the user's flight: MOD RTE 1 LEGS without predictions) the
@@ -2031,6 +2052,63 @@ do
   end
 end
 
+-- (2026-12-01, the MOD audit 2-3) ENG OUT's or ALL ENG's modification's
+-- predictions for its MOD pages (the CRZ page's ETA/FUEL, the E/O CLB
+-- page's ERROR). FCOM p.1350 (11.42.6): ENG OUT "commands engine out
+-- performance calculations", "The modified page displays engine out
+-- performance limitations"; FMSPG p.115 (3.3-6): ENG OUT> "results in
+-- engine out speed schedules, performance predictions", ALL ENG> in
+-- "performance ... based on all engine operation". The sources do not say
+-- what the MOD page's ETA/FUEL is: the state EXEC would make (estimate):
+-- ENG OUT's engines (mod_n) and its MOD page's speeds, CRZ ALT at most the
+-- engine-out maximum as EXEC lowers it (B747_fms_eo_exec), no RTA (EXEC
+-- ends one); ALL ENG's all-engine data. Along the active route, as the
+-- CRZ page's ETA/FUEL. Before, the active state's: MOD E/O LRC CRZ showed
+-- the all-engine ETA/FUEL, ALL ENG's MOD ECON CRZ the engine-out one. Made
+-- with the active ones (update_preds), at once when the modification
+-- changes (its kind, engines, speeds: nil and being made until then); for
+-- the pages alone
+do
+  local eoPred, eoKey = nil, nil
+  local function spd_key(v)
+    if type(v) ~= "table" then return tostring(v) end
+    return v.mach and ("M" .. v.mach) or ("C" .. tostring(v.cas))
+  end
+  local function key_of(eo)
+    return eo.mod .. "/" .. eo.mod_n .. "/" .. eo.n .. "/" .. spd_key(eo.clb) .. "/" .. spd_key(eo.crz)
+  end
+  -- the predictions, or nil and whether they are being made; nil, false
+  -- without ENG OUT's or ALL ENG's modification or an active route
+  function B747_fms_eo_mod_preds()
+    local eo = eoState
+    if not (eo.mod and B747_fmc_route.active) then return nil, false end
+    if eoKey == key_of(eo) then return eoPred, false end
+    return nil, true
+  end
+  function B747_fms_eo_mod_preds_stale()
+    local eo = eoState
+    return eo.mod ~= nil and B747_fmc_route.active == true and eoKey ~= key_of(eo)
+  end
+  function B747_fms_eo_mod_preds_update()
+    local eo = eoState
+    eoPred, eoKey = nil, eo.mod and key_of(eo) or nil
+    if not (eo.mod and B747_fmc_route.active) then return end
+    local crz, view = B747BR_cruiseAlt, {on = false, n = eo.n}
+    if eo.mod == "ENG OUT" then
+      local maxFt = B747_fms_eo_max(B747_fms_vnav_page() == 1 and "CLB" or "LRC")
+      if crz and crz > maxFt then crz = math.floor(maxFt / 100) * 100 end
+      view = {on = true, n = eo.mod_n}
+    end
+    B747_fms_eo_pred_view(view)
+    local s = B747_fms_pred_input(crz)
+    B747_fms_eo_pred_view(nil)
+    if not s or (s.eo and s.crz > B747_fms_eo_crz_max() + 1) then return end
+    eoPred = B747_pred_model.predict(s)
+    -- the fuel rule as the active ones' (ATA34_2 p.611)
+    if eoPred then eoPred.no_fuel = s.crz >= B747_perf_db.max_alt(s.t, s.gw, s.isa) or nil end
+  end
+end
+
 -- VNAV (6-1/6-2 step 9b; notes/ATA-34-61-FMC.md §56): the FMC's vertical
 -- guidance (B747.68.vnav_model.lua) every frame from the predictions'
 -- descent path (fixed to the ground by the distance to go to the E/D), the
@@ -2091,13 +2169,19 @@ function B747_fms_vnav_phase() return vnavState.phase end
 -- page the modified data; p.1329 (11.41.5) CLB DIR deletes the
 -- constraints. Before, the active route's: the MOD CLB page after CLB DIR
 -- still showed AT ZZV 230/3000A at 1R. `i` the leg's index in the legs
--- used
-function B747_fms_vnav_wpts(mod)
+-- used. (2-3) `eoMod`: else with ENG OUT's or ALL ENG's modification its
+-- predictions (B747_fms_eo_mod_preds: the MOD E/O CLB page's ERROR) along
+-- the active route
+function B747_fms_vnav_wpts(mod, eoMod)
   local st = B747_fmc_route
   local out = {}
   if not st.active then return out end
   local legs, p = st.rte.legs, B747_fms_preds()
-  if mod and st.mod then legs, p = st.mod.legs, (B747_fms_mod_preds()) end
+  if mod and st.mod then
+    legs, p = st.mod.legs, (B747_fms_mod_preds())
+  elseif eoMod and eoState.mod then
+    p = (B747_fms_eo_mod_preds())
+  end
   local ph = vnavState.phase
   for i, l in ipairs(legs) do
     if l.fix and (l.alt or l.spd) then

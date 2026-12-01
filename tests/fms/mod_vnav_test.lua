@@ -11,6 +11,11 @@
 --        with ERASE) and deletes the modification's same leg (before, the
 --        active route's index on the modification's legs: another leg);
 --        the MOD DES page after DES DIR> the same (FCOM p.1393 (11.43.5)).
+--   2-3: ENG OUT's MOD E/O CRZ page's ETA/FUEL the engine-out predictions,
+--        ALL ENG's MOD CRZ page's the all-engine ones (FCOM p.1350
+--        (11.42.6); FMSPG p.115 (3.3-6); estimate: the state EXEC would
+--        make). Before, the active state's on both.
+--   2-4: ALL ENG's MOD CRZ page's 3L EPR blank (FMSPG p.132 (3.4-3)).
 B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("mod_vnav")
 local xtlua = dofile("tests/lib/xtlua.lua")
@@ -183,6 +188,73 @@ T.equal(pad(), "INVALID DELETE", "1R DELETE of ZZV, not on the modification: INV
 clear()
 key("ls_key/L6")
 T.check(st.mod == nil, "ERASE")
+
+-- 2-3 and 2-4: ENG OUT> in the cruise at FL250: the MOD E/O CRZ page's
+-- ETA/FUEL from the engine-out predictions (FCOM p.1350 (11.42.6): "The
+-- modified page displays engine out performance limitations"; FMSPG p.115
+-- (3.3-6); the state EXEC would make: estimate). Before, the all-engine
+-- ones (the audit: 0035z/36.6 on both pages)
+rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", 25000)
+rt:set(MCPA, 25000)
+frames(11)
+T.equal(rt:get(VN .. "phase"), 2, "at FL250: the cruise")
+local function ends(text, tail) return text:sub(-#tail) == tail end
+local function etafuel(p)
+    local _, h, mi = P.get_ETA_for_Distance(0, p.dest.t)
+    return string.format("%02d%02dz/%.1f", h, mi, p.dest.fuel / 1000)
+end
+local eo = P.B747_fms_eo()
+local act = P.B747_fms_preds()
+key("func_key/des")
+T.check(line(1):find("ACT .* CRZ"), "the active CRZ page: " .. line(1))
+T.check(ends(line(7), etafuel(act)), "3R the active predictions' ETA/FUEL " .. etafuel(act) .. ": " .. line(7))
+T.check(line(7):find("^%d%.%d%d"), "3L EPR on the active page: " .. line(7))
+key("ls_key/R5")                 -- ENG OUT>
+T.check(eo.mod == "ENG OUT" and line(1):find("MOD E/O .*CRZ"), "ENG OUT>: MOD E/O ... CRZ: " .. line(1))
+local ep, making = P.B747_fms_eo_mod_preds()
+T.check(ep ~= nil and making == false, "the engine-out modification's predictions, made at once")
+T.check(ep and ep.dest.t > act.dest.t + 60,
+    string.format("engine out (E/O LRC): later at the destination (%.0f s, %.0f kg; all engines %.0f s, %.0f kg)",
+    ep and ep.dest.t or -1, ep and ep.dest.fuel or -1, act.dest.t, act.dest.fuel))
+T.check(ends(line(7), etafuel(ep)) and not ends(line(7), etafuel(act)),
+    "3R the engine-out ETA/FUEL " .. etafuel(ep) .. " (before, the all-engine " .. etafuel(act) .. "): " .. line(7))
+T.check(not line(7):find("^%S"), "3L blank on the MOD page: " .. line(7))
+T.check(P.B747_fms_preds().dest.t == act.dest.t or math.abs(P.B747_fms_preds().dest.t - act.dest.t) < 30,
+    "the active predictions still all-engine (VNAV's, the ND's)")
+-- the MOD page's speed changed: made again at once
+key("ls_key/L5")                 -- <E/O SPD
+local ep2, making2 = P.B747_fms_eo_mod_preds()
+T.check(ep2 ~= nil and making2 == false and ep2 ~= ep, "<E/O SPD: made again at once")
+T.check(ends(line(7), etafuel(ep2)), "3R with the minimum drag speed: " .. line(7))
+key("ls_key/R6")                 -- LRC>
+ep = P.B747_fms_eo_mod_preds()
+-- EXEC: the active predictions the engine-out ones as the modification's
+key("key/execute")
+frames(11)
+T.check(eo.active and eo.mod == nil, "EXEC: ENG OUT active")
+local act2 = P.B747_fms_preds()
+T.check(act2 and math.abs(act2.dest.t - ep.dest.t) < 60 and math.abs(act2.dest.fuel - ep.dest.fuel) < 300,
+    string.format("the active predictions as the modification's were (%.0f, %.0f s; %.0f, %.0f kg)",
+    act2 and act2.dest.t or -1, ep.dest.t, act2 and act2.dest.fuel or -1, ep.dest.fuel))
+-- ALL ENG>: the MOD CRZ page's ETA/FUEL the all-engine ones, its 3L EPR
+-- blank (FMSPG p.132 (3.4-3); before, shown, and the engine-out ETA/FUEL)
+key("func_key/des")
+key("ls_key/R5")                 -- ALL ENG>
+T.check(eo.mod == "ALL ENG" and line(1):find("MOD .*CRZ") and not line(1):find("E/O"), "ALL ENG>: MOD ... CRZ: " .. line(1))
+local ap = P.B747_fms_eo_mod_preds()
+T.check(ap and math.abs(ap.dest.t - act.dest.t) < 60 and math.abs(ap.dest.fuel - act.dest.fuel) < 300,
+    string.format("ALL ENG's predictions the all-engine ones (%.0f, %.0f s)", ap and ap.dest.t or -1, act.dest.t))
+T.check(ends(line(7), etafuel(ap)) and not ends(line(7), etafuel(act2)),
+    "3R the all-engine ETA/FUEL " .. etafuel(ap) .. " (before, the engine-out " .. etafuel(act2) .. "): " .. line(7))
+T.check(not line(7):find("^%S"), "3L EPR blank on MOD ECON CRZ (before, shown): " .. line(7))
+key("ls_key/L6")                 -- ERASE
+T.check(eo.mod == nil and eo.active and P.B747_fms_eo_mod_preds() == nil, "ERASE: ENG OUT still active, no modification's predictions")
+key("ls_key/R5")                 -- ALL ENG>
+key("key/execute")
+frames(11)
+T.check(not eo.active and eo.mod == nil, "ALL ENG and EXEC: all engines again")
+key("func_key/des")
+T.check(line(1):find("ACT .* CRZ") and line(7):find("^%d%.%d%d"), "the active CRZ page's EPR again: " .. line(1) .. "|" .. line(7))
 
 -- 2-1: DES DIR>: the MOD DES page's 1R the modification's (FCOM p.1393
 -- (11.43.5): DES DIR deletes the constraints between the airplane and the

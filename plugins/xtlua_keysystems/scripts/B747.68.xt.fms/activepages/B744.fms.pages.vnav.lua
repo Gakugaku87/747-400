@@ -315,8 +315,10 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       -- DELETE pending) from the route's modification and its predictions
       -- (FCOM p.1238 (11.31.4); before, the active route's: AT ZZV
       -- 230/3000A after CLB DIR had deleted it)
+      -- (2-3) ENG OUT's or ALL ENG's MOD page's ERROR from its own
+      -- predictions (B747_fms_eo_mod_preds; estimate)
       local pageMod = B747_fms_vnav_page_mod(1)
-      local w = B747_fms_vnav_wpts(pageMod).clb
+      local w = B747_fms_vnav_wpts(pageMod, B747_fms_eo().mod ~= nil).clb
       spdalt, error_line, nxWpt = "", "", nil
       if w then
         spdalt = wpt_text(w.leg, tonumber(fmsModules["data"]["transalt"]) or 18000)
@@ -482,23 +484,34 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       -- EPR (PW, RR) or N1 (GE) for level flight at the command speed at CRZ
       -- ALT on the active page (FCOM p.1348, FMSPG p.132; the cruise model:
       -- an estimate; before, N1 from the weight alone for every engine)
+      -- (2026-12-01, the MOD audit 2-4) blank on the MOD page (ALL ENG's
+      -- modification: the page's title MOD): FMSPG p.132 (3.4-3) 3L, "blank
+      -- when a Modification (MOD) is in progress or when the page is
+      -- inactive". Before, shown on MOD ECON CRZ
+      local eo = B747_fms_eo()
       local thrText = ""
       crzThrLabel = perf.N1 and "N1" or "EPR"
       local crzActive, crzChg = vnav_active(2)
-      if crzActive and crz > 0 then
+      if crzActive and crz > 0 and eo.mod ~= "ALL ENG" then
         local v = B747_perf_db.level_setting(perf, gw, crz, cmdMach, isaDev)
         thrText = perf.N1 and string.format("%.1f%%", v) or string.format("%.2f", v)
       end
 
       -- the destination's ETA and fuel: the predictions' (step 8c; FCOM
       -- p.1349: with the step climbs; before, rules of thumb such as 51.6 lb a
-      -- NM); blank without them
+      -- NM); blank without them. (2026-12-01, the MOD audit 2-3) on ENG
+      -- OUT's MOD E/O CRZ page and ALL ENG's MOD CRZ page their own
+      -- (B747_fms_eo_mod_preds: the engine-out or all-engine state EXEC
+      -- would make; estimate), blank while they are being made. Before, the
+      -- active state's
       local etafuel = ""
-      if pred then
-        local _, eh, em = get_ETA_for_Distance(0, pred.dest.t)
+      local fp = pred
+      if eo.mod then fp = (B747_fms_eo_mod_preds()) end
+      if fp then
+        local _, eh, em = get_ETA_for_Distance(0, fp.dest.t)
         -- the fuel blank with CRZ ALT at or above MAX (ATA34_2 p.611;
         -- 2026-11-05 review 4)
-        local f = pred.no_fuel and "" or string.format("%.1f", perf_out(pred.dest.fuel / 1000))
+        local f = fp.no_fuel and "" or string.format("%.1f", perf_out(fp.dest.fuel / 1000))
         etafuel = string.format("%02d%02dz/%s", eh, em, f)
       end
       dICAO = (B747_fmc_route.rte.dest and B747_fmc_route.rte.dest.ident) or "****"
@@ -513,7 +526,6 @@ fmsPages["VNAV"].getPage=function(self,pgNo,fmsID)--dynamic pages need to be thi
       -- E/O, E/O XXXKT or M.XXX) CRZ; the thrust setting, OPT (estimate)
       -- and MAX the engine-out ones; STEP TO up to MAX; <E/O SPD, ALL
       -- ENG>, LRC>; AT the driftdown's level off (step 9h4b) or TO T/D
-      local eo = B747_fms_eo()
       if B747_eo_model.shown(eo) then
         fmsFunctionsDefs["VNAV"]["L2"]={"eospd","crz"}
         fmsFunctionsDefs["VNAV"]["L5"]=eo.crz ~= "EO" and {"eospdmode","EO"} or nil
