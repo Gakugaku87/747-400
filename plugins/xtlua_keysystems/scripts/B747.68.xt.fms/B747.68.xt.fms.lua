@@ -6002,9 +6002,10 @@ do
     if ofp.origin.icao ~= r.origin.ident or ofp.dest.icao ~= r.dest.ident then return nil end
     return ofp
   end
-  -- the uplinked points on the active route's legs: {leg index = point}
-  function wd.legs(u)
-    local r = B747_fmc_route.rte
+  -- the uplinked points on the active route's legs (`r`: another route's,
+  -- 2026-12-01): {leg index = point}
+  function wd.legs(u, r)
+    r = r or B747_fmc_route.rte
     local out, n = {}, 0
     for i, l in ipairs(r.legs) do
       local f = l.fix
@@ -6044,13 +6045,17 @@ do
   -- RTE DATA's LOAD>: the active route's modification with the uplinked
   -- winds (FCOM p.1364: "results in a modification"), the legs' earlier
   -- winds and temperatures replaced (new tables: the modification's legs
-  -- share the active route's)
+  -- share the active route's). (2026-12-01) The points on the legs of the
+  -- route loaded, by their name and place as the uplink's check: into a
+  -- modification already made (FCOM p.1364 leaves it out: estimate) its
+  -- own legs'. Before, by the active route's leg numbers: after a DIRECT
+  -- TO pending each wind went to the leg that many places on
   function B747_fms_company_wind_load()
     local u = wd.up
     local st = B747_fmc_route
     if not (u and st.active) then return end
-    local byLeg = wd.legs(u)
     local r = R.edit(st)
+    local byLeg = wd.legs(u, r)
     local alts = {}
     for k, a in ipairs(u.alts) do alts[k] = a end
     r.windAlts = alts
