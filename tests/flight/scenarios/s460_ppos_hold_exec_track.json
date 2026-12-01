@@ -42,7 +42,7 @@
 
     { "do": "mark", "note": "PPOS>：INBD CRS は今の航跡" },
     { "do": "cdu", "note": "HOLD キー（RTE LEGS HOLD AT）", "keys": ["HOLD"] },
-    { "do": "check", "note": "RTE LEGS HOLD AT の行", "dref": "laminar/B747/fms3/Line12_L", "op": "==", "value": "--------HOLD AT---------" },
+    { "do": "check", "note": "RTE LEGS HOLD AT の行", "dref": "laminar/B747/fms3/Line12_L", "op": "==", "value": "--------       ---------", "cite": "FCOM p.1414 (HOLD AT small: MOD audit group 6, 2026-12-01)" },
     { "do": "cdu", "note": "PPOS>", "keys": ["R6"] },
     { "do": "check", "note": "MOD RTE 1 HOLD", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "MOD RTE 1 HOLD", "stop": true },
     { "do": "check", "note": "FIX は PPOS", "dref": "laminar/B747/fms3/Line03_L", "op": "contains", "value": "PPOS" },

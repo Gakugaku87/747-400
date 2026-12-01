@@ -115,7 +115,7 @@ local legsSmall = {}
 for k = 1, 5 do legsSmall[k] = small(2 * k + 1) end
 key("func_key/dep_arr")          -- HOLD
 if line(1):find("RTE 1 HOLD") then key("ls_key/L6") end   -- NEXT HOLD
-T.equal(line(12), "--------HOLD AT---------", "RTE LEGS HOLD AT: " .. line(1))
+T.equal(line(12), "--------       ---------", "RTE LEGS HOLD AT: " .. line(1))
 T.equal(line(13), lr("*****", "PPOS>"), "its boxes and PPOS> (FCOM p.1414)")
 local n = 0
 for k = 1, 5 do

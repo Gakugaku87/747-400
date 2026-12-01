@@ -93,8 +93,11 @@ key("func_key/legs")
 -- (2026-12-01, MOD audit group 6) the constraints in the LEGS field's
 -- columns: speed 15-17, slash 18, altitude right-aligned in 19-23, A at 24
 -- (FCOM p.1330's "LACRE         250/ 2500A"); before, packed to column 24
-T.equal(line(3), "(600)            /  600A", "LEGS: the heading to 600 ft (FCOM p.1249), its altitude")
-T.check(small(2):find("^ 337` HDG"), "its heading 337 (FCOM p.1249: 180` HDG): " .. small(2))
+-- (2026-12-01, MOD audit group 6) the conditional altitude in five places
+-- ("( 1000)": FCOM p.1330's figure) and HDG right after the degree sign ("
+-- 130`HDG": the same figure); before, "(600)" and "337` HDG"
+T.equal(line(3), "(  600)          /  600A", "LEGS: the heading to 600 ft (FCOM p.1249), its altitude in five places")
+T.check(small(2):find("^ 337`HDG "), "its heading 337 (FCOM p.1330: 130`HDG): " .. small(2))
 -- (2026-11-20, GAP N19-NAV-02) the same heading charted in degrees true
 -- ("337T": ARINC 424 p.85): T after it, as a true course (FCOM p.1331)
 do

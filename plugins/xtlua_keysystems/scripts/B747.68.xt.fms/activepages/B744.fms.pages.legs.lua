@@ -157,9 +157,13 @@ local function leg_title(st, r, i)
     local n = math.floor(l.crs + 0.5) % 360
     -- a heading with HDG ("180` HDG"; an FM leg a course: FCOM p.1249);
     -- (2026-11-20, GAP N19-NAV-02) one charted in degrees true ("085T":
-    -- ARINC 424 p.85) with T, as a true course (FCOM p.1331)
+    -- ARINC 424 p.85) with T, as a true course (FCOM p.1331).
+    -- (2026-12-01, MOD audit group 6) HDG right after the degree sign ("
+    -- 130`HDG" in columns 2-8: FCOM p.1330's figure; FMSPG has no heading
+    -- leg's figure); before, a space between. After a true heading's T a
+    -- space (no figure: estimate)
     crs = string.format("%03d`", n == 0 and 360 or n) .. (l.crs_true and "T" or "")
-      .. (pt:sub(1, 1) == "V" and " HDG" or "")
+      .. (pt:sub(1, 1) == "V" and (l.crs_true and " HDG" or "HDG") or "")
   end
   if not l.fix then dist = "" end
   -- the INTC CRS: the crew's magnetic course
@@ -233,9 +237,22 @@ local function join(name, cons)
   if gap < 0 or (gap == 0 and cons:sub(1, 1) ~= " ") then return nil end
   return name .. string.rep(" ", gap) .. cons
 end
+-- (2026-12-01, MOD audit group 6) an altitude's conditional waypoint (CA,
+-- FA, VA: "(600)") with its altitude in five places ("( 1000)": FCOM
+-- p.1330's figure; FMSPG has no such figure; p.1249's sketch and text
+-- "(1000)" are in a proportional font). On the LEGS lines only: the leg's
+-- name stays "(1000)" for X-Plane's flight plan and the ND. Before,
+-- "(600)" packed
+local ALT_COND = {CA = true, FA = true, VA = true}
+local function shown_name(l)
+  local name = R.leg_name(l)
+  local a = ALT_COND[l.pt or ""] and not l.fix and name:match("^%((%d+)%)$")
+  if a and #a <= 5 then name = string.format("(%5s)", a) end
+  return name
+end
 local function leg_line(st, r, i, ctr)
   local l = r.legs[i]
-  local name = R.leg_name(l)
+  local name = shown_name(l)
   local cons = cons_field(l, fl_above(st, r, i)) or ""
   if ctr then
     local c = join(name .. string.rep(" ", math.max(1, 8 - #name)) .. "<CTR>", cons)
@@ -310,7 +327,10 @@ local function legs_page(st, pgNo, defs, hold_at, fmsID)
   if hold_at then
     defs["L6"] = {"legsholdat", ""}
     defs["R6"] = {"legsholdppos", ""}
-    lines[12] = "--------HOLD AT---------"
+    -- (2026-12-01, MOD audit group 6) HOLD AT in small font between the
+    -- large dashes (FCOM p.1414's figure: columns 9-15; legs_small);
+    -- before, all large
+    lines[12] = "--------       ---------"
     lines[13] = lr("*****", "PPOS>")
     return lines
   end
@@ -449,7 +469,7 @@ local function legs_small(st, pgNo, hold_at, fmsID)
     lines[10] = string.sub(lines[10], 1, 16) .. "RTE COPY"
   end
   if hold_at then
-    lines[12] = BLANK
+    lines[12] = "        HOLD AT         "
   elseif dto_mod(st) then
     lines[12] = "                INTC CRS"
   elseif plan_mode(fmsID) then

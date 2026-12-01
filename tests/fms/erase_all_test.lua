@@ -118,7 +118,7 @@ T.check(eo_mod() == "ENG OUT" and exec_light() == 1, "ENG OUT>: its modification
 -- HOLD AT DELTA (the HOLD key, NEXT HOLD: RTE LEGS HOLD AT): MOD RTE 1 HOLD
 key("func_key/dep_arr")
 if line(1):find("RTE 1 HOLD") then key("ls_key/L6") end
-T.check(line(12) == "--------HOLD AT---------", "RTE LEGS HOLD AT: " .. line(1))
+T.check(line(12) == "--------       ---------", "RTE LEGS HOLD AT: " .. line(1))
 enter("DELTA", "L6")
 T.check(line(1):find("MOD RTE 1 HOLD") and line(3):find("^DELTA"), "HOLD AT DELTA: MOD RTE 1 HOLD: " .. line(1) .. "|" .. line(3))
 T.check(st.mod ~= nil and #R.holds(st.mod) == holds0 + 1, "the route's modification: a new hold")
@@ -129,7 +129,7 @@ key("ls_key/L6")
 T.check(st.mod == nil, "ERASE: the route's modification gone")
 T.check(eo_mod() == nil, "and ENG OUT's (FMSPG p.160: any vertical and/or lateral; before, it stayed)")
 T.check(exec_light() == 0, "the EXEC light off (before, on)")
-T.check(line(1):find("ACT RTE 1 LEGS") and line(12) ~= "--------HOLD AT---------", "the hold gone with it: ACT RTE 1 LEGS (FMSPG p.160): " .. line(1))
+T.check(line(1):find("ACT RTE 1 LEGS") and line(12) ~= "--------       ---------", "the hold gone with it: ACT RTE 1 LEGS (FMSPG p.160): " .. line(1))
 
 -- a change to the route's hold (its LEG TIME) with ENG OUT> pending: ERASE
 -- leaves its page (ACT, NEXT HOLD: FCOM p.1418 item 6)

@@ -88,7 +88,10 @@ local before = onces("FMS/hold")
 key("func_key/dep_arr")
 T.equal(onces("FMS/hold") - before, 0, "the HOLD key: the FMC's page (before: X-Plane's HOLD page)")
 T.check(line(1):find("ACT RTE 1 LEGS"), "no hold in the route: ACT RTE 1 LEGS (FCOM p.1414): " .. line(1))
-T.equal(line(12), "--------HOLD AT---------", "the HOLD AT line")
+-- (2026-12-01, MOD audit group 6) HOLD AT small between the large dashes
+-- (FCOM p.1414's figure, columns 9-15); before, all large
+T.equal(line(12), "--------       ---------", "the HOLD AT line: its dashes large")
+T.equal(small(12), "        HOLD AT         ", "HOLD AT small in columns 9-15 (FCOM p.1414)")
 T.equal(line(13), "*****              PPOS>", "its boxes and PPOS>")
 T.equal(line(5), "BRAVO                   ", "the route's waypoints on it")
 
@@ -176,7 +179,7 @@ T.check(R.is_hold(h) and h.crs == 45 and h.turn == "R" and h.dist == 4.5 and h.t
 -- NEXT HOLD: RTE LEGS HOLD AT; HOLD AT ZZD, not in the route: HOLD AT ZZD
 -- in the scratchpad, put on a line (FCOM p.1414)
 key("ls_key/L6")
-T.equal(line(12), "--------HOLD AT---------", "NEXT HOLD: RTE LEGS HOLD AT")
+T.equal(line(12), "--------       ---------", "NEXT HOLD: RTE LEGS HOLD AT")
 enter("ZZD", "L6")
 T.equal(pad(), "HOLD AT ZZD", "ZZD not in the route: HOLD AT ZZD in the scratchpad")
 key("ls_key/L1")
@@ -290,6 +293,6 @@ key("func_key/dep_arr")
 T.check(line(1):find("ACT RTE 1 HOLD"), "BRAVO's hold still ahead: " .. line(1))
 table.remove(st.rte.legs, 3)
 frames(0.5)
-T.equal(line(12), "--------HOLD AT---------", "no hold left on the RTE HOLD page: RTE LEGS HOLD AT (estimate)")
+T.equal(line(12), "--------       ---------", "no hold left on the RTE HOLD page: RTE LEGS HOLD AT (estimate)")
 
 T.done()

@@ -36,7 +36,7 @@
 
     { "do": "mark", "note": "RTE LEGS HOLD AT：予測（1-2）" },
     { "do": "cdu", "note": "HOLD、6L（ホールドがあれば <NEXT HOLD。RTE LEGS HOLD AT なら空のスクラッチパッドで何もしない）", "keys": ["HOLD", "L6"] },
-    { "do": "check", "note": "RTE LEGS HOLD AT", "dref": "laminar/B747/fms3/Line12_L", "op": "==", "value": "--------HOLD AT---------", "stop": true },
+    { "do": "check", "note": "RTE LEGS HOLD AT", "dref": "laminar/B747/fms3/Line12_L", "op": "==", "value": "--------       ---------", "cite": "FCOM p.1414 (HOLD AT small: MOD audit group 6, 2026-12-01)", "stop": true },
     { "do": "check", "note": "AKAGI の予測の速さと高度（.853/FL350 の形、小さい字：FCOM p.1414 の図。直す前は空白）", "dref": "laminar/B747/fms3/Line03_S", "op": "matches", "value": "[.]?[0-9]{3}/FL3[0-9]{2} $" },
     { "do": "snapshot", "note": "RTE LEGS HOLD AT", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line03_L", "laminar/B747/fms3/Line03_S", "laminar/B747/fms3/Line05_L", "laminar/B747/fms3/Line05_S", "laminar/B747/fms3/Line07_L", "laminar/B747/fms3/Line07_S", "laminar/B747/fms3/Line13_L" ] },
     { "do": "set", "note": "操縦輪を隠す（撮影のため）", "dref": "sim/graphics/view/hide_yoke", "value": 0 },

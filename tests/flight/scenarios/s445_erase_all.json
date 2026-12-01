@@ -41,7 +41,7 @@
     { "do": "check", "note": "ENG OUT の変更：EXEC の灯", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 1, "stop": true },
     { "do": "snapshot", "note": "ENG OUT の保留中の VNAV のページ", "drefs": [ "laminar/B747/fms3/Line01_L", "laminar/B747/fms3/Line13_L" ] },
     { "do": "cdu", "note": "HOLD、6L（ホールドがあれば <NEXT HOLD。RTE LEGS HOLD AT なら空のスクラッチパッドで何もしない）", "keys": ["HOLD", "L6"] },
-    { "do": "check", "note": "RTE LEGS HOLD AT", "dref": "laminar/B747/fms3/Line12_L", "op": "==", "value": "--------HOLD AT---------", "stop": true },
+    { "do": "check", "note": "RTE LEGS HOLD AT", "dref": "laminar/B747/fms3/Line12_L", "op": "==", "value": "--------       ---------", "cite": "FCOM p.1414 (HOLD AT small: MOD audit group 6, 2026-12-01)", "stop": true },
     { "do": "cdu", "note": "ATMUG を HOLD AT の箱（6L）に", "keys": ["ATMUG", "L6", "?SEL"] },
     { "do": "sleep", "seconds": 1 },
     { "do": "check", "note": "MOD RTE 1 HOLD", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "MOD RTE 1 HOLD", "stop": true },
