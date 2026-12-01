@@ -1,0 +1,72 @@
+{
+  "name": "s444_erase_activation",
+  "description": "ACTIVATE の後（EXEC の前）の ERASE（2026-12-01、MOD 監査 1-5）の X-Plane での確認、空中。s442 と同じく FL350 で RJAA の東から空中開始（機体を読み直す）。RTE で RJAA→RJBB、DIRECT AKAGI。ACTIVATE：EXEC の灯が点き、RTE の 6L は <ERASE（FMSPG p.92 (3.2-32)。直す前は <RTE 2）、LEGS の 6L も <ERASE（FMSPG p.120 (3.3-11) の NOTE。直す前は <RTE 2 LEGS）。LEGS の ERASE で有効化が消え（EXEC の灯が消える）、<RTE 2 LEGS と ACTIVATE> に戻る。LEGS の ACTIVATE> の後、RTE のページの ERASE でも消える。ACTIVATE と EXEC の後、RTE COPY で RTE 2 を作り、RTE 2 LEGS で ACTIVATE>：6L に <ERASE、押すと RTE 2 の有効化だけが消え、実行中の RTE 1 はそのまま。CDU を撮る。Lua の誤りも確かめる。",
+  "reload": true,
+  "flight": {
+    "lle_air_start": { "latitude": 35.95, "longitude": 140.6, "elevation_in_meters": 10668, "heading_true": 255, "speed_in_meters_per_second": 249 },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "sleep", "seconds": 10, "note": "空中開始の揺れと FMS の初期化" },
+    { "do": "cdu", "note": "MENU、<FMC（IDENT）", "keys": ["MENU", "L1"] },
+    { "do": "wait", "note": "航法データを読み終える", "dref": "laminar/B747/fms3/Line05_L", "op": "contains", "value": "AIRAC", "timeout": 120 },
+    { "do": "cdu", "note": "RTE：RJAA→RJBB、NEXT、DIRECT AKAGI（SELECT DESIRED WPT の最初）", "keys": ["RTE", "RJAA", "L1", "RJBB", "R1", "NEXT", "AKAGI", "R1", "?SEL"] },
+    { "do": "check", "note": "RTE 1（まだ有効でない）", "dref": "laminar/B747/fms3/Line01_L", "op": "matches", "value": "^ +RTE 1 +$", "stop": true },
+    { "do": "check", "note": "6L は <RTE 2、6R は ACTIVATE>", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<RTE 2 +ACTIVATE>$" },
+
+    { "do": "mark", "note": "ACTIVATE：RTE と LEGS の 6L に <ERASE（1-5）" },
+    { "do": "cdu", "note": "ACTIVATE>（RTE 2/2 の 6R）", "keys": ["R6"] },
+    { "do": "check", "note": "EXEC の灯", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 1, "stop": true },
+    { "do": "check", "note": "RTE の 6L は <ERASE（FMSPG p.92。直す前は <RTE 2）", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<ERASE" },
+    { "do": "cdu", "note": "PREV：RTE 1/2", "keys": ["PREV"] },
+    { "do": "check", "note": "RTE 1/2 の 6L も <ERASE", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<ERASE" },
+    { "do": "set", "note": "操縦輪を隠す（撮影のため）", "dref": "sim/graphics/view/hide_yoke", "value": 0 },
+    { "do": "view", "note": "左の CDU", "the": -34, "psi": 24, "fov": 18 },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "shot", "name": "cdu_rte_activate_erase" },
+    { "do": "cdu", "keys": ["LEGS"] },
+    { "do": "check", "note": "RTE 1 LEGS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "RTE 1 LEGS" },
+    { "do": "check", "note": "LEGS の 6L は <ERASE（FMSPG p.120 の NOTE。直す前は <RTE 2 LEGS）", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<ERASE" },
+    { "do": "shot", "name": "cdu_legs_activate_erase" },
+    { "do": "cdu", "note": "ERASE（LEGS の 6L）", "keys": ["L6"] },
+    { "do": "check", "note": "EXEC の灯が消える（有効化が消えた）", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 0 },
+    { "do": "check", "note": "<RTE 2 LEGS と ACTIVATE> に戻る", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<RTE 2 LEGS +ACTIVATE>$" },
+
+    { "do": "mark", "note": "LEGS の ACTIVATE>、RTE のページの ERASE" },
+    { "do": "cdu", "note": "ACTIVATE>（LEGS の 6R）", "keys": ["R6"] },
+    { "do": "check", "note": "EXEC の灯", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 1 },
+    { "do": "cdu", "note": "RTE、ERASE（6L）", "keys": ["RTE", "L6"] },
+    { "do": "check", "note": "EXEC の灯が消える", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 0 },
+    { "do": "check", "note": "<RTE 2 に戻る", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<RTE 2 " },
+
+    { "do": "mark", "note": "ACTIVATE と EXEC、RTE COPY で RTE 2" },
+    { "do": "cdu", "keys": ["R6", "EXEC"] },
+    { "do": "check", "note": "ACT RTE 1", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT RTE 1", "stop": true },
+    { "do": "cdu", "note": "<RTE COPY（5L）", "keys": ["L5"] },
+    { "do": "check", "note": "RTE COPY COMPLETE", "dref": "laminar/B747/fms3/Line11_L", "op": "contains", "value": "COMPLETE" },
+
+    { "do": "mark", "note": "RTE 2 LEGS の ACTIVATE> と ERASE：RTE 2 の有効化だけが消える" },
+    { "do": "cdu", "note": "LEGS、<RTE 2 LEGS（6L）", "keys": ["LEGS", "L6"] },
+    { "do": "check", "note": "RTE 2 LEGS", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "RTE 2 LEGS", "stop": true },
+    { "do": "cdu", "note": "ACTIVATE>（6R）", "keys": ["R6"] },
+    { "do": "check", "note": "EXEC の灯", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 1 },
+    { "do": "check", "note": "RTE 2 LEGS の 6L は <ERASE", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<ERASE" },
+    { "do": "cdu", "note": "ERASE", "keys": ["L6"] },
+    { "do": "check", "note": "EXEC の灯が消える", "dref": "laminar/B747/fms/exec_light_pilot", "op": "==", "value": 0 },
+    { "do": "check", "note": "RTE 2 LEGS のまま、<RTE 1 LEGS と ACTIVATE>", "dref": "laminar/B747/fms3/Line13_L", "op": "matches", "value": "^<RTE 1 LEGS +ACTIVATE>$" },
+    { "do": "cdu", "note": "LEGS キー：実行中の RTE 1", "keys": ["LEGS"] },
+    { "do": "check", "note": "ACT RTE 1 LEGS（RTE 1 はそのまま）", "dref": "laminar/B747/fms3/Line01_L", "op": "contains", "value": "ACT RTE 1 LEGS" },
+    { "do": "set", "note": "操縦輪を戻す", "dref": "sim/graphics/view/hide_yoke", "value": 1 },
+    { "do": "view", "name": "forward" }
+  ]
+}
