@@ -173,6 +173,7 @@ T.check(rt:get("laminar/B747/fms/exec_light_pilot") == 1 and rt:get("laminar/B74
 T.equal(line(3), "CHARL      /FL220AFL240B", "CHARL the active waypoint")
 T.check(line(13):find("^<ERASE"), "ERASE at 6L")
 T.equal(small(12), "                INTC CRS", "INTC CRS (FMSPG p.144)")
+T.equal(line(12), "--------------          ", "its line: 14 dashes (FCOM p.1333's figure; 2026-12-01, before 13)")
 T.check(line(13):find("007`>$"), "the route's course into CHARL with its caret: " .. line(13))
 key("ls_key/R6")
 T.check(small(2):find("^ 007`"), "INTC CRS 007: the course into CHARL: " .. small(2))

@@ -286,9 +286,20 @@ local function progress_pred(pred, mult)
   end
   local toRow = to and row(legs[to].fix.ident, pred.pts[to]) or ""
   local nextRow = nxt and row(legs[nxt].fix.ident, pred.pts[nxt]) or ""
-  local dest = B747_fmc_route.rte.dest
-  local destRow = string.format("%-4s    %4d %s  %s", dest and dest.ident or "", math.floor(pred.dest.x + 0.5),
-    eta(pred.dest.t), fuel(pred.dest.fuel))
+  -- (2026-12-01) with a modification of the active route, its destination
+  -- and predictions (the line titled MOD: FCOM p.1372 (11.42.28); FMSPG
+  -- p.147: relative to the modified route), dashes while they are being
+  -- made or without them (FMSPG p.125); TO and NEXT the active route's
+  local st = B747_fmc_route
+  local dest = (st.mod or st.rte).dest
+  local dp, nf = pred.dest, pred.no_fuel
+  if st.mod then
+    local mp = B747_fms_mod_preds()
+    dp, nf = mp and mp.dest, mp and mp.no_fuel
+  end
+  local destRow = dp and string.format("%-4s    %4d %s  %s", dest and dest.ident or "", math.floor(dp.x + 0.5),
+    eta(dp.t), nf and "     " or string.format("%5.1f", dp.fuel * mult / 1000))
+    or string.format("%-4s     --- ----  ---.-", dest and dest.ident or "")
   local ex, et
   -- (step 9h4b) LEVEL AT in the engine-out driftdown, its level off (FCOM
   -- p.1373; FMSPG p.3.4-19); TO T/C on the ground and in the climb, by the
@@ -499,7 +510,10 @@ string.format("%-5s", B747DR_last_waypoint).."        "..string.sub(B747DR_waypo
 "                 Z      ",
 " NEXT                   ",
 "                 Z      ",
-" DEST                   ",
+-- (2026-12-01) MOD with a modification of the active route (FCOM p.1372
+-- (11.42.28): "a modification has been made on another page"), on the
+-- predictions' page (progress_pred)
+string.format("%-24s", (B747_fmc_route.mod and B747_fms_preds()) and " MOD" or " DEST"),
 "                 Z      ",
 label,
 "                        ", 

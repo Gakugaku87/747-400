@@ -1593,10 +1593,13 @@ end
 local vnavMissed, vnavMissedCrz = nil, nil
 local function missed_leg(l) return vnavMissed ~= nil and vnavMissed[l.orig or l] == true end
 -- the prediction's input for a cruise altitude, nil without an active route
-function B747_fms_pred_input(crz)
+-- (2026-12-01) `rt`: the active route's modification for its own
+-- predictions (B747_fms_mod_preds), else the active route; `rtPts` the
+-- predictions for its turns' speeds (B747_fms_turns)
+function B747_fms_pred_input(crz, rt, rtPts)
   local st = B747_fmc_route
   if not st.active or crz == nil or crz <= 0 then return nil end
-  local R, r = B747_route_model, st.rte
+  local R, r = B747_route_model, rt or st.rte
   local legs, clbLast, lastCon, rwy = {}, nil, nil, nil
   -- (step 9e2) the approach's runway passed: its legs left are the missed
   -- approach's, no E/D (FCOM p.1258: the E/D 50 ft above the threshold;
@@ -1652,8 +1655,13 @@ function B747_fms_pred_input(crz)
   end
   -- (step LF2; notes/ATA-34-61-FMC.md §127) each leg the longer (a turn
   -- flown over its fix) or shorter (a fly-by turn) by the turn into it as
-  -- LNAV flies it
-  B747_fms_turns(legs, r)
+  -- LNAV flies it; (2026-12-01) a modification's by its own path
+  -- (B747_fmc_lnav_build's), none without one
+  if not rt then
+    B747_fms_turns(legs, r)
+  elseif B747_fms_mod_path() then
+    B747_fms_turns(legs, r, B747_fms_mod_path(), rtPts)
+  end
   -- the phase: the FMC's VNAV's (step 9b; before, the old AP's flightPhase)
   local phase = "clb"
   local vph = B747_fms_vnav_phase and B747_fms_vnav_phase()
@@ -1934,7 +1942,8 @@ local function rta_update(s, r)
   return r
 end
 function update_preds()
-  if simDRTime < predNext then return end
+  -- (2026-12-01) at once for a modification changed or sequenced too
+  if simDRTime < predNext and not B747_fms_mod_preds_stale() then return end
   predNext = simDRTime + 10
   local s = B747_fms_pred_input(B747BR_cruiseAlt)
   predField = s and s.field or nil
@@ -1957,6 +1966,69 @@ function update_preds()
   put_profile(s, predResult)
   vnav_geo_set(s, predResult)
   predUnableNext = unable_next(s, predResult)
+  B747_fms_mod_preds_update(s, noFuel)
+end
+
+-- (2026-12-01; the user's flight: MOD RTE 1 LEGS without predictions) the
+-- active route's modification's predictions: FCOM p.1333's MOD RTE 1 LEGS
+-- shows them (285/ 9280), p.1372 (11.42.28) PROGRESS's MOD line
+-- "Performance predictions include modification", FMSPG p.147 (relative to
+-- the modified route), p.125 (dashed until the FMC has the new ones). Made
+-- with the active route's (update_preds: its input from the modification's
+-- legs, the same speeds, weight and winds, its ENG OUT and fuel rules) for
+-- the pages alone: never VNAV's, the ND's, the profile's or RTA's. Kept
+-- with the modification, its count of changes and its first leg (a change
+-- or a sequencing: none, dashes, until update_preds makes them again at
+-- once). Its turns by its own LNAV path (B747_fmc_lnav_build's, with the
+-- route's changes) at the active route's predicted speeds at the same legs
+-- (a modification's copies keep theirs as orig; a new leg's the speed now:
+-- B747_fms_turns'). In a do block: the main chunk's locals are at Lua's 200
+do
+  local modPred, modFor, modEdits, modFirst = nil, nil, nil, nil
+  local modPath = nil
+  function B747_fms_mod_path_set(p) modPath = p end
+  function B747_fms_mod_path() return modPath end
+  local function same(st)
+    return modFor == st.mod and modEdits == st.edits and modFirst == st.mod.legs[1]
+  end
+  -- the active route's predictions at the modification's legs (also for
+  -- its path's turns: B747_fmc_lnav_build)
+  local function active_pts(m)
+    local pts = predResult and predResult.pts
+    if not pts then return nil end
+    local at, out = {}, {}
+    for i, l in ipairs(B747_fmc_route.rte.legs) do at[l.orig or l] = i end
+    for i, l in ipairs(m.legs) do
+      local k = at[l.orig or l]
+      if k then out[i] = pts[k] end
+    end
+    return out
+  end
+  B747_fms_mod_active_pts = active_pts
+  -- the modification's predictions, or nil and whether they are being made
+  -- (the pages' dashes: FMSPG p.125); nil, false without a modification of
+  -- the active route or without the active route's predictions
+  function B747_fms_mod_preds()
+    local st = B747_fmc_route
+    if not (st.active and st.mod) then return nil, false end
+    if same(st) then return modPred, false end
+    return nil, predResult ~= nil
+  end
+  function B747_fms_mod_preds_stale()
+    local st = B747_fmc_route
+    return st.active == true and st.mod ~= nil and not same(st)
+  end
+  -- update_preds's: `s` the active route's input (nil: no predictions),
+  -- `noFuel` its fuel rule (CRZ ALT at or above MAX)
+  function B747_fms_mod_preds_update(s, noFuel)
+    local st = B747_fmc_route
+    modPred, modFor, modEdits, modFirst = nil, st.mod, st.edits, st.mod and st.mod.legs[1]
+    if not (s and st.active and st.mod) then return end
+    local ms = B747_fms_pred_input(B747BR_cruiseAlt, st.mod, active_pts(st.mod))
+    if not ms or (ms.eo and ms.crz > B747_fms_eo_crz_max() + 1) then return end
+    modPred = B747_pred_model.predict(ms)
+    if modPred then modPred.no_fuel = noFuel or nil end
+  end
 end
 
 -- VNAV (6-1/6-2 step 9b; notes/ATA-34-61-FMC.md §56): the FMC's vertical
@@ -2882,14 +2954,18 @@ local lnavPath=nil
 local TURN_KEEP = 4
 do
   local cache, age, gen, byRouteLeg = {}, {}, 0, setmetatable({}, {__mode = "k"})
-  function B747_fms_turns(legs, r)
-    local path = lnavPath
+  -- (2026-12-01) `mpath`, `mpts`: a modification's path and its legs'
+  -- predictions for the speeds (B747_fms_mod_preds); its turns kept in the
+  -- cache, not by the route's legs, the cache's age the active route's
+  function B747_fms_turns(legs, r, mpath, mpts)
+    local path = mpath or lnavPath
     if not path then return end
     local byLeg = {}
     for _, e in ipairs(path) do if e.leg then byLeg[e.leg] = e end end
     local pts = predResult and predResult.pts
+    if mpath then pts = mpts end
     local isa = B747_fms_isa_dev()
-    gen = gen + 1
+    if not mpath then gen = gen + 1 end
     for i = 2, #legs do
       local e1, e2 = byLeg[i - 1], byLeg[i]
       if e1 and e2 and e1.b then
@@ -2912,9 +2988,10 @@ do
         local l = legs[i]
         l.turn = math.max(x, -l.dist)
         l.dist = l.dist + l.turn
-        if r.legs[i] then byRouteLeg[r.legs[i]] = x end
+        if r.legs[i] and not mpath then byRouteLeg[r.legs[i]] = x end
       end
     end
+    if mpath then return end
     for k in pairs(cache) do
       if age[k] <= gen - TURN_KEEP then cache[k], age[k] = nil, nil end
     end
@@ -3034,11 +3111,14 @@ end
 -- the path's turns): LNAV's now (the true airspeed and the wind) at the
 -- active waypoint and the fix sequenced last (i<=1), the predictions' true
 -- airspeed at the others' fixes with the wind now (B747_fms_turns')
-function B747_fmc_turn_kt(i)
+-- (2026-12-01) `pts`: other predictions by the legs (a modification's:
+-- B747_fmc_lnav_build), false for none
+function B747_fmc_turn_kt(i,pts)
   local air=lnavAir
   local now=air and ((air.tas or air.gs)+(air.wind or 0)) or (simDR_groundspeed*1.94384+simDR_wind_speed)
   if i<=1 then return now end
-  local p=predResult and predResult.pts and predResult.pts[i]
+  if pts==nil then pts=predResult and predResult.pts end
+  local p=pts and pts[i]
   local vt=nil
   if p and p.h then
     local m=p.machMode and p.mach or (p.cas and B747_perf_db.cas_to_mach(p.cas,p.h)) or p.mach
@@ -3051,8 +3131,8 @@ end
 -- flown over the point before it (the path model's turn_in): at the fix
 -- before it, the active leg's at the speed when its leg before was
 -- sequenced; at least 150 kt (B747_fms_turns')
-function B747_fmc_turn_kt_into(i)
-  local v=(i<=1 and B747_fmc_nd_line_prev_kt()) or B747_fmc_turn_kt(i-1)
+function B747_fmc_turn_kt_into(i,pts)
+  local v=(i<=1 and B747_fmc_nd_line_prev_kt()) or B747_fmc_turn_kt(i-1,pts)
   return math.max(v or 150,150)
 end
 function B747_fmc_lnav_build()
@@ -3063,6 +3143,15 @@ function B747_fmc_lnav_build()
   if st.active and key~=lnavFirst and not lnavSequencing then B747_fmc_nd_line_prev(nil) end
   routePath=B747_path_model.build(r.legs,B747_route_model.leg_from(r,1),{var=lnav_var,alt=simDR_pressureAlt1,
     kt=B747_fmc_turn_kt_into,prev=st.active and B747_fmc_nd_line_prev_of() or nil})
+  -- (2026-12-01) the active route's modification's path, for its
+  -- predictions' turns (B747_fms_mod_preds): its turns at the active
+  -- route's predicted speeds at the same legs, as the active route's at
+  -- its own (B747_fms_mod_active_pts)
+  local m=st.active and st.mod or nil
+  local mpts=m and B747_fms_mod_active_pts(m) or false
+  B747_fms_mod_path_set(m and B747_path_model.build(m.legs,B747_route_model.leg_from(m,1),{var=lnav_var,
+    alt=simDR_pressureAlt1,kt=function(i) return B747_fmc_turn_kt_into(i,mpts) end,
+    prev=B747_fmc_nd_line_prev_of()}) or nil)
   if not st.active then lnavPath,lnavFirst=nil,nil return end
   if key~=lnavFirst and not lnavSequencing then
     B747_lnav_model.reset(B747_fmc_lnav)
