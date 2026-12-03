@@ -4,10 +4,10 @@
 -- (laminar/B747/autopilot/fail/fcc, servo) make their channel invalid
 -- (B747.70.afds_model.lua): no engage, an engaged one drops out (AUTOPILOT
 -- DISC with the last: ATA22 p.382), one of them NO LAND 3 and two NO
--- AUTOLAND (ATA22 p.384), the F/Ds go on (MMEL p.58 (22-1): the FCC SERVO
+-- AUTOLAND (ATA22 p.384), the F/Ds go on (MMEL p.58 (22-10-1): the FCC SERVO
 -- circuit breaker open, the A/P only). The TO/GA SWITCHES (BOTH) failure
 -- (fail/toga_switches): the engines module counts no push, so no G/A and
--- no EGT amber inhibit (MMEL p.62 (22-5); FCOM p.872). The model first,
+-- no EGT amber inhibit (MMEL p.62 (22-31-3); FCOM p.872). The model first,
 -- then the autopilot module and the engines module as XTLua runs them
 -- (tests/lib/xtlua.lua), then the repair.
 local T = dofile("tests/lib/check.lua")("afds_fail")

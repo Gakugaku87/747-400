@@ -321,7 +321,7 @@ end
 -- (N19-FAIL-01, the failure window) its FCC failed (`inp.fcc_fail`, {L, C,
 -- R} true failed: ATA22 p.382, an FCC fault disengages the A/P) or its
 -- servos (`inp.servo_fail`: the FCC SERVO circuit breaker open, the A/P
--- only, the F/Ds go on: MMEL p.58 (22-1)); either is one failure of the
+-- only, the F/Ds go on: MMEL p.58 (22-10-1)); either is one failure of the
 -- autoland's kind "FCC, servo, or servo loop" (ATA22 p.384: the channels
 -- valid in M.capability). The FCC's other outputs (its F/D when the FLT DIR
 -- source selects it, the MCP's source: ATA22 p.238, p.369) are not built:
