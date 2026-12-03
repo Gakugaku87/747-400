@@ -476,3 +476,19 @@ X-Plane の `sim/flightmodel/failures/onground_any`（どれか 1 輪が接地�
 - 試験：`tests/fms/wb_window_fmc_test.lua` に 4 件（41 件）。
   - 5 m/s では入らない、空中では入らない、地上で止まっていれば入る、滑走中でも外せる。
   - 直す前のコードでは 1 件が落ちる。
+
+## 22. 脚上げのときの車輪の制動（de-spin）：作らない（2026-12-04：GAP N19-GEAR-02。worktree `D:/b747_n19_misc`）
+
+- 資料：
+  - ATA29_32 p.400 (32-41 p.20)：de-spin の作動筒は代替の metering valve（内側）に付き、脚のレバーを UP にすると系統 4 の圧で押され、系統 1 の減圧した圧をブレーキに送って、脚上げの間に車輪の回転を止める。p.390 (32-41 p.10)：胴体脚と翼脚の上げの間の制動は系統 1。
+  - MMEL p.191 (32-41-4 Inflight Wheel Braking System)：不作動で出発してよいのは、離陸性能を脚下げで出し、離陸の後 2 分以上脚を下げたままにするとき（乗員の手順だけ。表示は無い）。
+  - 減圧の値、どこで終わるか（レバー OFF か、ドアの閉か）は資料に無い。前脚は対象でない（ブレーキが無い）。
+- X-Plane で車輪の回転を変えられるか（`Resources/plugins/DataRefs.txt`）：
+  - 車輪の回転（`sim/flightmodel2/gear/tire_rotation_speed_rad_sec`・`tire_rotation_rate_rad_sec`・`tire_rotation_angle_deg`）は書けない（読むだけ）。止めるには X-Plane のブレーキを掛けるしかない。
+  - 左右のブレーキ（`sim/cockpit2/controls/left_brake_ratio`・`right_brake_ratio`）は、操縦室のブレーキペダルの絵がそのまま動く（`objects/747_cockpit/Cockpit_Accy.obj` のペダルの回転が、この 2 つで 0〜15°）。脚上げのたびにペダルが踏まれて見える。
+  - 駐機ブレーキ（`sim/cockpit2/controls/parking_brake_ratio`）は、ブレーキの系統が駐機ブレーキの保持（閉じ込めた圧）と輪止めに使っている（§2.4、§21）。空中で X-Plane のブレーキが車輪を止めるか、`brake_absorbed_J`（ブレーキの温度のモデル `B747.10.btms_model.lua` が読む）にどれだけ熱が入るかは、X-Plane で確かめないと分からない。
+- 回転が効く所：外の 3D の車輪の回転（`objects/747_exterior/Exterior_Gear1.obj`・`Exterior_Gear2.obj` の `tire_rotation_angle_deg[0]〜[4]`）と、前脚の回転で鳴る音（`.snd` の rattle：前脚は de-spin の対象でない）だけ。X-Plane の空中の車輪は飛び方に効かない。系統（油圧の流量、EICAS、ブレーキの圧の計器）にも出ない。
+- 判断：作らない。
+  - 実機で見えるのは、外から見た主脚の車輪が脚上げの間に止まることだけで、3D は対象外（CLAUDE.md）。
+  - 作るには X-Plane のブレーキを空中で掛けるしかなく、ペダルの絵が動くか、駐機ブレーキの使い方を変えることになる。減圧の値も資料に無い（推定になる）。
+  - 作るなら、故障の窓の「飛行中の車輪の制動」（MMEL p.191）と一緒に、ブレーキのモデル（`B747.10.brake_model.lua`）に de-spin の出力（レバー UP、系統 4 の圧、系統 1 の圧）を足し、X-Plane には駐機ブレーキの比で渡す形（ペダルを動かさない）。X-Plane で、車輪が止まるか、ブレーキの温度が上がりすぎないか、駐機ブレーキの見た目と PARK BRAKE SET に出ないかを見る。
