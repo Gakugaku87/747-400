@@ -17,10 +17,9 @@ B747DR_reverser_hyd_psi_4       = find_dataref("laminar/B747/hydraulics/pressure
 B747DR_reverser_fail_prv_closed   = find_dataref("laminar/B747/air/fail/prv_closed")
 B747DR_reverser_fail_hpsov_closed = find_dataref("laminar/B747/air/fail/hpsov_closed")
 local ADV_REVERSER = 126            -- ENG 1-4 REVERSER: 126-129
--- (2026-12-04, N19-ENG-19) STATUS ENG 1-4 REVERSER: the warning table has no
--- slot for it yet (the WARN role adds one; then its first DRindex here,
--- laminar/B747/CAS/status_status). nil: not written
-local STS_REVERSER = nil
+-- (2026-12-04, N19-ENG-19) STATUS ENG 1-4 REVERSER: 168-171
+-- (laminar/B747/CAS/status_status; B747.87.xt.warning.lua, N19-WARN-05)
+local STS_REVERSER = 168
 B747DR_reverser_CAS_status      = find_dataref("laminar/B747/CAS/status_status")
 local TYPES = {[0] = "PW", [1] = "GE", [2] = "RR"}
 local fire_arm = {}
