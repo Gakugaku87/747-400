@@ -523,6 +523,8 @@ F sim/operation/failures/rel_tire3 xp LEFT BODY GEAR TIRE BURST
 F sim/operation/failures/rel_tire2 xp RIGHT BODY GEAR TIRE BURST
 F sim/operation/failures/rel_tire5 xp LEFT WING GEAR TIRE BURST
 F sim/operation/failures/rel_tire4 xp RIGHT WING GEAR TIRE BURST
+G GEAR LEVER AND PEDAL STEERING
+F laminar/B747/gear/fail/lever_lock on GEAR LEVER LOCK (STAYS LOCKED)
 
 C 34 NAVIGATION
 G AIR DATA AND INERTIAL

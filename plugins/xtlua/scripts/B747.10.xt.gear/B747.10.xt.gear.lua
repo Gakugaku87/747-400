@@ -100,6 +100,10 @@ dofile("B747.10.xt.steering.lua")
 -- the brakes' temperature and the tires' pressure
 dofile("B747.10.xt.wheels.lua")
 B747DR_gear_lever_lock          = find_dataref("laminar/B747/gear/lever_lock")
+-- (N19-FAIL-01, the failure window) the lever lock's solenoid stays latched:
+-- the lever stays locked in flight; LOCK OVRD still releases it (MMEL p.188
+-- (32-31-1): inoperative latched provided the override works; FCOM p.1512)
+B747DR_gear_fail_lever_lock     = find_dataref("laminar/B747/gear/fail/lever_lock")
 
 --Marauder28
 --Autobrake OFF/DISARM logic
@@ -422,7 +426,7 @@ function B747_set_gear_handle_lock()
     -- OVERRIDE LOCK BUTTON IS PRESSED
     if B747_gear_handle_lock_override == 1 then
         B747_gear_handle_lock = 0
-    elseif B747DR_pseu_lever_unlock == 1 and B747DR_gact_bus_dc[1] > 0.5 then
+    elseif B747DR_pseu_lever_unlock == 1 and B747DR_gact_bus_dc[1] > 0.5 and B747DR_gear_fail_lever_lock < 0.5 then
         B747_gear_handle_lock = 0
     else
         B747_gear_handle_lock = 1

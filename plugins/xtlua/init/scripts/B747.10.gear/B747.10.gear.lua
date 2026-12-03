@@ -123,6 +123,9 @@ B747DR_gear_fail_actuator      = deferred_dataref("laminar/B747/gear/fail/actuat
 B747DR_gear_fail_door          = deferred_dataref("laminar/B747/gear/fail/door", "array[5]")
 B747DR_gear_fail_indication    = deferred_dataref("laminar/B747/gear/fail/indication", "array[5]")
 B747DR_gear_fail_truck_tilt    = deferred_dataref("laminar/B747/gear/fail/truck_tilt", "array[5]")
+-- (N19-FAIL-01, the failure window) the lever lock's solenoid stays
+-- latched, 1: the lever locked at OFF until LOCK OVRD (MMEL p.188 (32-31-1))
+B747DR_gear_fail_lever_lock    = deferred_dataref("laminar/B747/gear/fail/lever_lock", "number")
 -- (2026-11-04) failures for the failure window (notes/ATA-32.md §17): the
 -- primary [0] and alternate [1] landing gear subsystem failed to the air
 -- position (AIR/GND SYSTEM, A/G DISAGREE); one subsystem's position sensing
