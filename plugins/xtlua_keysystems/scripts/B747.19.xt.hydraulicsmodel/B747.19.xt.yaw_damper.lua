@@ -38,6 +38,9 @@ simDR_yd_r                      = find_dataref("sim/flightmodel/position/R")
 simDR_yd_ny                     = find_dataref("sim/flightmodel/forces/g_side")
 local yd_state = YD.new()
 local yd_inputs = YD.inputs()
+-- the actuators' moves in X-Plane's time (B747.19.surface_model.lua)
+local SURF = B747_surface_model
+local yd_clock = SURF.clock()
 local function yd_read(inp)
     inp.switch[1] = B747DR_button_switch_position[82] > 0.95
     inp.switch[2] = B747DR_button_switch_position[83] > 0.95
@@ -75,11 +78,15 @@ function yaw_damper_system(doCompute)
     -- valve (upper 3, lower 2: FCOM p.949). Without it it stops and no INOP
     -- shows (the modules inhibit the faults a lack of hydraulic power
     -- causes: ATA27 p.40). 4-1 step 4. Disengaged, its springs center it
-    -- (ATA22 p.90). The ratio of the 4 degrees, at most 2 a 0.3 s (the
-    -- actuator's speed: an estimate)
+    -- (ATA22 p.90). The ratio of the 4 degrees, at most 15 degrees of
+    -- rudder a second in X-Plane's time (the actuator's speed: the
+    -- 747-100's, NASA_SIM p.279; GAP N19-FCTL-04, 2026-12-04: before, 2 a
+    -- 0.3 s an XTLua tick, about 25 degrees a second)
     local upr, lwr = 0, 0
     if yd.engaged[1] and B747_fcsov_yaw_damper_hyd(3) then upr = yd.cmd[1] / YD.AUTH_FULL end
     if yd.engaged[2] and B747_fcsov_yaw_damper_hyd(2) then lwr = yd.cmd[2] / YD.AUTH_FULL end
-    B747DR_yaw_damper_upr = B747_interpolate_value(B747DR_yaw_damper_upr, upr, -1, 1, 0.3)
-    B747DR_yaw_damper_lwr = B747_interpolate_value(B747DR_yaw_damper_lwr, lwr, -1, 1, 0.3)
+    local dt = SURF.tick(yd_clock, simDRTime)
+    local rate = SURF.YD_RATE / YD.AUTH_FULL
+    B747DR_yaw_damper_upr = SURF.move(B747DR_yaw_damper_upr, upr, dt, rate, rate)
+    B747DR_yaw_damper_lwr = SURF.move(B747DR_yaw_damper_lwr, lwr, dt, rate, rate)
 end

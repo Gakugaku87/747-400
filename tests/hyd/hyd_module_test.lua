@@ -606,11 +606,28 @@ co_frames(4)
 T.near(get(FC .. "spoilers", 3), 45, 0.05, "in the air, flight detent: spoiler 3 at 45 (the 3D)")
 T.near(get("sim/flightmodel/controls/wing3l_spo2def"), 45 * 0.36, 0.1, "X-Plane's spoiler 3 at 0.36 of its speedbrake 45")
 T.near(get("sim/flightmodel2/wing/speedbrake1_deg", 0), 20 * 0.36, 0.1, "X-Plane's speedbrake 1 (spoiler 6) at 0.36 of 20")
-rt:set("sim/cockpit2/gauges/indicators/airspeed_kts_pilot", 340)
-co_frames(1)
-T.near(get("sim/flightmodel/controls/wing3l_spo2def"), 45 * 0.36 * 240 / 340, 0.1, "340 kt: 0.36 x 240 / 340 of it (FCTM's 340 kt)")
-rt:set("sim/cockpit2/gauges/indicators/airspeed_kts_pilot", 200)
-co_frames(1)
+-- (2026-12-04, GAP N19-FCTL-02) faster, the spoilers' blowdown: at 340 kt
+-- EAS spoiler 3 no higher than 28.29 x q(358.5 kt) / q(340 kt), 31.5 degrees
+-- (NASA_SIM p.387), the 3D's too; X-Plane's at the share of that, the share
+-- 0.36 x 240 / IAS above 240 kt as before (FCTM p.138's 340 kt); spoiler 6
+-- not blown down
+do
+    local function q_eas(kt) return 0.5 * 1.225 * (kt * 0.514444) ^ 2 end
+    local b3 = 28.29 * q_eas(358.5) / q_eas(340)
+    local k = 0.36 * 240 / 340
+    rt:set("sim/cockpit2/gauges/indicators/airspeed_kts_pilot", 340)
+    rt:set("sim/flightmodel/misc/Qstatic", q_eas(340))
+    co_frames(1)
+    T.near(get(FC .. "spoilers", 3), b3, 0.05, "340 kt EAS: spoiler 3 blown down to " .. b3)
+    T.near(get("sim/flightmodel/controls/wing3l_spo2def"), k * b3, 0.05, "X-Plane's at 0.36 x 240 / 340 of it (" .. k * b3 .. "; FCTM's 340 kt)")
+    T.near(get(FC .. "spoilers", 6), 20, 0.05, "spoiler 6 at its 20")
+    T.near(get("sim/flightmodel2/wing/speedbrake1_deg", 0), 20 * k, 0.1, "X-Plane's speedbrake 1 (spoiler 6) at 0.36 x 240 / 340 of 20")
+    rt:set("sim/cockpit2/gauges/indicators/airspeed_kts_pilot", 200)
+    rt:set("sim/flightmodel/misc/Qstatic", q_eas(200))
+    co_frames(1)
+    T.near(get(FC .. "spoilers", 3), 45, 0.05, "200 kt: spoiler 3 at 45 again")
+    rt:set("sim/flightmodel/misc/Qstatic", 0)
+end
 -- (2026-11-23 review FCTL-5) the lever moved in the air: X-Plane's spoiler
 -- follows the 3D's at 0.36 of it frame by frame. Before, the frame the lever
 -- went DN it jumped from 16.2 to 40.5 degrees (the whole lag of the 3D's
@@ -644,7 +661,8 @@ T.near(get("sim/flightmodel/controls/wing3r_spo2def"), 45 * 0.36, 0.1, "the righ
 rt:set("laminar/B747/gear/air_ground/pri_air", 0)
 rt:set("sim/cockpit2/controls/yoke_roll_ratio", 0)
 rt:set("laminar/B747/flt_ctrls/speedbrake_lever", 0)
--- (the spoilers follow by a tenth of the way each frame: 4 s for the last 0.05)
+-- (the spoilers at 75 degrees a second since 2026-12-04, GAP N19-FCTL-03;
+-- before, a tenth of the way each frame: 4 s for the last 0.05)
 co_frames(4)
 for n = 1, 12 do T.near(get(FC .. "spoilers", n), 0, 0.05, "lever DN, wheel centred: spoiler " .. n .. " down") end
 
@@ -682,6 +700,119 @@ T.equal(hyd_ns.B747_fcsov_yaw_damper_hyd(2), true, "the lower one keeps system 2
 rt:command(HP .. "tail_3")
 co_frames(2.5)
 T.equal(get(HP .. "tail_valve_shut", 2), 0, "TAIL 3 open again")
+
+-- (2026-12-04, GAP N19-FCTL-03) the surfaces at the 747-100's average rates
+-- in X-Plane's time (NASA_SIM p.42: B747.19.surface_model.lua), slower with
+-- one of a surface's two systems shut off; before, a set amount each XTLua
+-- tick (the elevators and ailerons about 50 degrees a second, the rudders
+-- and spoilers a tenth of the way left). Watched frame by frame: the
+-- largest move in a frame, as degrees a second
+do
+    local function watch(name, i, seconds)
+        local worst, last = 0, get(name, i)
+        for _ = 1, math.floor(seconds * 30 + 0.5) do
+            rt:apply_control_objects()
+            rt:frame(1 / 30)
+            local v = get(name, i)
+            worst = math.max(worst, math.abs(v - last) * 30)
+            last = v
+        end
+        return worst, last
+    end
+    local function rate(name, i, input, value, seconds, want, what)
+        rt:set(input, value)
+        local r = watch(name, i, seconds)
+        T.near(r, want, 0.3, what .. " (" .. r .. ")")
+    end
+    local PITCH, ROLL, YAW = "sim/cockpit2/controls/yoke_pitch_ratio", "sim/cockpit2/controls/yoke_roll_ratio", "sim/cockpit2/controls/yoke_heading_ratio"
+    -- a frame before the surfaces start: the control objects' two rows (the
+    -- yoke's ratio to the custom ratio to the cable's command) take one
+    local LAG = 1 / 30
+    -- the elevators (inboard on two systems, outboard on one) and the
+    -- ailerons (two each), all systems
+    rate(FC .. "l_elev_inner", nil, PITCH, 1, 0.3, 37, "the left inboard elevator up at 37 degrees a second")
+    T.near(get(FC .. "l_elev_outer"), get(FC .. "l_elev_inner"), 0.01, "the outboard with it")
+    rate(FC .. "l_elev_inner", nil, PITCH, -1, 0.3, 37, "down at 37")
+    rt:set(PITCH, 0)
+    co_frames(2)
+    rate(FC .. "l_aileron_inner", nil, ROLL, 0.5, 0.2, 40, "the left inboard aileron down at 40")
+    T.near(get(FC .. "r_aileron_inner"), -45 * (0.2 - LAG), 0.3, "the right one up at 45")
+    rt:set(ROLL, 0)
+    co_frames(2)
+    rate(FC .. "l_aileron_outer", nil, ROLL, 0.5, 0.2, 45, "the left outboard aileron down at 45")
+    T.near(get(FC .. "r_aileron_outer"), -55 * (0.2 - LAG), 0.3, "the right one up at 55")
+    rt:set(ROLL, 0)
+    co_frames(2)
+    -- TAIL 2 and WING 1 shut: the left inboard elevator (1, 2) on one, up at
+    -- 26, down at 30; the right (3, 4) and the left outboard (1) as before.
+    -- The left inboard aileron (1, 3) down at 27, up at 35; the left
+    -- outboard (1, 2) down at 22, up at 45; the right ones as before
+    rt:command(HP .. "tail_2")
+    rt:command(HP .. "wing_1")
+    co_frames(2.5)
+    rate(FC .. "l_elev_inner", nil, PITCH, 1, 0.3, 26, "TAIL 2 shut: the left inboard elevator up at 26")
+    T.near(get(FC .. "r_elev_inner"), -37 * (0.3 - LAG), 0.3, "the right inboard at 37")
+    T.near(get(FC .. "l_elev_outer"), -37 * (0.3 - LAG), 0.3, "the left outboard (system 1 only) at 37")
+    rate(FC .. "l_elev_inner", nil, PITCH, -1, 0.3, 30, "down at 30")
+    rt:set(PITCH, 0)
+    co_frames(2)
+    rate(FC .. "l_aileron_inner", nil, ROLL, 0.5, 0.2, 27, "WING 1 shut: the left inboard aileron down at 27")
+    T.near(get(FC .. "l_aileron_outer"), 22 * (0.2 - LAG), 0.3, "the left outboard down at 22")
+    T.near(get(FC .. "r_aileron_inner"), -45 * (0.2 - LAG), 0.3, "the right inboard up at 45")
+    rt:set(ROLL, 0)
+    co_frames(2)
+    rate(FC .. "l_aileron_inner", nil, ROLL, -0.5, 0.2, 35, "the left inboard up at 35")
+    T.near(get(FC .. "l_aileron_outer"), -45 * (0.2 - LAG), 0.3, "the left outboard up at 45")
+    rt:set(ROLL, 0)
+    co_frames(2)
+    rt:command(HP .. "tail_2")
+    rt:command(HP .. "wing_1")
+    co_frames(2.5)
+    -- the rudders (upper 1, 3; lower 2, 4) at 50, with TAIL 1 shut the upper
+    -- at 40 (the ratio changers at 1 here: no SRM module)
+    rt:set(FC .. "rudder_ratio_upr", 1)
+    rt:set(FC .. "rudder_ratio_lwr", 1)
+    rate(FC .. "rudder_upr_pos", nil, YAW, 1, 0.3, 50, "the upper rudder at 50")
+    T.near(get(FC .. "rudder_lwr_pos"), get(FC .. "rudder_upr_pos"), 0.5, "the lower with it")
+    rt:set(YAW, 0)
+    co_frames(2)
+    rt:command(HP .. "tail_1")
+    co_frames(2.5)
+    rate(FC .. "rudder_upr_pos", nil, YAW, 1, 0.3, 40, "TAIL 1 shut: the upper rudder at 40")
+    T.near(get(FC .. "rudder_lwr_pos"), 50 * (0.3 - LAG), 0.3, "the lower at 50")
+    rt:set(YAW, 0)
+    co_frames(2)
+    rt:command(HP .. "tail_1")
+    co_frames(2.5)
+    -- the spoilers at 75, 6 and 7 at 25 (the flight detent: 0 to 20)
+    rate(FC .. "spoilers", 10, ROLL, 1, 0.3, 75, "right spoiler 10 up at 75")
+    rt:set(ROLL, 0)
+    co_frames(2)
+    rate(FC .. "spoilers", 6, "laminar/B747/flt_ctrls/speedbrake_lever", 0.53, 0.3, 25, "spoiler 6 at 25")
+    T.near(get(FC .. "spoilers", 3), 75 * 0.3, 0.3, "spoiler 3 at 75 (the lever no control object: no frame's lag)")
+    rt:set("laminar/B747/flt_ctrls/speedbrake_lever", 0)
+    co_frames(2)
+end
+
+-- (2026-12-04, GAP N19-FCTL-02) the spoilers' blowdown: no higher than in
+-- inverse proportion to the dynamic pressure through the 747-100's point
+-- (NASA_SIM p.387: 358.5 kt EAS, full wheel, spoilers 1 and 12 at 41.84
+-- degrees, 2-4 and 9-11 at 28.29, 5 and 8 at their 20)
+do
+    local function q_eas(kt) return 0.5 * 1.225 * (kt * 0.514444) ^ 2 end
+    rt:set("sim/flightmodel/misc/Qstatic", q_eas(358.5))
+    rt:set("sim/cockpit2/controls/yoke_roll_ratio", 1)
+    co_frames(2)
+    T.near(get(FC .. "spoilers", 12), 41.84, 0.05, "full wheel at 358.5 kt EAS: spoiler 12 at 41.84")
+    for _, n in ipairs({9, 10, 11}) do T.near(get(FC .. "spoilers", n), 28.29, 0.05, "spoiler " .. n .. " at 28.29") end
+    T.near(get(FC .. "spoilers", 8), 20, 0.05, "spoiler 8 at its 20")
+    rt:set("sim/flightmodel/misc/Qstatic", q_eas(250))
+    co_frames(1)
+    T.near(get(FC .. "spoilers", 10), 45, 0.05, "at 250 kt EAS spoiler 10 at 45 again")
+    rt:set("sim/flightmodel/misc/Qstatic", 0)
+    rt:set("sim/cockpit2/controls/yoke_roll_ratio", 0)
+    co_frames(2)
+end
 
 -- the old pitch law (B747.19.xt.afds_control.lua, until 6-3 step 3) with no
 -- pitch law (here no AFDS model loaded: pitch_law 0): its capture window
@@ -782,6 +913,25 @@ rt:set("sim/flightmodel/position/P", 2.5)
 frames(1)
 T.near(get(YDU), 0.69 * 2.5 / 4, 0.01, "N19-AFDS-03: rolling right 2.5 deg/s at 150 kt: the upper rudder 1.7 degrees right (" .. get(YDU) .. ")")
 T.near(get(YDL), 0.69 * 2.5 / 4, 0.01, "and the lower (" .. get(YDL) .. ")")
+-- (2026-12-04, GAP N19-FCTL-04) the actuator at most 15 degrees of rudder a
+-- second in X-Plane's time (the 747-100's: NASA_SIM p.279), 3.75 of the
+-- ratio of 4: the upper damper OFF, its rudder back to the centre from
+-- 0.431 in 0.115 s (before, 6.7 of the ratio a second); the lower stays
+do
+    local last, worst = get(YDU), 0
+    rt:set(SW, 82, 0)
+    for _ = 1, 9 do
+        rt:frame(1 / 30)
+        worst = math.max(worst, math.abs(get(YDU) - last) * 30)
+        last = get(YDU)
+    end
+    T.near(worst, 15 / 4, 0.01, "N19-FCTL-04: the upper damper OFF, its rudder back at 15 degrees a second (" .. worst * 4 .. ")")
+    T.near(get(YDU), 0, 1e-6, "... centred")
+    T.near(get(YDL), 0.69 * 2.5 / 4, 0.01, "the lower's stays")
+    rt:set(SW, 82, 1)
+    frames(6)
+    T.near(get(YDU), 0.69 * 2.5 / 4, 0.01, "the upper ON again, after its fade-in (" .. get(YDU) .. ")")
+end
 do
     local w = math.deg(9.80665 * math.tan(math.rad(60)) / 80)
     local th, ph = math.rad(20), math.rad(60)
