@@ -598,6 +598,10 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - 作らなかったもの：GROUND PROX SYS・>TCAS SYS・>WNSHR ALERT SY などの STATUS（名前は古い CMC の資料にだけあり、条件が無い）。
 - N19-WARN-06：STATUS BRAKE SOURCE は作らない。名前は EICAS_WS p.7 にだけあり、条件はどの資料にも無い（ATA29_32 p.386・p.390・p.392 と FCOM p.1504 は BRAKE SOURCE の灯と caution だけ。p.392 は brake source の低圧が BSCU の BITE にも入るとだけ書く）。推定が多すぎるので作らない。
 - 試験：`tests/nav/airdata_module_test.lua`（ADC L・R の故障で ALT ALERT SYS、C は関係しない、advisory の枠 4 は立たない）、`tests/elec/elec_module_test.lua`（ELEC GEN SYS 4、ELEC IDG 2 VALVE）、`tests/nav/ra_status_module_test.lua`（新規。RADIO ALT の 3 つ、故障と電源）、`tests/autopilot/afds_glue_test.lua`（NO LAND 3・NO AUTOLAND の STATUS：700 ft の上と下、1 つと 2 つ）、`tests/warning/cmc_erase_page_test.lua`（ラッチできるものが 13）。
+- X-Plane（統合の後に親が回した。2026-12-04、失敗 0）：
+  - 新しい `s482_n19_status_call_panel` 55/0（地上、P&W の貨物機）：ADC L の故障で ALT ALERT SYS（advisory の枠 4 は立たない）、発電機 1 の故障で ELEC GEN SYS 1、故障の窓の IDG 2 COOLER VALVE で ELEC IDG 2 VALVE（地上なので `status_nvm` は 1＝表示だけ、直すと消える）、電波高度計 L の故障で RADIO ALT LEFT。STATUS ページの文字は下の EICAS の写真で確かめた。
+  - 新しい `s483_n19_no_land3_status` 25/0（空中、s113 と同じ開始）：脚を下ろす前に G/S のアンテナの relay L と C を固着させ、APP で LAND 3。700 ft より上では STATUS は出ず、690 ft で NO AUTOLAND、relay C を直すと NO LAND 3、TO/GA で 1,000 ft を越えると消える。上の「気付いたこと」のとおり、ILS ANTENNA の caution は出たが、>NO LAND 3・>NO AUTOLAND の caution は出なかった（1,384 ft の記録で caution 47 が 1、49・50 が 0）。
+  - ENG 1 REVERSER の STATUS（枠 168）は `s12_reverser` 25/0。ほかに `s343` 15/0、`s02` 63/0、`s47` 21/0、`s248` 15/0、`s119` 15/0。
 
 ## 21. CMC の PRESENT LEG FAULTS：全部の FDE の記録（N19-CMC-02 の段 1、2026-12-04、worktree `D:/b747_n19_warn`）
 
@@ -613,11 +617,14 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - 新しい leg は離陸（地上から空中）で始める（leg の切り替わりは資料に無い：推定）。シムの新しいフライトでは空から始める（EIU の NVM と同じ）。
 - 試験：`tests/warning/cmc_plf_model_test.lua`（新規。表の読み、screening、例外、「*」とコード、新しい leg）、`tests/warning/cmc_glue_module_test.lua`（新規。FMS のモジュールで、パスが来てから読む、地上の停止中は記録しない、60 kt で記録、離陸で新しい leg、新しいフライト）、`tests/warning/cmc_erase_page_test.lua`（ページの行、ERASE> はラッチできる STATUS だけ、消すと次が詰まる）、`tests/warning/status_nvm_module_test.lua`（警報の系統とグルーを同じランタイムで動かす。CMC の並びは記録した順になったので、離陸で記録し直した DRIVE DISC 2 が 1L、HYD OVHT SYS 1 が 2L）。
 - X-Plane で見ること：CMC の PRESENT LEG FAULTS を開いて、故障の窓で入れた故障（例：HYD の故障の caution、発電機の故障の ELEC GEN SYS）が、離陸の滑走から後に出るか。1 フレームの読みが重くないか（フレーム時間）。
+  - 2026-12-04 に見た分（`s482`、地上）：故障の窓の IDG 2 COOLER VALVE で、1L に「*STATUS: 24 11 30 00」と「ELEC IDG 2 VALVE  ERASE>」（左の CDU の写真）。直すと消える（地上の 50 kt 未満なので記録しない）。`s482` の 147 秒に長いフレームは無かった。離陸の滑走から後の記録は、まだ X-Plane で見ていない。
 
 ## 22. エンジンからの頼み：STARTER CUTOUT の 20 秒の抑止、始動の抑止のアイドルの N2、ENG REVERSER の STATUS の枠（2026-12-04、worktree `D:/b747_n19_warn`）
 
 - STARTER CUTOUT の 20 秒（作った）：地上で STARTER CUTOUT n が出たら、ほかの新しい caution と advisory を 20 秒出さない（PW_PPM p.523 の図：ACFT ON GND と STARTER CUTOUT の 5 秒の遅れの AND で「ALL CAUTION/ADVISORY MSGS INHIBITED FOR 20 SEC」、ATA70_80 p.558 の文）。FCOM には無い（p.1587 は始動の抑止だけ）。`B747.87.alert_model.lua` の `M.CUTOUT_HOLD_S`：始動の抑止と同じく、抑えた間に出たものは 20 秒の後に出す（master CAUTION もそのとき）。前から出ているものは消さない（資料は「inhibited」とだけ書く：推定）。ENG START VLV も抑える（ATA70_80 p.558 はそれを名指しする。ENGC は始動の模型の中でも抑えた）。空中では抑えない。STARTER CUTOUT 自身の 5 秒の遅れは、エンジンの始動の模型が持つ。
 - 始動の抑止のアイドルの N2（変えない）：`B747.87.xt.alerts.lua` の `START_IDLE_N2 = 60` は X-Plane の N2（`sim/flightmodel/engine/ENGN_N2_`）と比べている。表示の N2 ではない。カスタム acf の地上アイドルの X-Plane の N2 は約 64〜69 %（GE：s13 で 65.2、s187 で 64.3、s325 で 69.4。P&W：s437 で 69.7。キットの記録 `session.csv` の n2 列）なので、60 はどちらでもアイドルの少し前に来る。資料の値（P&W 63.6 %：PW_PPM p.500、CF6 の最小アイドル 61.6 %：ATA70_80 p.206）は表示の目盛りで、P&W の表示のアイドルは EEC の式で 63.0 %（`B747.42.xt.EEC.PW.lua`、PW_PPM p.7）。63.6 を表示と比べると届かないことがあるので、60（推定）のまま、コメントだけ直した。
   - 気づいたこと（エンジンの領分、直していない）：P&W の表示の N2 は、式の値が X-Plane の N2 より小さいと X-Plane の値を出す。s437 の地上アイドルでは X-Plane の N2 が 69.7 %、表示の N1 が 30.2 %（式で 64.3 %）なので、表示は 69.7 % になるはず（式の狙いの 63.0 % でない）。X-Plane で確かめてほしい。
+    - 2026-12-04 に親が確かめた：`s482` の地上アイドル（P&W の貨物機）で、`laminar/B747/engines/display_N2` が 4 発とも 70.0 %、X-Plane の N2 が 69.67 %（Web API で読んだ）。見立てどおり。エンジンの N19-ENG-07 の N2 の分として残す（notes/ATA-70-80.md §43、PROGRESS.md の「次にやること」の 34）。
 - ENG 1〜4 REVERSER の STATUS（N19-WARN-05 で作った枠）：`laminar/B747/CAS/status_status` の 168〜171。条件はエンジンの逆推力の模型が立てる（N19-ENG-19、P&W 15 秒：PW_PPM p.614-615、CF6 2 秒：ATA70_80 p.473）。`B747.40.xt.reverser.lua` の `STS_REVERSER` に 168 を入れるのは統合のとき。advisory の「>ENG n REVERSER」と「ENG n REVERSER」の名前（advisory の 126〜133）は利用者の判断なので触っていない。
 - 試験：`tests/warning/alert_model_test.lua`（地上の STARTER CUTOUT で新しい caution と ENG START VLV を 19 秒は抑え、20 秒の後に出して master CAUTION、前からの caution は残る、空中では抑えない）。
+- X-Plane（2026-12-04、`s482`）：地上で start valve 3 の開固着の STARTER CUTOUT 3 の後に発電機 2 を落とすと、ELEC GEN OFF 2 は 20 秒出ず（STATUS の ELEC GEN SYS 2 は出る）、20 秒の後に ELEC GEN OFF 2 と ENG 3 START VLV が出た（上の EICAS の写真 2 枚）。ENG 1 REVERSER の STATUS の枠 168 は統合のつなぎ ab599ae1 で入れ、`s12_reverser` で確かめた。

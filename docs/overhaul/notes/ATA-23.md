@@ -368,3 +368,5 @@ GAP ID 接頭辞：`COM`。2026-10-23 調査。コード・acf・obj は変更�
   - 旅客機：地上員の呼出は FLT CALL とチャイムだけ（FCOM p.719）。旅客機の呼出パネル（FCOM p.695–696）は 3D に無く、貨物機のパネルの灯は点けない。CARGO・CREW REST の呼出は無視する。
 - チャイムの音：COMM では LO CHIME だが、`laminar/B747/comm/call_chime`（`.snd` では hi chime）をそのまま使う。LO の音に分けるのは `.snd` の変更が要るので残した。チャイムの抑止は §13 のまま。
 - 試験：`tests/com/acp_model_test.lua`（灯と FLT CALL の 60 秒・30 秒、2 度目の呼出、FLT の送信選択・R/T・INT で消える、旅客機、ホーン 3 秒）、`tests/com/acp_module_test.lua`（コマンドから灯・FLT CALL・チャイム、60 秒、INT で消える、APU battery bus が無いと残らない、ホーンは地上だけ、旅客機）。
+- X-Plane（統合の後に親が回した。2026-12-04、`s482_n19_status_call_panel` 55/0、P&W の貨物機・地上）：CARGO の呼出で `call_pnl/cargo/call_status` と 3 席の ACP の FLT CALL が点き、GND は点かない。35 秒の後も点いたまま（貨物機の 60 秒）で、60 秒で消える。CREW REST L の呼出の後、機長の ACP の PTT を INT（FLT のインターホン）にすると FLT CALL とパネルの灯が消える。GND スイッチでホーンの dataref が立ち、5 秒以内に消える。`s212_acp` 19/0。
+  - 気づいたこと（直していない）：3D の呼出パネルは `call_pnl/<局>/call_status` を使っていないので、灯は X-Plane の中では見えない（3D は対象外）。ホーンの音も `.snd` に無い。チャイムの LO と合わせて、PROGRESS.md の「利用者に確かめたいこと」の 2026-12-04 の 1。

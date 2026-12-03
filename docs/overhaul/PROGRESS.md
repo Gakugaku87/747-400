@@ -2,9 +2,23 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-02 2 時半（PC のセッション「段1-3実装」：MOD の監査の指摘を全部直した。組 1〜6 と DES DIR、X-Plane で合格）。その前は 2026-12-01 17 時（経路の変更（MOD）の予測）。
+最終更新：2026-12-04 7 時（PC のセッション「段1-3実装」：新しい資料の GAP の段「低」の実装。4 体の役の枝をマージし、X-Plane で合格）。その前は 2026-12-02 2 時半（MOD の監査の指摘を全部直した）。
 
 ## いまどこか
+
+- **新しい資料の GAP の段「低」の実装（2026-12-04、PC のセッション「段1-3実装」、Opus 5.5。役のエージェントは Opus xhigh 4 体）**：利用者の「では本体の修正に移ろうか」（下の PROGRESS の監査の後）。GAP_ANALYSIS.md §7.3（低）のうち、X-Plane の計測が要らず 1 つの系統の中で閉じるものを、CLAUDE.md の 2026-11-19 の例外（承認なし、段ごと）で作った。GAP ごとの中身・出典・X-Plane の結果は GAP_ANALYSIS.md §7.3 の「低の段の進み」。決まり・役ごとの報告・記録は `D:\b747_review\n19_low\`（COMMON.md、ROLE_*.md、REPORT_*.md、STATE.md。作業ツリーの外）。
+  - 進め方：4 体が 6e325220 から別の worktree（`D:/b747_n19_misc`・`engd`・`engc`・`warn`）で、LuaJIT の試験とシナリオ作りまで（X-Plane は使わない）。親が diff と試験を確かめてマージした：MISC adc3304c、ENGD e63c03fe、ENGC b99cd7dc、WARN 881da28d。役をまたぐつなぎは親：ab599ae1（逆推力のモデルの STATUS ENG n REVERSER を WARN の枠 168〜171 へ）、84e69f03（故障の窓に IDG n COOLER VALVE）。
+  - 作ったもの：
+    - 表示：PFD の最大速度に脚下げの M.82（N19-DSP-01）。
+    - エンジン（P&W が中心）：N1・N2 の赤線超過 5 秒（ENG-14）、型式ごとの油の限界・OIL FILT・油量（ENG-15・16・17・22）、進入アイドルのフラップ 20（09）、FMU の過回転のソレノイド（12）、EEC のセンサーの故障で ALTN（13）、STARTER CUTOUT と ENG START VLV（18）、ENG n REVERSER の 15 秒・80 kt・火災スイッチと GE の HPSOV・PRV（19・20・25）、アイドルと始動の EGT・hot start（07 の EGT・24）。
+    - 警報：ALT ALERT SYS を STATUS に（WARN-04）、整備マニュアルの名前の STATUS 18 個（枠 154〜171：WARN-05）、地上の STARTER CUTOUT の後 20 秒の抑止、CMC の PRESENT LEG FAULTS（CMC-02 の段 1）。
+    - 通信：貨物機の呼出パネル（COM-01）。
+    - カスタム acf：`_Vne_kts` 399 → 365（ACF-01）、油の計器（パネルの 132 か所）を新しい dataref `laminar/B747/engines/oil_temp_color`・`oil_temp_tape`・`oil_press_tape` に（INTERFACES.tsv に足した）。一覧は ACF_DIFF.md。バックアップは git の 6e325220。外観は `aero_exterior_ground` の写真（12-04 06:01）が 11-20 のものと変わらない。
+  - 作らなかったもの：N19-GEAR-02、N19-ENG-07 の推力と N2・ENG-10・ENG-11・ENG-26、N19-WARN-06（理由は GAP_ANALYSIS.md §7.3）。
+  - 利用者の判断（12-04「そこら辺はやらなくていいや」）：`_Vno_kts` を 365 にそろえない、`_Vle_kts` を 320 にしない、見た目だけの de-spin を作らない。
+  - 試験：全 348 本・24,189 件が合格（前は 343 本。新しいシナリオ 2 本の静的検査を含む）。
+  - X-Plane（12-04 03:07〜06:28。時間は A330 のセッションと決めた）：役が挙げたシナリオと関係するもの 36 本で失敗 0（873 件。s43_gpws の注意 3 件は 11-20・11-22 の回と同じ）。WARN の新しい物には、新しい `s482_n19_status_call_panel`（地上：ALT ALERT SYS・GEN SYS・IDG VALVE・RADIO ALT の STATUS、CMC、呼出パネル、STARTER CUTOUT の 20 秒）55/0 と `s483_n19_no_land3_status`（空中：STATUS の NO LAND 3・NO AUTOLAND）25/0 を作り、`s12_reverser` に STATUS ENG n REVERSER を足した（25/0）。s482 の最初の回の失敗 1 件はシナリオの期待値の誤り（地上の NVM-A は `status_nvm` が 1＝表示だけ）。Lua のエラーは無い。
+  - 残り・利用者の判断待ち・気づいたこと（P&W の表示の N2 が地上アイドルで約 70 %、オートランドの能力がアンテナの切替の故障を数えない、3D の呼出パネルの灯）は、「次にやること」の 34 と「利用者に確かめたいこと」の 2026-12-04 の項目。
 
 - **DIFFERENCES.md の全面の更新（2026-12-03〜04、PC のセッション「段1-3実装」、Opus 5.5。分野ごとの書き直しは Fable xhigh 7 体）**：利用者の「全面的に更新じゃ！」。
   - 監査（12-03、Opus xhigh 7 体、読むだけ）：11-13 の更新のときにもう古かった記述 85 件、その後の変更で古くなった記述 33 件、確かめの要る 18 件。まとめの表の 23 行のうち 13 行が、もう作ってあるものを残りに挙げていた。一覧は `D:\b747_review\diff_audit\DIFFERENCES_stale_2026-12-03.md`（作業ツリーの外）。
@@ -946,6 +960,12 @@
 31. 雨の音の `.snd` の残り（2026-11-12。クラウドのセッションで `fmod/747-400_custom.snd` の `EVENT_START_END` を `EVENT_END_COND` に直した。PR #35・#36。同じ日に利用者の指示で `overhaul` に入れ、Release `custom-2026.11.12` に入った。X-Plane が要る）：手元の `fmod/747-400.snd` の同じ行の直し（済ませるまで、開発 PC で `snd_format_test.lua` が落ちる）、Log.txt の `E/SOUN: Warning: unknown line` が消えたことと雨の音の確かめ（下の「気づいたこと」の `EVENT_START_END` の項目の「残り」）。 → 済（2026-11-12 夜、「いまどこか」の 1 つ目。音そのものは利用者の耳で）。
 32. 速い高度の捕捉の行き過ぎ（`s313` が 116〜129 ft、上限 50 ft。段 4 の後：2026-11-23 の利用者の段取り。notes/ATA-22.md §67）：AFDS の慣性の V/S（65b5caf7）と A/T の SPD の減衰（eaa3c258）を前提に、捕捉の計画（`CAPTURE_G`、`LEAD_S`、`ANTICIPATE_S`）か、捕捉の間の A/T の推力の絞りを合わせ直す。捕捉のシナリオ（s107・s109・s137・s139・s313 など）と s277（eaa3c258 の目的の巡航のガスト）を回し直す。
 33. P&W の A/T の G（2026-11-22 に気づいた。notes/ATA-34-61-FMC.md §176）：X-Plane で測った FL370・M.85 の G は 1.21 kt/s で、`lever_accel` の式の約 1.4 倍（基準のずれた 1 回の測り）。P&W の A/T は X-Plane で合格しているので変えていない。直すなら、基準を直した `at_lever_gain_fl370` と、10,000 ft・FL250 の P&W の測りを足して回し、式を合わせ直す。
+34. 新しい資料の GAP の段「低」の残り（2026-12-04、GAP_ANALYSIS.md §7.3 の「低の段の進み」）：
+    - X-Plane の計測が要るもの：N19-FCTL-02〜04（舵面の blowdown・舵面とヨーダンパーの速さ）、N19-AERO-04〜06（脚の抗力の補正、ダッチロールの向き、逆推力の噴流）、N19-AFDS-04（FLARE の則の別案）。
+    - 多くの系統にまたがるもの：N19-FAIL-01（故障の窓に足す候補）、N19-CMC-02 の段 2 以降（EXISTING FAULTS は別のプラグインの故障の dataref 約 400 個を読むので、X-Plane で試しながら）。
+    - 作らなかったもの（理由と測る案は notes/ATA-70-80.md §43）：N19-ENG-07 の地上アイドルの推力と N2（地上滑走の合わせを崩す）、N19-ENG-10（基準 EPR の決め方が資料に無い）、N19-ENG-11（地上の PPM と空中の FCOM の両方に合わせる項が資料に無い）。
+    - 利用者の判断待ち：上の「利用者に確かめたいこと」の 2026-12-04 の項目。
+    - 気づいたこと（直していない）：オートランドの能力が LOC・G/S のアンテナの切替の故障を数えていない（ATA22 p.214、p.216：AFDS-13）。P&W の表示の N2 は、X-Plane の N2 の方が大きいと X-Plane の値を出すので、地上アイドルで PW_PPM p.7・p.149 の 63〜64 % にならない（12-04 に X-Plane で確かめた：`s482` の地上アイドルで表示 70.0 %、X-Plane の N2 69.7 %。notes/ATA-31-warning.md §22。N19-ENG-07 の N2 の分で、役 ENGC は「表示はすでに 63 % 前後」として作らなかったが、そうなっていなかった）。
 
 ## 段階 T の状態
 
@@ -1002,6 +1022,14 @@
 - 油圧の組み込みは作業用のローカルブランチ `wip/hyd-integration` で進め、X-Plane の試験が通ってから `overhaul` に 1 つのコミットにまとめて取り込んだ（朝に途中の状態の機体が読み込まれないように）。
 
 ## 利用者に確かめたいこと
+
+- （2026-12-04、新しい資料の GAP の段「低」の実装。急がない）役のエージェントが資料で決められず、親に返したもの（「いまどこか」の最初の項目）：
+  1. 呼出パネルのチャイム（N19-COM-01、notes/ATA-23.md §14）：COMM p.7・p.8 は LO CHIME。今は ACP の CALL と同じ hi chime（`laminar/B747/comm/call_chime`）。分けるには `.snd`（`fmod/747-400_custom.snd` と `747-400.snd`）に音を足す変更が要る。
+  2. 109 の逆推力の advisory の名前（N19-ENG-19）：今は「ENG n REVERSER」。FCOM p.901 は改修（SB）の後の「>ENG n REVERSER」も載せている。どちらにするか。
+  3. P&W の油圧の赤（N19-ENG-15・16、notes/ATA-70-80.md §42）：TCDS_PW4000 p.3 の 70 psid のまま。PW_PPM p.484 では、表示は 77 psi 以下で赤、メッセージは 70 psid、始動中のメッセージは 80 psid を超えるまで残る。
+  4. RR の油温の琥珀（N19-ENG-16）：資料の限界は 171 ℃ の 1 つだけなので、琥珀の帯も 171 ℃（赤と同じ：推定）にした。
+  5. RADIO ALT の FDE の種類（N19-WARN-05、notes/ATA-31-warning.md §20）：LH_MAN p.61 の例は ADVISORY、p.57 の索引は STATUS で食い違う。索引の STATUS を採った。
+  6. 前からの 2 つ（GAP_ANALYSIS.md §7.3）：N19-ENG-21（P&W の EGT の赤線を TCDS の 654 ℃ と PW_PPM の 650 ℃ のどちらにするか）、N19-WARN-07（GPWS の Mode 1 の PULL UP の線：GPWC の型が違う見込み）。
 
 - （2026-11-24、段 4 の直し）担当が資料で決められず、親に返したもの（「いまどこか」の最初の項目）：
   1. WARN-2：RTO を手で止めた後、セレクターを触らずに次の RTO を掛かるようにするか。資料なし。図（ATA29_32 p.524・p.529）はセレクターのラッチから電源で、外すまで残ると読める＝今のまま（AUTOBRAKES が出るので乗員には分かる）。勧めは今のまま。notes/ATA-32.md §20。
@@ -1607,7 +1635,7 @@ PLAN.md §3 に書いた。要点：
 | ELEC-24 electrical/oil | 対応不要（電源のモジュールが作るようになった。どこも使っていない） |
 | ELEC-18 autoland の母線の分離 | 済（2026-10-30、notes/ATA-24.md §10・ATA-22.md §38。構成 A〜E、200 ft の上下の戻し方、ISLN と ELEC BUS ISLN の抑止、カスタム acf の ELEC synoptic の抑止の文言、BUS ISOLATED と LAND 3・NO LAND 3。TRU の故障は 2026-11-04 から故障の窓で入り（00a7ce8f）、構成は発電機と TRU の組で選ぶ（LH24 p.244）。分離そのものは瞬時のまま（実機は 4 秒以内：ATA22 p.192）。2026-12-04 にこの行を直した） |
 | ELEC synoptic の ISLN・GALLEY | 済（カスタム acf）。ISLN は BTB 開で（前はスイッチ位置）。UTILITY と GALLEY（109）は 2026-10-23 夕方に画像を分け、それぞれの母線の通電で緑・琥珀（前は 1 枚の画像で utility bus の色）。GALLEY には FCOM の図のように母線までの自分の線を描いた。freighter（570）の galley 無しは電源モデルにまだ無い |
-| ELEC-23 EICAS status | 一部。DRIVE DISC n は済（IDG が切り離されている間。2026-11-20 から EIU に記憶され、IDG を戻しても CMC の ERASE> まで残る：5012a8fb、N19-WARN-03、LH24 p.64。前は IDG を戻すと消えた）。ELEC DRIVE 1〜4、BAT CHARGER MAIN・APU、ELEC TR UNIT は 2026-11-04 に故障の入力と一緒に済（STATUS の 100〜106）。ELEC IDG VALVE は残り（つなぐ故障が無い）。2026-12-04 にこの行を直した |
+| ELEC-23 EICAS status | 済。DRIVE DISC n は済（IDG が切り離されている間。2026-11-20 から EIU に記憶され、IDG を戻しても CMC の ERASE> まで残る：5012a8fb、N19-WARN-03、LH24 p.64。前は IDG を戻すと消えた）。ELEC DRIVE 1〜4、BAT CHARGER MAIN・APU、ELEC TR UNIT は 2026-11-04 に故障の入力と一緒に済（STATUS の 100〜106）。2026-12-04 に ELEC GEN SYS 1〜4（発電機の故障で：条件は推定）と ELEC IDG 1〜4 VALVE（新しい故障 `laminar/B747/electrical/fail/idg_valve[4]`、故障の窓の IDG n COOLER VALVE。NVM-A なので空中だけラッチ）を足した（N19-WARN-05：LH_MAN p.76、p.82。881da28d・84e69f03。X-Plane `s482`）。前は ELEC IDG VALVE が残り（つなぐ故障が無い）だった。2026-12-04 にこの行を直した |
 | ELEC-19 air mode | 済 |
 | ELEC-20 故障 dataref の上書き | 済（書くのをやめた） |
 
@@ -1619,7 +1647,7 @@ PLAN.md §3 に書いた。要点：
 | WARN-02 サイレンの結線 | 済。サイレンは `warning_siren`（リセットの可否つき）で鳴る（`747-400_custom.snd` と手元の `747-400.snd`）。音そのものは利用者が耳で確かめる |
 | WARN-03 bell | 一部。ベルは `warning_bell` で鳴り、master リセットで止まる。FIRE ENG・APU・CARGO・WHEEL WELL のメッセージは 2026-10-24 に火災 3-4 で済（689caa87、7cf2f9c3）、どれでもベルが鳴る。FIRE/OVHT TEST のベルは 3-4 でも `.snd` の試験ボタンの結線のまま（notes/ATA-26.md §10。master リセットでは止まらない）。2026-12-04 にこの行を直した |
 | WARN-04 caution ごとの beeper | 済（2026-10-23、aff02c60・51748975）。caution ごとの 1 秒の `master_caution_audio` は済（`747-400_XP11.snd` が使う）。beeper のある advisory（BLEED ISLN L・R、BLEED HP ENG。FCOM p.619）も同じ合図を出す（master CAUTION は点けない）。`.snd` の beeper もこの合図で鳴る（master CAUTION が点いたままでも次の caution で鳴る）。前は全部済でも「一部」のままだった。2026-12-04 にこの行を直した |
-| WARN-05 抑止 | 済（2026-11-04 に確かめた）。始動前・始動中・離陸・着陸は警報のモデル。他のメッセージによる抑止（notes/ATA-31-warning.md §4.4.1）は、各系統のモデルがメッセージを出す条件に入っている（燃料・油圧・電源・点火・脚・表示）。>ENG n CONTROL と >ENG CONTROLS も 2026-11-04 から EEC の故障の入力（故障の窓）で出る（9a068882。空中では出さない：FCOM p.899。前は故障のモデルが無く出なかった。>FUEL JETT A, B と >E/E CLNG CARD も 2026-11-04 に燃料と空調の故障の入力で出るようになった）。時間遅れは各系統のモデル。STATUS cue は 1-3 で済。2026-12-04 にこの行を直した |
+| WARN-05 抑止 | 済（2026-11-04 に確かめた）。始動前・始動中・離陸・着陸は警報のモデル。他のメッセージによる抑止（notes/ATA-31-warning.md §4.4.1）は、各系統のモデルがメッセージを出す条件に入っている（燃料・油圧・電源・点火・脚・表示）。>ENG n CONTROL と >ENG CONTROLS も 2026-11-04 から EEC の故障の入力（故障の窓）で出る（9a068882。空中では出さない：FCOM p.899。前は故障のモデルが無く出なかった。>FUEL JETT A, B と >E/E CLNG CARD も 2026-11-04 に燃料と空調の故障の入力で出るようになった）。時間遅れは各系統のモデル。STATUS cue は 1-3 で済。2026-12-04 から、地上で STARTER CUTOUT n が出ると、ほかの新しい caution・advisory を 20 秒出さない（PW_PPM p.523、ATA70_80 p.558。FCOM には無い。`B747.87.alert_model.lua` の `CUTOUT_HOLD_S`。前から出ているものは消さない・空中では止めない：推定。notes/ATA-31-warning.md §22。X-Plane `s482`）。2026-12-04 にこの行を直した |
 | WARN-06 表のレベル | 済（表の `level`） |
 | WARN-07 文言・添字 | 済。文言は済。memo の添字の重複（41 の ACARS CALL と ACARS VOICE、28 と 42 の PRINTER MESSAGE）と、init 側の表（配列の大きさを決めている）の名前と IRS ALIGN MODE の L・C の入れ違いは、2026-11-05 のレビューで直して両方の表を同じにした（606d7f84、試験 `tests/static/cas_tables_test.lua`）。2026-12-04 にこの行を直した |
 | WARN-08 足りないメッセージ | 一部（各系統の作り直しで足した：>ENG n LIM PROT・ENG n EEC MODE・FUEL VLV・LOW IDLE・OIL PRESS・>AUTOSTART OFF（2-3、2026-10-23〜24）、OVHT ENG n NAC・>BTL LO R ENG A・B（3-4、2026-10-24）、ATC MESSAGE（2026-11-01）、>ENG CONTROLS・ENG n OIL FILT（2026-11-04）など。FCOM にあって表に無いのは 14 種類：SATCOM の 6 種類、405・570 の DOOR F/D OVHD・SUPRNMRY OXY ON、570 の DOOR NOSE CARGO・>HF DATA・RADIO TRANSMIT・>SMOKE CREW REST、405 の >EEC n TEST PWR・>FMC RUNWAY DIS（DIFFERENCES.md の警報の節）。2026-12-04 にこの行を直した） |
@@ -1630,11 +1658,11 @@ PLAN.md §3 に書いた。要点：
 | WARN-13 SPEEDBRAKES EXT | 済（4-1 段 3、スピードブレーキのモデル：FCOM p.958、ATA27 p.740） |
 | WARN-14 グリーンバンド | 一部（4-1 段 2c：3 帯と CONFIG STAB。>STAB GREENBAND と STATUS の STAB GREENBAND は 2026-11-04 から（c2c8554a）：前脚の圧力スイッチと選んだ帯が食い違うと出る。残り：帯の選び方の表（推定：FMC の離陸トリムから）とスイッチの設定値は資料に無い。スイッチは故障の窓で FWD・AFT に固定したときだけ食い違う：FCTL-10。2026-12-04 にこの行を直した） |
 | WARN-15 OVERSPEED | 済（5-1 段 1：ADC の Vmo/Mmo だけ、フラップ・脚の制限では出さない） |
-| WARN-16 高度警報 | 済（5-1 段 1：ALTITUDE ALERT と PFD の枠） |
+| WARN-16 高度警報 | 済（5-1 段 1：ALTITUDE ALERT と PFD の枠。2026-12-04 から ALT ALERT SYS は STATUS（機長側か副操縦士側の ADC のバスに有効な ADC が無いとき：推定。ATA34_1 p.194、p.196、N19-WARN-04。X-Plane `s482`）。前は advisory の >ALT ALERT SYS で、出す条件が無かった） |
 | WARN-19 GPWS の警報 | 済（5-1 段 4：PULL UP・WINDSHEAR で master WARNING） |
 | WARN-20 PILOT RESPONSE | 未（405/570 と SB 後の 109 の機能。FMC 側で操作の監視が要る） |
 | WARN-21 チャイム | 済（7-1c：CALL 灯とチャイム、COM-05） |
-| WARN-17 STATUS | 済。STATUS メッセージ（新しい順、11 行ずつ、STAT でページ送り）と STATUS cue（エンジン始動からリフトオフ 30 分後まで（2026-11-24 から地上でも 30 分で終わる：746e279c）、着陸の RA 800 ft〜75 kt は出さない）。カスタム acf の STATUS ページにメッセージ行と PG、主 EICAS に cue（ACF_DIFF.md §5）。メッセージは資料に出てくる分から、各系統の段で足した（油圧・空圧・電源のほか、空調・防氷・酸素・火災・操縦系統・脚など）。2026-11-20 から EIU の記憶（NVM）と CMC の ERASE>（5012a8fb、N19-WARN-03）。secondary engine exceedance cue は 2026-10-26 に 5-2 段 6b で作り（8856c12d）、出ている間はカスタム acf のパネルが STATUS cue を隠して同じ所に出す（FCOM p.839–840。前は cue が無く、これによる抑止は未だった）。2026-12-04 にこの行を直した |
+| WARN-17 STATUS | 済。STATUS メッセージ（新しい順、11 行ずつ、STAT でページ送り）と STATUS cue（エンジン始動からリフトオフ 30 分後まで（2026-11-24 から地上でも 30 分で終わる：746e279c）、着陸の RA 800 ft〜75 kt は出さない）。カスタム acf の STATUS ページにメッセージ行と PG、主 EICAS に cue（ACF_DIFF.md §5）。メッセージは資料に出てくる分から、各系統の段で足した（油圧・空圧・電源のほか、空調・防氷・酸素・火災・操縦系統・脚など）。2026-11-20 から EIU の記憶（NVM）と CMC の ERASE>（5012a8fb、N19-WARN-03）。secondary engine exceedance cue は 2026-10-26 に 5-2 段 6b で作り（8856c12d）、出ている間はカスタム acf のパネルが STATUS cue を隠して同じ所に出す（FCOM p.839–840。前は cue が無く、これによる抑止は未だった）。2026-12-04 に資料に名前のある STATUS を枠 154〜171 に足した（N19-WARN-04・05、notes/ATA-31-warning.md §20：ALT ALERT SYS（前は advisory の >ALT ALERT SYS）、ELEC GEN SYS 1〜4、ELEC IDG 1〜4 VALVE、RADIO ALT LEFT・CENTER・RIGHT、NO LAND 3・NO AUTOLAND、ENG 1〜4 REVERSER。X-Plane `s482`・`s483`・`s12`）。STATUS BRAKE SOURCE（N19-WARN-06）は条件が資料に無いので作らない。同じ日に CMC の PRESENT LEG FAULTS を全部の FDE の記録にした（N19-CMC-02 の段 1、§21：storable な phase（空中か地上の 50 kt 超：推定）で active になったもの、分かるものは 8 桁の故障コード。EXISTING FAULTS・FAULT HISTORY・相関・REPORT> などの段 2 以降は残り）。2026-12-04 にこの行を直した |
 | WARN-22 警報系統の電源 | 一部。EIU は新しい電源のバス（1-1）。MAWEA とスピーカーの電源は分けていない |
 | WARN-23 quick start の未定義の global | 済（2026-11-04。NO SMOKING・SEAT BELTS は安全のモジュールがエンジン運転中の開始で AUTO にしている。警報のモジュールの、束ねていない global への代入を消した） |
 | WARN-24 新しい advisory の位置 | 済（2026-10-24。新しいメッセージを見ているページの先頭に入れていたので、新しい advisory が古い caution の上に出た。caution はページの先頭、advisory は caution の下に入れる：FCOM p.1548。4-1 段 2b の s28 の写真で見つけた） |
@@ -1740,7 +1768,7 @@ PLAN.md §3 に書いた。要点：
 |---|---|
 | ENG-08 ENG FAIL | 済（caution の段階は 1-3。条件を空中・RUN・N2 52 % 未満にした。前は表示 N2 15 % 未満） |
 | ENG-09 >ENG SHUTDOWN | 済（火災スイッチを引いたか CUTOFF で、地上でも。master CAUTION と音なし：2026-11-13、案 17。FCOM p.902・p.1586、ATA70_80 p.230） |
-| ENG-10 STARTER CUTOUT | 済（start valve が開いたまま N2 54 % 超が 5 秒） |
+| ENG-10 STARTER CUTOUT | 済（start valve が開いたまま N2 54 % 超が 5 秒。2026-12-04 から P&W（RR も：資料なし）は N2 52 % を超えて start relay が開かないか start valve が閉じない状態が 5 秒、ENG START VLV は 5 秒（前は 8 秒）。GE は前のまま（ATA70_80 p.558-559）。地上では STARTER CUTOUT が出てから 20 秒、ENG START VLV もほかの新しい caution・advisory も出さない（WARN-05）。PW_PPM p.523、N19-ENG-18、notes/ATA-70-80.md §43。X-Plane `s08`・`s283`・`s301`・`s306`・`s429`・`s482`） |
 | ENG-11 starter の cutout | 済（X-Plane の N2 50 %。starter はコマンドを放すだけで、燃料を切る shut_down は使わない） |
 | ENG-12 autostart | 済（燃料投入、light-off・hot・hung、GE 3 回・109 2 回の再試行、30 秒 motoring、中止、空中は燃料を切って入れ直すだけ、auto-relight、ENG AUTOSTART、>AUTOSTART OFF。405 は無し） |
 | ENG-13 AUTOSTART で燃料弁 | 済（エンジン燃料弁は RUN と火災スイッチだけで開閉。autostart の燃料は EEC の計量） |
@@ -1753,20 +1781,20 @@ PLAN.md §3 に書いた。要点：
 | ENG-38 始動の空気 | 一部（start valve は抽気のモデルがダクト圧で開ける。3-1 からは X-Plane のエアスターターがこちらのダクト圧で回る（`bleed_available` ＝ ダクト圧 ÷ 27.5：PNEU-08。2026-11-04 にこの行を直した）。残りは、ダクト圧に対するスターターの回り方（N2 の上がる速さ、motoring で届く N2）が X-Plane の作りのままで、747 の値に合わせていないこと。手順は再現できているので、ここは詰めない（2026-11-04 利用者：「実機の手順自体は再現できてるならそこまで詰めなくていいよ」）。資料にあるのは APU で 40〜50 psi、地上の空気は 30 psi が目安（最大 45 psi）、クロスブリードで 35〜47 psi まで（ATA70_80 p.549-550、FCOM SP.7.1）で、ダクト圧と starter の回り方の関係は無く、作るとほぼ推定なので後回し（PNEU-08 と一緒に）） |
 | ENG-01 レバーと推力の指令 | 済（GE・P&W、2026-11-25 から RR も（P&W の表と制御：notes/ATA-70-80.md §40）。前進のレバーの 0〜2° は flat idle でアイドル（2026-11-11：ATA70_80 p.151。P&W・RR も同じとした：推定）。GE はアイドル端から CLIMB の位置 35° で最大上昇の N1、その先 48° で全開の定格（2026-11-13：ATA70_80 p.208–209）。P&W・RR は 38°（TRA 約 72°）で最大上昇の EPR、48° で全開の定格（2026-11-20、N19-ENG-04：PW_PPM p.196。TRA をレバーにまっすぐ写すのは推定）。上昇中にレバーを止めれば指令の N1・EPR は変わらない。前はアイドル端から最大定格までレバー角に比例し（離陸は 48°、25,000 ft より上の最大上昇は 35° で頭打ち）、RR は前のまま。2026-12-04 にこの行を直した） |
 | ENG-02 Max N1・EPR の線 | 済（EEC の最大定格。前は FMC の推力基準） |
-| ENG-03 推力の上限 | 済（上限は定格。推力の制御を作り直し、実際の N1・EPR が指令に ±0.002 EPR・±0.2 % N1 で合う。前の PID は最大定格を 0.02 超えたままだった。オーバースピード保護で N1・N2 を赤線の手前で止める。指令に届かないときに X-Plane の最大推力を足す前の仕組みは、条件を直して残した。2026-11-10：高い所でスロットルが約 6 秒の周期で揺れていたのを、X-Plane のエンジンを測って利得の傾きと積分を高度に合わせて直した（notes/ATA-70-80.md §14、推定）。離陸の滑走では、推力が速さで減るのを追い遅れて最大の 0.003 下だったのを、滑走の間だけの 2 つ目の積分で 0.0013〜0.0021 下にした（§16、推定）。足す最大推力の上限は、2026-11-11 から定格の 1.1 倍、2026-11-20 から 1.3 倍（推定。1.1 倍では 10,000 ft・ISA+23 の P&W の全開が最大 EPR に 0.12 届かなかった：§26。前は上限なし）。2026-12-04 にこの行を直した） |
+| ENG-03 推力の上限 | 済（上限は定格。推力の制御を作り直し、実際の N1・EPR が指令に ±0.002 EPR・±0.2 % N1 で合う。前の PID は最大定格を 0.02 超えたままだった。オーバースピード保護で N1・N2 を赤線の手前で止める。指令に届かないときに X-Plane の最大推力を足す前の仕組みは、条件を直して残した。2026-11-10：高い所でスロットルが約 6 秒の周期で揺れていたのを、X-Plane のエンジンを測って利得の傾きと積分を高度に合わせて直した（notes/ATA-70-80.md §14、推定）。離陸の滑走では、推力が速さで減るのを追い遅れて最大の 0.003 下だったのを、滑走の間だけの 2 つ目の積分で 0.0013〜0.0021 下にした（§16、推定）。足す最大推力の上限は、2026-11-11 から定格の 1.1 倍、2026-11-20 から 1.3 倍（推定。1.1 倍では 10,000 ft・ISA+23 の P&W の全開が最大 EPR に 0.12 届かなかった：§26。前は上限なし）。2026-12-04 に P&W の FMU の過回転のソレノイドを足した（N1 117 %・N2 110.4 % が 0.5 秒続くと燃料を切る：PW_PPM p.206-207、N19-ENG-12、notes/ATA-70-80.md §43。X-Plane `s10`・`s11` で離陸の推力を切らないこと）。2026-12-04 にこの行を直した） |
 | ENG-04 >ENG RPM LIM | 済（EEC が回転数で推力を押さえているとき。GE は N2、P&W は N1 か N2、RR は 2026-11-25 から N1（TCDS の目盛りで 110.5 %：TCDS_RB211 p.18、N19-ENG-23。RR の EEC は資料が無く推定）。前は表示 N1 が赤線を超えたら。RR は前のまま（表示 N1 111.51 % で、EEC が手前で押さえるので出なかった）だった。2026-12-04 にこの行を直した） |
 | ENG-34 acf の値との依存 | 一部（推力を足す仕組みの条件から「X-Plane の N1 > 99.99 %」を外し、純正の `_n1_rated_thrust` に依らなくした。GE の離陸中の N1 表示が X-Plane の N1 に掛け算する件は、2026-11-25 に直した（ENG-4：離陸も N1 の模型で表示と制御：notes/ATA-70-80.md §38）。燃費（SFC）は FUEL-05。残り：カスタム acf の `_fadec_parameter` 1 が X-Plane のスロットルに効くかを確かめた記録が無い（notes/ATA-70-80.md §9）。2026-12-04 にこの行を直した） |
 | ENG-19 N2 を 0 に書く | 済（地上で止まっているエンジンだけ。空中は風車回転を残す。2026-11-13 から、空中で止まったエンジンの N2 を、速さに比例した値（0.06 %/kt、上限 25 %）より下げない（推定。前は X-Plane の風車回転のままで 255 kt で 1.3 % しかなく、全エンジン停止でエンジンのポンプが回らず、脚が途中で止まった：s321）。2026-12-04 にこの行を直した） |
-| ENG-06 approach idle | 済（エンジンごとに選び、空中で条件が終わって 5 秒・接地 5 秒後に minimum。109 は CON を条件にしない。GE は逆推力でも。X-Plane のアイドルは全エンジンで 1 つなので、どれかが approach なら全部 approach） |
+| ENG-06 approach idle | 済（エンジンごとに選び、空中で条件が終わって 5 秒・接地 5 秒後に minimum。109 は CON を条件にしない。GE は逆推力でも。X-Plane のアイドルは全エンジンで 1 つなので、どれかが approach なら全部 approach。2026-12-04 から P&W はフラップ 20° を超えたとき（CF6 は 23°）、5 秒の遅れは接地の後だけで、空中では条件が終わるとすぐ minimum（PW_PPM p.208-209、N19-ENG-09。X-Plane `s09`）） |
 | ENG-07 LOW IDLE・IDLE DISAGREE | 済（advisory 309〜312 を足した。2026-11-04 から、故障の窓のアイドルの故障（`engines/fail/idle_min[4]`・`idle_approach[4]`）で出る。X-Plane のアイドルは 4 基で 1 つなので推力は変えず、メッセージだけ：notes/ATA-70-80.md §12。2026-12-04 にこの行を直した） |
-| ENG-05 ALTN | 済（手動の代替モード。指令は最大定格で頭打ちせず、同じレバーで normal 以上、全開で overboost。ENG EEC MODE・>ENG LIM PROT、A/T の切断と、GE は 4 基とも代替なら・P&W は全部 normal なら A/T をまた使える。EEC の故障による自動の移行は 2026-11-04 から（ENG-36）。P&W の代替モードは 2026-11-20 から N1 モード（N19-ENG-05：TRA と Tt2 だけの N1 の予定、自動の移行は lockup、ALTN 灯は N2 >50 %。notes/ATA-70-80.md §25。前は制御量が EPR のまま）） |
+| ENG-05 ALTN | 済（手動の代替モード。指令は最大定格で頭打ちせず、同じレバーで normal 以上、全開で overboost。ENG EEC MODE・>ENG LIM PROT、A/T の切断と、GE は 4 基とも代替なら・P&W は全部 normal なら A/T をまた使える。EEC の故障による自動の移行は 2026-11-04 から（ENG-36）。P&W の代替モードは 2026-11-20 から N1 モード（N19-ENG-05：TRA と Tt2 だけの N1 の予定、自動の移行は lockup、ALTN 灯は N2 >50 %。notes/ATA-70-80.md §25。前は制御量が EPR のまま）。2026-12-04 から P&W の EEC のセンサー（Tt2・Pt2・Pt4.95）の故障でも自動で ALTN（新しい故障 `laminar/B747/engines/fail/eec_sensor[12]`、故障の窓の EEC SENSORS。PW_PPM p.220-221、N19-ENG-13、§43。X-Plane `s235`・`s344`・`s242`）） |
 | ENG-20 EGT の色と抑止 | 済（表示のモデル `B747.40.engine_display_model.lua`：型式ごとの限界で白・琥珀・赤、TO/GA を押してから 5 分は琥珀にしない（P&W はエンジンが止まれば 10 分）、始動限界の線は CUTOFF と始動の途中。始動限界で赤になるのは 2026-11-11 から始動の途中だけ（ATA70_80 p.356。前は CUTOFF でも赤で、高い推力から止めたエンジンが冷える間に赤になり、超過が記録された）。パネルは赤・琥珀・白・始動限界の線をコードのフラグで出す（GE の固定の閾値と、X-Plane の N2 55 % の条件をやめた）。2026-11-24 から、テープは限界の値で塗りの上端が限界の線に届く（PNL-3：FCOM p.837–838、notes/ATA-70-80.md §31。前は P&W の赤線が目盛の 628 ℃ の位置で、GE の始動限界の線はテープの外）。2026-12-04 にこの行を直した） |
-| ENG-31 逆推力 | 一部（逆推力のモデル `B747.40.reverser_model.lua`：P&W は関係する油圧系統、GE はそのエンジンの運転（抽気）が無いと動かない、地上の判定は逆推力ごとの継電器、動けない逆推力はそのまま、ENG n REVERSER は要求と位置の食い違い 2 秒と X-Plane の故障。逆推力の推力：CF6 は 2026-11-01 から EEC の指令（全開で最大定格の 90 %：ATA70_80 p.206・p.208–209）、P&W は 2026-11-20 から EEC の N1 モード（全開 87 % N1、Tt2 の補正：N19-ENG-03、notes/ATA-70-80.md §23）。前は X-Plane の逆推力のままで、全開でも N1 68 % くらいだった。RR は X-Plane の比のまま（上限 0.75：資料なし）。残り：auto-restow（シムに意図しない展開が無い）、REV INTERLOCK・REV POS（整備用の status）。2026-12-04 にこの行を直した） |
+| ENG-31 逆推力 | 一部（逆推力のモデル `B747.40.reverser_model.lua`：P&W は関係する油圧系統、GE はそのエンジンの運転（抽気）が無いと動かない、地上の判定は逆推力ごとの継電器、動けない逆推力はそのまま、ENG n REVERSER は要求と位置の食い違いと X-Plane の故障。2026-12-04 から食い違いの時間は P&W（RR も：資料なし）15 秒・GE 2 秒、P&W の advisory は地上で 80 kt 未満だけ、STATUS の ENG n REVERSER（枠 168〜171）はいつも（PW_PPM p.614-615、ATA70_80 p.473：N19-ENG-19。前は全部 2 秒で advisory はどこでも）。展開には火災スイッチが通常の位置であること（PW_PPM p.550、p.604、p.613：N19-ENG-20）、GE は HPSOV・PRV の閉でも動かない（MMEL p.229-232、p.180：N19-ENG-25）。notes/ATA-70-80.md §43。X-Plane `s12`（引いてから約 16 秒で advisory と STATUS）・`s187`・`s433`・`s340`。逆推力の推力：CF6 は 2026-11-01 から EEC の指令（全開で最大定格の 90 %：ATA70_80 p.206・p.208–209）、P&W は 2026-11-20 から EEC の N1 モード（全開 87 % N1、Tt2 の補正：N19-ENG-03、notes/ATA-70-80.md §23）。前は X-Plane の逆推力のままで、全開でも N1 68 % くらいだった。RR は X-Plane の比のまま（上限 0.75：資料なし）。残り：auto-restow（シムに意図しない展開が無い）、REV INTERLOCK・REV POS（整備用の status）。2026-12-04 にこの行を直した） |
 | ENG-32 B747_prop_mode の未定義の i | 済（どれかのエンジンが逆推力か、で書き直した。動きは変わらない） |
-| ENG-25 油圧 | 一部（表示のモデルで、赤は赤線の下で CUTOFF と始動中は白（FCOM p.846）、GE の赤線は N2 で 10〜35 psi（ATA70_80 p.395）、ENG n OIL PRESS（advisory 317〜320 を足した。GE は低圧スイッチ 10/15 psid、ATA70_80 p.522）。パネル：赤い数字を状態だけで出す（前は 10 psi 未満のときだけで、赤線と 10 psi の間では数字が消えた）、GE の琥珀の数字と針を足した。残り：GE の値と目盛り（X-Plane の油圧は P&W 向けの 150 psi 前後、パネルの針は 70〜300 psi で、CF6 の値（資料に無い）と動く赤線・琥珀の帯の絵が要る）。RR の油圧の限界 25/35 psi（TCDS_RB211 p.20：N19-ENG-16）は 2026-11-19 の資料で分かったが、まだ入れていない（今は P&W と同じ 70 psi。P&W の 70 psi は TCDS_PW4000 p.3 の 70 psid と同じ）。2026-12-04 にこの行を直した） |
-| ENG-26 油温 | 一部（ENG n OIL TEMP をモデルに移した（160 ℃ 超）。パネルの数字の琥珀を 160 ℃ からに直した（150 ℃ からで白と重なっていた）。閾値は型式に依らない（CF6 の 160 ℃）。2026-11-19 の資料で P&W・RR の値が分かったが、まだ入れていない：P&W は琥珀 163・赤 177 ℃（PW_PPM p.486、TCDS_PW4000 p.3：N19-ENG-15）、RR は 171 ℃（TCDS_RB211 p.17：N19-ENG-16）。前は「P&W・RR は資料なし」。2026-12-04 にこの行を直した） |
-| ENG-27 油量 | 一部（エンジンごとの X-Plane の比を使う（前は全エンジンが 1 番の比）、GE は US quart（FCOM p.848）。量の作り方は前と同じ推定。マゼンタ（GE の low 4 qt と巡航中の差 6 qt）をパネルに足した。P&W の low は資料に無く出さない） |
-| ENG-28 ENG OIL FILT | 一部（2026-11-04、notes/ATA-70-80.md §11：故障の入力 `engines/fail/oil_filter[4]` で、CF6 の ENG n OIL FILT（advisory 324〜327）と STATUS（142〜145）。ATA70_80 p.522、FCOM p.891 の 570。P&W（109・405）も FCOM p.901 にある（PW_PPM p.382・p.482：N19-ENG-17）が、まだ GE だけ。前は「P&W の FCOM には無い」として済。2026-12-04 にこの行を直した） |
+| ENG-25 油圧 | 一部（表示のモデルで、赤は赤線の下で CUTOFF と始動中は白（FCOM p.846）、GE の赤線は N2 で 10〜35 psi（ATA70_80 p.395）、ENG n OIL PRESS（advisory 317〜320 を足した。GE は低圧スイッチ 10/15 psid、ATA70_80 p.522）。パネル：赤い数字を状態だけで出す（前は 10 psi 未満のときだけで、赤線と 10 psi の間では数字が消えた）、GE の琥珀の数字と針を足した。残り：GE の値と目盛り（X-Plane の油圧は P&W 向けの 150 psi 前後、パネルの針は 70〜300 psi で、CF6 の値（資料に無い）と動く赤線・琥珀の帯の絵が要る）。RR の油圧の限界は 2026-12-04 に入れた（HP 70 % まで 25 psi、上は 35 psi：TCDS_RB211 p.20、N19-ENG-16、notes/ATA-70-80.md §42。前は P&W と同じ 70 psi）。パネルの油圧の針は新しい `laminar/B747/engines/oil_press_tape` を読み、型式ごとの赤線がテープの 70 の目盛りに来る（カスタム acf、ACF_DIFF.md）。P&W は 70 psid のまま（TCDS_PW4000 p.3。PW_PPM p.484 は表示が 77 psi 以下で赤、メッセージが 70 psid：どちらにするかは利用者の判断）。X-Plane `s480`・`s481`・`s429`。2026-12-04 にこの行を直した） |
+| ENG-26 油温 | 済（ENG n OIL TEMP をモデルに移した。2026-12-04 から閾値は型式ごと：CF6 は琥珀 160・赤 175 ℃、P&W は琥珀 163・赤 177 ℃（PW_PPM p.486、TCDS_PW4000 p.3：N19-ENG-15）、RR は 171 ℃（TCDS_RB211 p.17：N19-ENG-16。琥珀の帯も 171：推定）。色は表示のモデルが `laminar/B747/engines/oil_temp_color` に出し、パネルの数字と針がそれを読む（カスタム acf の 132 か所、ACF_DIFF.md。前はパネルが CF6 の値で色を決め、型式に依らなかった）。notes/ATA-70-80.md §42。X-Plane `s480`・`s481`。目盛りの色が琥珀に変わる所（PW_PPM p.486）はパネルの絵が決まっていて作らない。2026-12-04 にこの行を直した） |
+| ENG-27 油量 | 一部（エンジンごとの X-Plane の比を使う（前は全エンジンが 1 番の比）、GE は US quart（FCOM p.848）。量の作り方は前と同じ推定。マゼンタ（GE の low 4 qt と巡航中の差 6 qt）をパネルに足した。P&W の low は資料に無く出さない。2026-12-04 から量の基は型式ごと：P&W はタンク 32.6 L（PW_PPM p.374）、RR は使える油 22.5 L（TCDS_RB211 p.21）。エンジンへ移る割合は推定のまま（N19-ENG-22、notes/ATA-70-80.md §42。X-Plane `s13`・`s480`・`s481`）） |
+| ENG-28 ENG OIL FILT | 済（2026-11-04、notes/ATA-70-80.md §11：故障の入力 `engines/fail/oil_filter[4]` で、CF6 の ENG n OIL FILT（advisory 324〜327）と STATUS（142〜145）。ATA70_80 p.522、FCOM p.891 の 570。2026-12-04 から P&W・RR にも advisory（FCOM p.901 の 109、PW_PPM p.382・p.482：N19-ENG-17、§42）。STATUS は CF6 だけ（ATA70_80 p.522）。X-Plane `s480`・`s481`・`s237`。2026-12-04 にこの行を直した） |
 | ENG-29 振動 | 一部（音源ごとの値（推定）と一番大きい音源をモデルで出す。火災で振動を上げる前の処理（資料なし）は外した。パネルに音源の文字 N1・N2・FAN・LPT を足した（BB の絵にそろえて作った絵、`docs/overhaul/tools/make_vib_labels.ps1`）。high band（CF6 は 4.0：ATA70_80 p.395。P&W・RB211 も同じとした：推定）での自動表示（partial 形式）は 2026-10-26 に 5-2 段 6b-1 で済（ENG-22）。残り：パネルの high band の印。2026-12-04 にこの行を直した） |
 | ENG-23 二次エンジン表示の自動表示 | 済（空中で FUEL CONTROL を CUTOFF にしたときだけ（FCOM p.843、p.872）。前は地上でも RUN でも出た（コマンドのハンドラーと、init の `switch_target` の書き込みハンドラーの両方で）。最初の通電のときは前のまま（フライトの開始で ENG を選ぶ）） |
 | ENG-30 型式の文字列 | 済（FMC の設定で選べる CF6-80C2-B1F1 と RB211-524H8T が、短い B1F・524H の分岐に先に入らないようにした） |
@@ -1774,8 +1802,8 @@ PLAN.md §3 に書いた。要点：
 | ENG-37 燃料投入の印 | 一部（CUTOFF で火災スイッチを引いていないとき（ATA70_80 p.346。P&W は PW_PPM p.472 も同じ条件。RR も同じとした）。位置（N2 の目盛りの上）は固定の絵のまま。P&W の印は 15 % N2（PW_PPM p.472）だが、パネルの絵がどの N2 にあるかは確かめていない（notes/ATA-70-80.md §24）。前は「表示形式の項目で」としていたが、表示形式（5-2 段 6b、2026-10-26）は位置を変えずに済んだ。2026-12-04 にこの行を直した） |
 | ENG-24 空中始動の範囲と X-BLD | 作れない（範囲の表が手元の資料に無い。2026-11-02 からある QRH_CA の ENGINE IN-FLIGHT START（p.141–142 (7.23–7.24)）は X-BLD が出ているかで手順を分けるだけで表は無く、PW_PPM p.472 も X-BLD の出る条件を言葉で書くだけ。FCOM は表示の条件だけ（p.840、p.851、p.879）。前は「範囲の表は QRH の ENGINE IN-FLIGHT START にあり」。2026-12-04 にこの行を直した） |
 | ENG-22 partial・compact 形式、exceedance cue | 済（5-2 段 6b-1・6b-2） |
-| ENG-21 超過の赤い枠と色 | 済（N1・EGT・N2・N3 の数字の枠は、限界に達すると赤になり、戻っても赤のまま。EICAS の CANC で白（数字が白のときだけ）、RCL で記録した超過がまた赤（FCOM p.873、ATA70_80 p.345-346・p.356）。新しいフライトで消える。CF6 の N2 は赤線の上が 20 秒を超えると赤のまま（ATA70_80 p.345）。N1・N2・N3 の数字と帯の赤は表示のモデルの赤線（GE は ATA70_80 p.395。P&W は 2026-11-20 から N1 111.4 %・N2 105.5 %（PW_PPM p.7、TCDS_PW4000 p.3：N19-ENG-02）、RB211 は 2026-11-25 から N1 110.5 %（TCDS_RB211 p.10・p.18：N19-ENG-23）で N2・N3 はパネルの前の値。前は P&W・RR ともパネルの前の値）。P&W の EPR は数字は白のまま、帯が最大 EPR で赤（FCOM p.833-834・p.873）。前はパネルの固定の値（EPR 1.9、P&W の N1 の枠は X-Plane の N1、P&W の EGT の枠は X-Plane の EGT）。新しいモデル `B747.40.exceedance_model.lua`） |
-| ENG-33 表示値の作り方 | 一部：P&W の EPR は 2026-10-30 に作り直した（`B747.42.epr_model.lua`：ICAO の定格推力と FCOM の上昇・水平・長距離巡航の EPR に、カスタム acf の推力で合わせた。notes/AERO.md §3.8）。P&W と GE の EGT は 2026-11-10 に作り直した（`B747.42.egt_model.lua`：補正した EGT を表示の EPR（P&W）か補正した N1（GE）の折れ線で、FCOM p.829–830・p.839–840 の 4 つの図を通す。始動の山・風車回転・遅れは推定。故障の HOT START・EGT OVERTEMP・点火器も。notes/ATA-70-80.md §13）。GE の空中の表示の N1 は 2026-11-10 に Mach 0 で出ていたのを直し（§15）、式を FCOM の CF6 の %N1 に合わせた（§17・§18、`B747.42.ge_n1_model.lua`：71 点で rms 1.0 %、最大上昇推力の上昇率は X-Plane の s282 の 30,000・35,000 ft で FCOM の +2 %）。P&W の N1 は 2026-11-03（FCOM PI.10.38–10.40 の Alt Mode %N1）、N2 は 2026-11-20（N19-ENG-02）、RB211 は 2026-11-25 に推力ごと作り直した（§40・§41）。表示の EPR・N1・EGT は逆推力でも正の総推力から作るので上がる。残り（推定が主）：RR の EGT（X-Plane の EGT × 785/960 のまま：資料なし）、P&W の 50 ℃ 前後の離陸で EGT が赤線を少し越える（655 ℃ ほど）、アイドルと止めたエンジンの EPR（ENG-5）、GE のフラップ 10・20 の N1（貨物機の表より 8〜10 % 低い：§19）、PW_PPM の細かい値（N19-ENG-07・11 など）。N1・EPR・N2 の式を変えると EEC の推力の制御（段 2）の調整もやり直しになる。2026-12-04 にこの行の残りを直した（前は 11-10 より前の EGT の問題を書いていた）） |
+| ENG-21 超過の赤い枠と色 | 済（N1・EGT・N2・N3 の数字の枠は、限界に達すると赤になり、戻っても赤のまま。EICAS の CANC で白（数字が白のときだけ）、RCL で記録した超過がまた赤（FCOM p.873、ATA70_80 p.345-346・p.356）。新しいフライトで消える。CF6 の N2 は赤線の上が 20 秒を超えると赤のまま（ATA70_80 p.345）。P&W の N1・N2 は 2026-12-04 から赤線の上が 5 秒を超えると赤のまま（PW_PPM p.470、p.472、N19-ENG-14、notes/ATA-70-80.md §42。前は限界に達するとすぐ）。新しいフライトで消すのは実機（CMC の ERASE まで残る）より簡単にしたままでよい（N19-ENG-26：作らない）。N1・N2・N3 の数字と帯の赤は表示のモデルの赤線（GE は ATA70_80 p.395。P&W は 2026-11-20 から N1 111.4 %・N2 105.5 %（PW_PPM p.7、TCDS_PW4000 p.3：N19-ENG-02）、RB211 は 2026-11-25 から N1 110.5 %（TCDS_RB211 p.10・p.18：N19-ENG-23）で N2・N3 はパネルの前の値。前は P&W・RR ともパネルの前の値）。P&W の EPR は数字は白のまま、帯が最大 EPR で赤（FCOM p.833-834・p.873）。前はパネルの固定の値（EPR 1.9、P&W の N1 の枠は X-Plane の N1、P&W の EGT の枠は X-Plane の EGT）。新しいモデル `B747.40.exceedance_model.lua`） |
+| ENG-33 表示値の作り方 | 一部：P&W の EPR は 2026-10-30 に作り直した（`B747.42.epr_model.lua`：ICAO の定格推力と FCOM の上昇・水平・長距離巡航の EPR に、カスタム acf の推力で合わせた。notes/AERO.md §3.8）。P&W と GE の EGT は 2026-11-10 に作り直した（`B747.42.egt_model.lua`：補正した EGT を表示の EPR（P&W）か補正した N1（GE）の折れ線で、FCOM p.829–830・p.839–840 の 4 つの図を通す。始動の山・風車回転・遅れは推定。故障の HOT START・EGT OVERTEMP・点火器も。notes/ATA-70-80.md §13）。GE の空中の表示の N1 は 2026-11-10 に Mach 0 で出ていたのを直し（§15）、式を FCOM の CF6 の %N1 に合わせた（§17・§18、`B747.42.ge_n1_model.lua`：71 点で rms 1.0 %、最大上昇推力の上昇率は X-Plane の s282 の 30,000・35,000 ft で FCOM の +2 %）。P&W の N1 は 2026-11-03（FCOM PI.10.38–10.40 の Alt Mode %N1）、N2 は 2026-11-20（N19-ENG-02）、RB211 は 2026-11-25 に推力ごと作り直した（§40・§41）。表示の EPR・N1・EGT は逆推力でも正の総推力から作るので上がる。残り（推定が主）：RR の EGT（X-Plane の EGT × 785/960 のまま：資料なし）、P&W の 50 ℃ 前後の離陸で EGT が赤線を少し越える（655 ℃ ほど）、アイドルと止めたエンジンの EPR（ENG-5）、GE のフラップ 10・20 の N1（貨物機の表より 8〜10 % 低い：§19）、PW_PPM の細かい値のうち N19-ENG-07 の地上アイドルの推力と N2、N19-ENG-11 の離陸の EGT と N1（作らなかった理由と測る案は notes/ATA-70-80.md §43）。P&W の EGT は 2026-12-04 に、アイドルの点を EPR 1.01・340 ℃（PW_PPM p.149。前は推定の 1.00・390 ℃）、始動の山を start valve が閉じる頃にして、そこから約 55 ℃ 下がる形（PW_PPM p.501。55 は図から読んだ推定）、ホットスタートを上昇中の 520 ℃ か始動の限界 535 ℃（PW_PPM p.500、p.502。前は推定の 510 ℃）に直した（N19-ENG-07 の EGT の分・N19-ENG-24。巡航の EGT は約 350 から約 320 ℃ に下がった。X-Plane `s278`・`s279`）。N1・EPR・N2 の式を変えると EEC の推力の制御（段 2）の調整もやり直しになる。2026-12-04 にこの行の残りを直した（前は 11-10 より前の EGT の問題を書いていた）） |
 | ENG-36 >ENG CONTROL・EEC MAINT POWER | 済（2026-11-04、notes/ATA-70-80.md §10：故障の入力 `engines/fail/eec_altn[4]`（自動の alternate：その時点の推力のまま、ENG n EEC MODE、A/T の切断、ALTN 灯）と `eec_fault[4]`（>ENG n CONTROL、3〜4 基で >ENG CONTROLS、地上だけ））。>EEC n TEST PWR は 405 だけで、MAINT POWER のスイッチが 3D に無いので作らない。両 channel の故障の振る舞いは資料が食い違うので作らない |
 
 ## 空調（3-1）の段取りと GAP の状態
@@ -1911,7 +1939,7 @@ PLAN.md §3 に書いた。要点：
 |---|---|
 | GEAR-01 空地判定 | 済（1-2 の PSEU。各系統の乗り換えは 2026-11-04 に済んだ（aaad5ab7、notes/ATA-32.md §16）：系統の論理は全部 PSEU を読み、X-Plane の `onground_any` は飛行の始まりの状態づくりと、X-Plane の物理に合わせる所（EEC の推力・表示の式など）にだけ残る。前は「各系統の乗り換えは作り直しのたびに」としていた。2026-12-04 にこの行を直した） |
 | GEAR-08 レバーのロック | 済（段 1。PSEU の LG LVR UNLK と DC bus 2、LOCK OVRD。脚のモジュールが `gear/lever_lock` に書き、init のレバーのハンドラーが OFF で止める。レバーのコマンドもロック中は OFF まで） |
-| GEAR-09 脚の作動 | 済（段 1。前脚・胴体脚は系統 1、翼脚は系統 4、ドアの順序、OFF と圧の喪失で止まる、重さのかかった脚は上がらない。X-Plane の `acf_gear_deploy` に脚ごとに書く。de-spin（脚上げのときの車輪の制動）は前は「ブレーキの段 2 で」としたが、段 2（2026-10-25、5d33dfb0）では作らなかった（notes/ATA-32.md §11）。今は N19-GEAR-02（低、未：MMEL p.191、ATA29_32 p.400）。2026-12-04 にこの行を直した） |
+| GEAR-09 脚の作動 | 済（段 1。前脚・胴体脚は系統 1、翼脚は系統 4、ドアの順序、OFF と圧の喪失で止まる、重さのかかった脚は上がらない。X-Plane の `acf_gear_deploy` に脚ごとに書く。de-spin（脚上げのときの車輪の制動）は前は「ブレーキの段 2 で」としたが、段 2（2026-10-25、5d33dfb0）では作らなかった（notes/ATA-32.md §11）。N19-GEAR-02（MMEL p.191、ATA29_32 p.400）は 2026-12-04 に作らないと決めた：X-Plane では車輪の回転を変えられず、効くのは外の 3D の車輪と前脚の音だけ（notes/ATA-32.md §22）。見た目だけの de-spin も利用者の判断で作らない（2026-12-04「そこら辺はやらなくていいや」）。2026-12-04 にこの行を直した） |
 | GEAR-10 代替下げ | 済（段 1。NOSE/BODY は AC 4・DC 4、WING は AC 1、ドアは開いたまま、翼脚は約 20 秒） |
 | GEAR-11 位置監視と表示 | 済（段 1。GEAR DISAGREE 30 秒、GEAR DOOR 30 秒、GEAR TILT 15 秒、展開形と空の箱をカスタム acf のパネルに） |
 | GEAR-19 X-Plane のコマンド | 済（段 1 で非常下げ `landing_gear_emer_on` を ALTN の 2 つのスイッチに、段 2 でブレーキとパーキングブレーキのコマンド、段 3 でオートブレーキのコマンド（`brakes_*_auto`・`up`・`dn`・`toggle`）をセレクターに） |
@@ -1938,7 +1966,7 @@ PLAN.md §3 に書いた。要点：
 | ID | 状態 |
 |---|---|
 | NAV-01 ADC 3 台と選択 | 済（段 1・1b。ADC 3 台、電源と故障、AIR DATA の選択、PFD の速度・高度・Mach。C のリレーはモデルにあるが 3D から選べない） |
-| NAV-02 OVERSPEED | 済（段 1。Vmo 365 kt と Mmo 0.92 だけ。PFD の最大速度の帯は段 1 では前のまま。その後、2026-11-02 にフラップの placard を FCU の detent の位置で（03fd03fd）、2026-11-13 に Vmo を M.92 の CAS（前は 28,620 ft からの直線）と選んだ ADC の高度で（c519f04f、2026-11-12 のレビューの DSP-3：`B747.60.xt.fltInst02.lua:2363-2364・2397・2414`）。脚下げの M.82 は入っていない（N19-DSP-01）。2026-12-04 にこの行を直した） |
+| NAV-02 OVERSPEED | 済（段 1。Vmo 365 kt と Mmo 0.92 だけ。PFD の最大速度の帯は段 1 では前のまま。その後、2026-11-02 にフラップの placard を FCU の detent の位置で（03fd03fd）、2026-11-13 に Vmo を M.92 の CAS（前は 28,620 ft からの直線）と選んだ ADC の高度で（c519f04f、2026-11-12 のレビューの DSP-3：`B747.60.xt.fltInst02.lua:2363-2364・2397・2414`）。2026-12-04 から脚下げの最大速度は 320 kt と M.82 の CAS の低い方（FCOM p.429、p.969：N19-DSP-01、ccb1ac82、notes/ATA-31.md §51。約 28,900 ft より上で効く。X-Plane `s475`：FL350 で 278 kt）。同じ日にカスタム acf の `_Vne_kts` を 399 から 365（VMO）にした（N19-ACF-01、ACF_DIFF.md）。`_Vno_kts` 347・`_Vle_kts` 270 は利用者の判断で変えない（2026-12-04）。2026-12-04 にこの行を直した） |
 | NAV-03 ALTITUDE ALERT | 済（段 1・1b。判定、>ALTITUDE ALERT、master caution、beeper、カスタム acf の PFD の白枠・琥珀枠） |
 | NAV-04 IAS・ALT DISAGREE | 済（段 1） |
 | NAV-05 PFD の旗と Mach | 済（段 1b。カスタム acf の PFD の SPD・ALT の旗と選んだ ADC の Mach。MACH の旗は出さない：SPD の旗が抑止し、ADC は丸ごと故障する） |
@@ -1956,7 +1984,7 @@ PLAN.md §3 に書いた。要点：
 | NAV-24 他系統の IRS | ほぼ済（段 2 でヨーダンパーを IRU の姿勢に。その後の各系統の作り直しで、オートブレーキ（4-2 段 3、31d29464：`B747.10.xt.brakes.lua:175`）、GPWS（5-1 段 4、6d486ca3：`B747.34.xt.gpws.lua:87・107`）、気象レーダーの安定化（5-1 段 5c、1d2ef63e）、AFDS の engage の interlock・autoland・モードの故障（6-3 段 4a・5a〜5c、2026-10-30：`B747.70.xt.autopilot.lua:893・925・967・981`）、FMC の位置（FMC の段 10a、d6465748、2026-11-01：`B747.68.xt.fms.lua:3963-3983`）。失速警報は IRS を見ていない（`B747.60.xt.speedtape.lua`）。2026-12-04 にこの行を直した） |
 | NAV-25 GPS | 一部（段 2。電源、初回測位、故障、>GPS・>GPS LEFT/RIGHT、POS INIT の GPS POS。FMC の位置の GPS 更新、POS REF の GPS NAV INHIBIT と PURGE は FMC の段 10a で済（d6465748、2026-11-01：`B747.68.navperf_model.lua:200-208・244`）。RAIM・HIL は無い。2026-12-04 にこの行を直した） |
 | NAV-30 SET HDG の検査 | 済（段 2） |
-| NAV-51 電波高度計 | 済（段 4。3 台、電源と故障、EIU の順の PFD のソース、RA 旗と 2,500 ft 超の空白、GPWC の比較。暖機と EIU の故障は無い） |
+| NAV-51 電波高度計 | 済（段 4。3 台、電源と故障、EIU の順の PFD のソース、RA 旗と 2,500 ft 超の空白、GPWC の比較。暖機と EIU の故障は無い。2026-12-04 に STATUS の RADIO ALT LEFT・CENTER・RIGHT（故障か電源なし。電源なしと RIGHT は推定：LH_MAN p.57、N19-WARN-05。X-Plane `s482`）） |
 | NAV-52 MINS RST | 済（段 4。点滅のリセットだけ、各席） |
 | NAV-53 各席の DH | 済（段 4。各席の RA と DH、カスタム acf の副操縦士の PFD） |
 | NAV-54 DH の細部 | 済（段 4。DH 0 の表示、3 秒の点滅、DH + 75 ft の arm。表示は 109 型のまま。GE（570）の RADIO/BARO の minimums の表示は 5-2 でも作っていない（FCOM p.1539–1540。パネルは RADIO/BARO の選択器 `efis/min_ref_alt/<席>/sel_dial_pos` を読まない）。前は「405 の RADIO/BARO は 5-2」。2026-12-04 にこの行を直した） |
@@ -2067,7 +2095,7 @@ PLAN.md §3 に書いた。要点：
 | AFDS-06 A/P engage の既定のモード | 済（段 1a・1d。F/D OFF で V/S と HDG HOLD・ATT（PW と RR。GE は HDG HOLD）、F/D が地上の T/O なら HDG HOLD と V/S、F/D の最初の ON の既定、LOC・G/S の捕捉中に F/D ON で入れると LOC の arm と HDG HOLD・G/S の arm と V/S） |
 | AFDS-12 AUTOPILOT caution とモード故障 | ほぼ済（段 5c：§36。受信機・電波高度計・IRU・選んだ ADC を失うと作動中のモードが故障：FMA の琥珀の線、姿勢を保つ、>AUTOPILOT、F/D のバー（109 はその軸、570 は両方）。新しいモードまで続く。master FMC の故障は FMC の段 11d2a（2026-11-01、96aabde0：`B747.70.afds_model.lua:170-174`）で LNAV・VNAV のモード故障、MCP 高度の VNAV は ALT HOLD。LOC・G/S の受信機の減りは 2026-11-10 から 1 秒続いてからモード故障に（推定：01cecb8a、notes/ATA-22.md §59）。F/D の故障旗、caution だけの条件の大半、detent と camout は無い。2026-12-04 にこの行を直した） |
 | AFDS-23 ILS・RA の inhibit | 済（段 5d：§37。A/P で LOC か G/S の捕捉から、F/D だけは 500 ft の下、地上は離陸の滑走で ILS TUNE INHIBIT：FMC の自動同調と NAV RADIO の手動の同調を止める。RA TEST INHIBIT は dataref だけ（自己試験が無い）。ILS のアンテナの切り替え（relay と EIU の監視、STATUS の LOC・G/S ANTENNA、>ILS ANTENNA）は 2026-11-04 から航法のモジュールに（d0d6b80d：`B747.34.ils_ant_model.lua`、notes/ATA-34.md §22）。前は無かった。固着しても受信機の信号は変えない（推定）。NO LAND 3・NO AUTOLAND には数えない（AFDS-13）。2026-12-04 にこの行を直した） |
-| AFDS-13 NO LAND 3・NO AUTOLAND の EICAS | 済（段 5b：§35。同じ種類の 1 個の故障で NO LAND 3、2 個で NO AUTOLAND、LAND 3・2 の後は caution、前は advisory、200 ft の下は NO AUTOLAND だけ、地上はエンジン始動まで出さない。bus の分離は ELEC-18 で済（2026-10-30、0a734623：LAND 3 に BUS ISOLATED、求めて 4 秒で >NO LAND 3（4 秒は推定）、`B747.70.afds_model.lua:268-271`、notes/ATA-22.md §38）。ILS の受信機の減りは 2026-11-11 から 1 秒続いてから数える（推定：ba5bdb3e、§60）。tune・test の inhibit に応じない受信機、FCC の内部の故障、LOC・G/S のアンテナの故障の数えは無い。2026-12-04 にこの行を直した） |
+| AFDS-13 NO LAND 3・NO AUTOLAND の EICAS | 済（段 5b：§35。同じ種類の 1 個の故障で NO LAND 3、2 個で NO AUTOLAND、LAND 3・2 の後は caution、前は advisory、200 ft の下は NO AUTOLAND だけ、地上はエンジン始動まで出さない。bus の分離は ELEC-18 で済（2026-10-30、0a734623：LAND 3 に BUS ISOLATED、求めて 4 秒で >NO LAND 3（4 秒は推定）、`B747.70.afds_model.lua:268-271`、notes/ATA-22.md §38）。ILS の受信機の減りは 2026-11-11 から 1 秒続いてから数える（推定：ba5bdb3e、§60）。tune・test の inhibit に応じない受信機、FCC の内部の故障、LOC・G/S のアンテナの故障の数えは無い（ATA22 p.214、p.216）。2026-12-04 に STATUS の NO LAND 3・NO AUTOLAND を足した：multi-channel で電波高度 700 ft 未満の FCC の G/S アンテナの切替の監視で、STATUS G/S ANTENNA が 1 つなら NO LAND 3、2 つ以上なら NO AUTOLAND（ATA22 p.216、LH_MAN p.53。数え方と消える時は推定。N19-WARN-05。X-Plane `s483`）。2026-12-04 にこの行を直した） |
 | AFDS-14 AUTOPILOT DISC | 済（段 1a・5b。570 は siren、109・405 は wailer で最低 1 秒、RR は PW と同じ：推定。以下は段 1a の時の記録。解除のたびに出て、再 engage か A/P の無いときの操縦輪のスイッチで消える。解除バーを上げても消えない。型式の音は段 5） |
 | AFDS-15 engage のインターロック | ほぼ済（段 1a・5a。400 ft の制限をやめて地上でも、解除バー・ほかのチャンネル・そのチャンネルの油圧。段 5a で FCC の電源・MCP・28V DC STBY（engage だけ）・IRU と ADC の二重故障・SRM の autotrim valid（単一チャンネル）・操縦輪 25° の arm・単一チャンネルの補助翼の上限・FLARE の 5 ft・multi-channel のセンサーの二重故障：§34。detent と camout（操縦士の override）は段 5c に回したが、段 5c（§36）でも作らず、今も無い。2026-12-04 にこの行を直した） |
 | AFDS-16 AFDS の電源 | 済（段 5a。FCC L・C・R の AC 3・1・2 と DC 3・1・2、MCP の DC 3・2、警報の 28V DC STBY（電池の母線）：§34） |
@@ -2098,7 +2126,7 @@ PLAN.md §3 に書いた。要点：
 | COM-02 ACP の連動 | 済（7-1b：席ごと） |
 | COM-03 VHF C と HF | 済（7-1a：Lua の中の無線機。X-Plane に COM3 が無く音は出ない） |
 | COM-04 AM スイッチ | 済（7-1a：選んだ HF の AM・USB） |
-| COM-05 CALL 灯とチャイム | 済（7-1c：呼び出しはコマンドで立てる。呼出パネル `call_pnl/*` は残り：COM-15） |
+| COM-05 CALL 灯とチャイム | 済（7-1c：呼び出しはコマンドで立てる。FLT CALL は旅客機 30 秒・貨物機 60 秒（FCOM p.719、p.720）。呼出パネル `call_pnl/*` は 2026-12-04 に作った：COM-15） |
 | COM-06 PTT | 一部（7-1c：R/T・INT で CALL を消す。X-Plane の送信と flight interphone は残り） |
 | COM-07 航法受信の音声 | 済（7-1b：VOR は NAV3/4、APP は NAV1/2 とマーカー、フィルター） |
 | COM-08 電源 | 済（7-1a・7-1c：RTP、ACP、COM1/2） |
@@ -2108,7 +2136,7 @@ PLAN.md §3 に書いた。要点：
 | COM-12 RTP の OFF | 済（7-1a） |
 | COM-13 受信の自動 ON と 121.5 | 済（7-1b） |
 | COM-14 コピーの誤りと初期化 | 済（7-1b） |
-| COM-15 interphone・PA・呼出パネル | 未 |
+| COM-15 interphone・PA・呼出パネル | 一部（2026-12-04、N19-COM-01、notes/ATA-23.md §14：貨物機の呼出パネル。GND・CARGO・CREW REST L・R からの呼出（コマンド `laminar/B747/call_pnl/<st>/call_in`：シムに地上員はいない）でその灯が 60 秒、全部の ACP の FLT CALL とチャイム、FLT の MIC（R/T・INT）で FLT CALL と灯が消える（どの灯が消えるかは資料に無く全部：推定）、GND スイッチ（コマンド `call_pnl/grnd/call_switch`）で前脚室のホーン 3 秒（`call_pnl/grnd/horn`。音は無い）。電源は APU battery bus（COMM p.7、p.8）。FCOM p.697-698、p.720、COMM p.12。旅客機は地上員の呼出の FLT CALL だけ。チャイムは今の hi chime（COMM は LO CHIME：.snd の変更が要り、利用者の判断）。3D の呼出パネルはこの灯の dataref を使っていないので、操縦室では見えない（3D は対象外）。interphone と PA は残り。X-Plane `s482`・`s212`） |
 | COM-16 F/O の ACP の音量ノブ（3D） | 残す（obj の変更：承認事項） |
 
 ## 照明（7-2）の段取りと GAP の状態
