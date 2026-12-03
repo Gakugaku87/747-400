@@ -152,9 +152,10 @@ function M.inputs()
         syn_low_kg = M.SYN_LOW_KG,             -- the synoptic's low main tank (570: 2,000 lb)
         -- (2026-11-04) failures, true failed (laminar/B747/fuel/fail/*;
         -- notes/ATA-28.md §11): each pump (M.PUMPS), each valve stuck
-        -- (M.VALVES), the temperature sensor, FJCC A and B
+        -- (M.VALVES), the temperature sensor, FJCC A and B; (2026-12-04,
+        -- N19-FAIL-01; notes/ATA-28.md §18) FSMC A and B
         fail = {pump = flags(PUMP_IDS, false), valve = flags(M.VALVES, false), temp = false,
-            fjcc = {false, false}},
+            fjcc = {false, false}, fsmc = {false, false}},
     }
 end
 
@@ -268,11 +269,22 @@ function M.update(s, inp, dt)
     end
 
     -- ======== fuel system management (FSMC)
+    -- (2026-12-04, N19-FAIL-01; notes/ATA-28.md §18) two cards, either one
+    -- does it all (ATA26_28 p.342, p.456, p.535; MMEL p.161 22-2: one may be
+    -- inoperative). Both failed: no FSMC command - crossfeed 2 and 3 stay
+    -- where their switches put them, the override/jettison pumps run only on
+    -- the bypass (both CWT switches OFF), the reserve transfer valves close
+    -- (the relay loses its ground: ATA26_28 p.500) and the stabilizer pumps
+    -- are not commanded (estimate: FCOM p.1465, the FSMCs command the pumps;
+    -- MMEL p.161 22-2 a). The jettison (FJCC) and the main 1 and 4 transfer
+    -- are not the FSMCs' (ATA26_28 p.496, p.542). No crew message for the
+    -- cards (FCOM p.1474-1478 names none)
+    local fsmc = not (fail.fsmc[1] and fail.fsmc[2])
     -- crossfeed 2 and 3: closed on the ground after 40 s with the flaps in the
     -- takeoff range, held in the air until the flaps leave it (ATA26_28 p.461-463)
     if flaps_to then s.xfeed_to_t = s.xfeed_to_t + dt else s.xfeed_to_t = 0 end
     local inhibit = (not flaps_to) or s.xfeed_to_t < M.XFEED_TO_DELAY_S
-    s.xfeed_close = (inp.on_ground or s.xfeed_close) and not inhibit
+    s.xfeed_close = fsmc and (inp.on_ground or s.xfeed_close) and not inhibit
     -- override/jettison 2 and 3: with both CTR switches OFF, or a CWT pump low
     -- with its switch ON; not while both CWT pumps give pressure (FCOM p.1467,
     -- ATA26_28 p.528-535; last frame's pressures). With the jettison selector
@@ -281,14 +293,19 @@ function M.update(s, inp, dt)
     local ctr_r_low = out.low.ctr_r ~= false
     local oj_cmd = ((not sw.ctr_l and not sw.ctr_r) or (sw.ctr_l and ctr_l_low) or (sw.ctr_r and ctr_r_low))
         and not (sw.ctr_l and sw.ctr_r and not ctr_l_low and not ctr_r_low)
+    -- (2026-12-04) without the FSMCs, the bypass circuit only (ATA26_28 p.535)
+    if not fsmc then oj_cmd = not sw.ctr_l and not sw.ctr_r end
     -- reserve transfer: in the air at 18,200 kg in main 2 or 3, all four
     -- valves; closed on the ground (FCOM p.1464, p.1467; ATA26_28 p.498-500, p.555)
-    if inp.on_ground then s.res_open = false
+    if inp.on_ground or not fsmc then s.res_open = false
     elseif q.m2 <= M.RES_XFER_AT or q.m3 <= M.RES_XFER_AT then s.res_open = true end
     -- main 1 and 4 transfer: the switch, or the jettison at 9,072 kg in main 2 or 3 (FCOM p.1464)
     local xfer14 = inp.xfer_main14 or (jett and (q.m2 <= M.JETT_MAIN14_AT or q.m3 <= M.JETT_MAIN14_AT))
     -- stabilizer transfer (109): in flight, flaps out of 10-20, CWT 36,470 kg or less (FCOM p.1466)
-    local stab_enable = inp.has_stab and not inp.on_ground and not flaps_to and q.ctr <= M.STAB_XFER_CTR_MAX
+    -- (2026-12-04) stab_due: the transfer is due (FUEL STAB XFR: the fuel
+    -- fails to transfer, FCOM p.1477); stab_enable: the FSMCs command it
+    local stab_due = inp.has_stab and not inp.on_ground and not flaps_to and q.ctr <= M.STAB_XFER_CTR_MAX
+    local stab_enable = stab_due and fsmc
 
     -- ======== pumps: motor running and outlet pressure
     local pump, low = out.pump, out.low
@@ -508,8 +525,9 @@ function M.update(s, inp, dt)
         if armed and q.ctr >= M.CTR_JETT_INHIBIT then press = false end
         c["press_" .. id] = press
     end
-    -- the stabilizer tank (109)
-    c.stab_xfr = inp.has_stab and stab_enable and q.ctr < cap.ctr and q.stab > 0 and (sw.stab_l or sw.stab_r)
+    -- the stabilizer tank (109); (2026-12-04) also when the FSMCs cannot
+    -- command the pumps: the fuel fails to transfer (estimate)
+    c.stab_xfr = inp.has_stab and stab_due and q.ctr < cap.ctr and q.stab > 0 and (sw.stab_l or sw.stab_r)
         and low.stab_l and low.stab_r and not s.jett_done
     for _, id in ipairs({"stab_l", "stab_r"}) do
         local pmp = (inp.on_ground and sw[id]) or (not inp.on_ground and not climb and q.stab >= M.STB_PMP_CRUISE and not sw[id])
