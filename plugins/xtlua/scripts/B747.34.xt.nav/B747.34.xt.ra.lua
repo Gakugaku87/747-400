@@ -32,7 +32,10 @@ B747DR_ra_fo_value              = find_dataref("laminar/B747/ra/fo/value")
 B747DR_ra_gpwc                  = find_dataref("laminar/B747/ra/gpwc")
 B747DR_ra_gpwc_valid            = find_dataref("laminar/B747/ra/gpwc_valid")
 B747DR_ra_CAS_advisory          = find_dataref("laminar/B747/CAS/advisory_status")
+B747DR_ra_CAS_status            = find_dataref("laminar/B747/CAS/status_status")
 local ADV_SNGL_SOURCE_RA = 266                  -- >SNGL SOURCE RA
+-- (N19-WARN-05) STATUS RADIO ALT LEFT, CENTER, RIGHT: 163-165 (LH_MAN p.57)
+local STATUS_RADIO_ALT = 163
 
 -- X-Plane's radio altimeter with the custom acf reads 3.2 to 3.3 ft at the
 -- main gear's touchdown (nine landing records of 2026-11-10 and 11, 279 to
@@ -103,6 +106,11 @@ function B747_ra()
     local out = RA.update(ra_state, inp)
 
     for i = 1, 3 do B747_nav_put(B747DR_ra_valid, i - 1, B747_nav_flag(out.valid[i])) end
+    -- (N19-WARN-05) STATUS RADIO ALT LEFT, CENTER, RIGHT: a radio altimeter
+    -- failed or without power (LH_MAN p.57: RADIO ALT LEFT and CENTER, their
+    -- correlated messages the transceiver's failure and its bus output
+    -- missing, p.61, p.80; RIGHT by them: estimate)
+    for i = 1, 3 do B747_nav_put(B747DR_ra_CAS_status, STATUS_RADIO_ALT + i - 1, B747_nav_flag(not out.valid[i])) end
     -- the PFDs; with no radio altimeter working the digits keep their last value
     local c, f = out.capt, out.fo
     if c.valid then

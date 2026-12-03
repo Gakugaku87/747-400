@@ -74,11 +74,13 @@ B747DR_ad_fail                  = find_dataref("laminar/B747/airdata/fail/adc")
 B747DR_CAS_warning_status       = find_dataref("laminar/B747/CAS/warning_status")
 B747DR_CAS_caution_status       = find_dataref("laminar/B747/CAS/caution_status")
 B747DR_CAS_advisory_status      = find_dataref("laminar/B747/CAS/advisory_status")
+B747DR_ad_CAS_status            = find_dataref("laminar/B747/CAS/status_status")
 
 -- EICAS slots (B747.87.xt.warning.lua)
 local WARN_OVERSPEED = 22
 local CAUT_ALT_DISAGREE, CAUT_ALTITUDE_ALERT, CAUT_IAS_DISAGREE = 1, 2, 44
 local ADV_AOA_RIGHT, ADV_SOURCE_SEL_ADC = 12, 267
+local STATUS_ALT_ALERT_SYS = 154
 local LANDING_FLAPS = 0.83          -- the flap lever at 25 or 30
 local MIN_IAS = 30                  -- the PFD's speed tape stops at 30 kt (ATA34_1 p.126)
 local INIT_S = 3                    -- the first reads are 0
@@ -172,6 +174,14 @@ function B747_airdata()
     B747_nav_put(B747DR_CAS_caution_status, CAUT_ALT_DISAGREE, B747_nav_flag(out.alt_disagree))
     B747_nav_put(B747DR_CAS_caution_status, CAUT_ALTITUDE_ALERT, B747_nav_flag(out.alt_alert))
     B747_nav_put(B747DR_CAS_caution_status, CAUT_IAS_DISAGREE, B747_nav_flag(out.ias_disagree))
+    -- (N19-WARN-04) STATUS ALT ALERT SYS: the crew alerting card's interface
+    -- monitor finds an input not correct (ATA34_1 p.196: all its data bus
+    -- inputs; the ALT ALERT INOP to the EIUs, p.194): the left or the right
+    -- ADC bus (p.186: the captain's and the F/O's source relays) without a
+    -- valid ADC (unpowered or failed: estimate; the card's own faults, its
+    -- discretes and power are not in the sim)
+    B747_nav_put(B747DR_ad_CAS_status, STATUS_ALT_ALERT_SYS,
+        B747_nav_flag(not (out.valid[out.capt_bus] and out.valid[out.fo_bus])))
     B747_nav_put(B747DR_CAS_advisory_status, ADV_SOURCE_SEL_ADC, B747_nav_flag(out.source_sel_adc))
     -- >AOA RIGHT: the right vane (X-Plane's copilot AOA; NAV-07: it read the left)
     B747_nav_put(B747DR_CAS_advisory_status, ADV_AOA_RIGHT, B747_nav_flag(simDR_ad_fail_aoa_cop == 6))

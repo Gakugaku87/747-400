@@ -127,7 +127,7 @@ B747_CASadvisoryMsg   = {
     {DRindex = 1, name = ">ADC LEFT", status = 0},
     {DRindex = 2, name = ">ADC RIGHT", status = 0},
     {DRindex = 3, name = "AILERON LOCKOUT", status = 0},
-    {DRindex = 4, name = ">ALT ALERT SYS", status = 0},
+    {DRindex = 4, name = ">ALT ALERT SYS", status = 0},     -- never set: ALT ALERT SYS is a STATUS (ATA34_1 p.194, p.196; LH_MAN p.49: status_status[154], N19-WARN-04)
     {DRindex = 5, name = "AIR/GND SYSTEM", status = 0},
     {DRindex = 6, name = ">ALT CALLOUTS", status = 0},
     {DRindex = 7, name = ">ANTI-ICE", status = 0},              --

@@ -229,6 +229,41 @@ do
     T.equal(texts(out.pages[1])[1], "HYD PRESS SYS 2", "start over: the held caution shows, newest first")
     T.check(out.master_caution, "start over: and lights master CAUTION")
 end
+-- (2026-12-04, the engines' request) a STARTER CUTOUT on the ground holds
+-- every other new caution and advisory 20 s, the start's own too (PW_PPM
+-- p.523, ATA70_80 p.558); the ones shown already stay; in the air no hold
+do
+    local s, inp = A.new(), A.inputs()
+    inp.fuel_cutoff = {false, false, false, false}
+    alerts(inp, {{"FUEL PRESS ENG 1", "caution"}})
+    run(s, inp, 1)
+    add(inp, "STARTER CUTOUT 2", "caution")
+    run(s, inp, 1)
+    add(inp, "HYD PRESS SYS 2", "caution")
+    add(inp, "ENG 2 START VLV", "advisory")
+    push(s, inp, "master_reset")
+    local out = run(s, inp, 1)
+    local t = table.concat(texts(out.pages[1]), "|")
+    T.check(t:find("STARTER CUTOUT 2", 1, true) ~= nil and t:find("FUEL PRESS ENG 1", 1, true) ~= nil,
+        "STARTER CUTOUT on the ground: it and the one shown before stay: " .. t)
+    T.check(not t:find("HYD PRESS SYS 2", 1, true) and not t:find("ENG 2 START VLV", 1, true),
+        "the new caution and ENG START VLV held: " .. t)
+    T.check(not out.master_caution, "held: no master CAUTION")
+    out = run(s, inp, 17)
+    T.check(not table.concat(texts(out.pages[1]), "|"):find("HYD PRESS SYS 2", 1, true), "19 s after: still held")
+    out = run(s, inp, 1.5)
+    t = table.concat(texts(out.pages[1]), "|")
+    T.check(t:find("HYD PRESS SYS 2", 1, true) ~= nil and t:find("ENG 2 START VLV", 1, true) ~= nil,
+        "20 s over: both shown: " .. t)
+    T.check(out.master_caution, "20 s over: master CAUTION")
+    -- in the air: none held
+    s, inp = flying()
+    alerts(inp, {{"STARTER CUTOUT 3", "caution"}})
+    run(s, inp, 1)
+    add(inp, "HYD PRESS SYS 3", "caution")
+    out = run(s, inp, 0.5)
+    T.check(table.concat(texts(out.pages[1]), "|"):find("HYD PRESS SYS 3", 1, true) ~= nil, "in the air: no hold")
+end
 -- (2026-11-12 review SF-3, SF-4, SF-5) >ENG n SHUTDOWN on the ground with
 -- CUTOFF, without master CAUTION (FCOM p.902, p.1586; ATA70_80 p.230); a
 -- message hidden before the start (CUTOFF) stays hidden when RUN comes in

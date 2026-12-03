@@ -71,6 +71,12 @@ M.WAILER_MIN_S = 1
 -- NO LAND 3 the same: estimate. M.classify takes its 3 for an engine's
 -- number: its class is NO LAND)
 M.PRESTART_HIDDEN_ANY = {["NO AUTOLAND"] = true, ["NO LAND"] = true}
+-- (2026-12-04, the engines' request: ENGC) a STARTER CUTOUT that comes on
+-- the ground holds every other new caution and advisory for 20 s (the
+-- EIU's logic: PW_PPM p.523, ATA70_80 p.558; FCOM gives no word on it).
+-- Held as in the engine start (shown when the hold ends); the ones shown
+-- already stay (estimate: the sources say "inhibited" only)
+M.CUTOUT_HOLD_S = 20
 
 -- the class and engine number (1-4 or nil) of a message name
 function M.classify(name)
@@ -129,6 +135,7 @@ function M.new()
         status_seen = {},
         status_start = false, status_flown = false, status_landing = false,
         status_liftoff_at = nil,  -- the last lift-off since the engine start, kept on the ground
+        cutout_until = nil,       -- the STARTER CUTOUT hold's end (M.CUTOUT_HOLD_S)
         out = nil,
     }
 end
@@ -292,15 +299,30 @@ function M.update(s, inp, dt)
     for name in pairs(s.seen) do
         if not now[name] then s.seen[name] = nil end
     end
+    -- a new STARTER CUTOUT on the ground: the 20 s hold (M.CUTOUT_HOLD_S)
+    if inp.on_ground then
+        for name in pairs(now) do
+            if not s.seen[name] and M.classify(name) == "STARTER CUTOUT" then
+                s.cutout_until = s.t + M.CUTOUT_HOLD_S
+            end
+        end
+    end
+    local cutout = s.cutout_until ~= nil and s.t < s.cutout_until
+    -- a new caution/advisory waits for the end of an engine start (but the
+    -- start's own) and of the STARTER CUTOUT hold (but STARTER CUTOUT)
+    local function start_held(name, level)
+        if level ~= "caution" and level ~= "advisory" then return false end
+        local class = M.classify(name)
+        if class == "STARTER CUTOUT" then return false end
+        return cutout or (ph.engine_start and not M.START_SHOWN[class])
+    end
     for name, level in pairs(now) do
         local rec = s.seen[name]
         if not rec then
-            -- a new caution/advisory during an engine start waits for its end
-            local held = ph.engine_start and (level == "caution" or level == "advisory")
-                and not M.START_SHOWN[(M.classify(name))]
+            local held = start_held(name, level)
             rec = {level = level, since = s.t, new = true, held = held, cancelled = false}
             s.seen[name] = rec
-        elseif rec.held and not ph.engine_start then
+        elseif rec.held and not start_held(name, level) then
             rec.held, rec.since, rec.new = false, s.t, true
         elseif ph.engine_start and rec.hidden and not rec.held and (level == "caution" or level == "advisory")
                 and not M.START_SHOWN[(M.classify(name))] then

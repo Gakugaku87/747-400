@@ -172,6 +172,18 @@ T.equal(get(STATUS, 104), 0, "no BAT CHARGER MAIN")
 T.equal(get(ADVISORY, 103), 1, "generator 4: ELEC GEN OFF 4")
 T.equal(get("laminar/B747/electrical/breaker/gcb", 3), 0, "generator 4: GCB 4 open")
 T.equal(get("laminar/B747/electrical/bus/ac", 3), 1, "generator 4: AC bus 4 from generator 3 (the BTBs)")
+-- (N19-WARN-05) STATUS ELEC GEN SYS 4 (LH_MAN p.76) with generator 4
+-- failed; ELEC IDG 2 VALVE (p.76, p.82) with IDG 2's cooler valve failed
+T.equal(get(STATUS, 158), 1, "generator 4: STATUS ELEC GEN SYS 4")
+T.equal(get(STATUS, 155) + get(STATUS, 156) + get(STATUS, 157), 0, "no ELEC GEN SYS 1-3")
+T.equal(get(STATUS, 160), 0, "no ELEC IDG 2 VALVE")
+rt:set(FAIL .. "idg_valve", 1, 1)
+frames(0.2)
+T.equal(get(STATUS, 160), 1, "IDG 2's cooler valve failed: STATUS ELEC IDG 2 VALVE")
+T.equal(get(STATUS, 159) + get(STATUS, 161) + get(STATUS, 162), 0, "no ELEC IDG 1, 3, 4 VALVE")
+rt:set(FAIL .. "idg_valve", 1, 0)
+frames(0.2)
+T.equal(get(STATUS, 160), 0, "the valve back: no ELEC IDG 2 VALVE (the EIUs' latch is the warning system's)")
 for _, k in ipairs({"tru", "drive", "charger", "gen"}) do
     for i = 0, (k == "charger") and 1 or 3 do rt:set(FAIL .. k, i, 0) end
 end
@@ -179,6 +191,7 @@ rt:set(FAIL .. "ssb", 0)
 frames(1)
 T.equal(get(ADVISORY, 104), 0, "the failures cleared: no >ELEC SSB OPEN")
 T.equal(get(STATUS, 106), 0, "the failures cleared: no ELEC TR UNIT")
+T.equal(get(STATUS, 158), 0, "the failures cleared: no ELEC GEN SYS 4")
 
 -- (2026-11-04) the ground power cart from the FMC (laminar/B747/electrical/
 -- connect_power) on X-Plane 12, without add-ons: where X-Plane cannot call

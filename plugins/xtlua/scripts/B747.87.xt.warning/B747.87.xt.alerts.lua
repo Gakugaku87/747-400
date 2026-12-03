@@ -57,7 +57,13 @@ B747DR_alert_status_erase_count = find_dataref("laminar/B747/CAS/status_erase_co
 local ALERT_PERIOD_S = 0.1     -- estimate: the sources give no rate (the old code ran every 2 s)
 local START_MAX_S = 300        -- the start inhibit ends 5 min after START is pulled (FCOM p.1587)
 local START_IDLE_N2 = 60       -- %, estimate: min idle is 61.6 % N2 on the CF6 (ATA70_80 p.206),
-                               -- no value for the PW; starter cutout is at 50 %
+                               -- the PW4056's idle 63.6 % (6,300 rpm: PW_PPM p.500); starter
+                               -- cutout is at 50 %. (2026-12-04) Compared with X-Plane's N2,
+                               -- not the EICAS's: on the ground the custom acf idles at some
+                               -- 64-69 % of it (GE: s13, s187, s325; P&W 69.7 %: s437), so 60
+                               -- comes just before idle for both. The sources' values are on
+                               -- the EICAS's scale (the P&W's shown idle is 63.0 % by design,
+                               -- B747.42.xt.EEC.PW.lua: 63.6 might never come): kept apart
 local START_SWITCH = 16        -- toggle_switch/position[16-19]: START 1-4 pulled
 local SLOTS = 110              -- CAS/gen_*_msg_000-109: 10 pages of 11 lines
 local LEVELS = {"warning", "caution", "advisory", "memo"}

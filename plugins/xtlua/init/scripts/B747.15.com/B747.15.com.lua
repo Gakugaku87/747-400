@@ -286,6 +286,13 @@ B747DR_call_pnl_crw_rst_L_call_status = deferred_dataref("laminar/B747/call_pnl/
 B747DR_call_pnl_crw_rst_R_call_status = deferred_dataref("laminar/B747/call_pnl/crw_rst_R/call_status", "number")
 B747DR_call_pnl_cargo_call_status  = deferred_dataref("laminar/B747/call_pnl/cargo/call_status", "number")
 B747DR_call_pnl_grnd_call_status   = deferred_dataref("laminar/B747/call_pnl/grnd/call_status", "number")
+-- (N19-COM-01) the stations' calls, the GND switch and its horn in the nose
+-- wheel well (notes/ATA-23.md §14)
+B747DR_call_pnl_grnd_horn          = deferred_dataref("laminar/B747/call_pnl/grnd/horn", "number")
+for _, st in ipairs({"crw_rst_L", "crw_rst_R", "cargo", "grnd"}) do
+    deferred_command("laminar/B747/call_pnl/" .. st .. "/call_in", "Call the flight deck from " .. st .. " (call panel light, FLT CALL, chime)", nil)
+end
+deferred_command("laminar/B747/call_pnl/grnd/call_switch", "Call panel GND switch: 3 s horn in the nose wheel well", nil)
 
 
 

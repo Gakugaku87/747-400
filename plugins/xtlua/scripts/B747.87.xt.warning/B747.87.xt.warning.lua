@@ -204,7 +204,7 @@ B747_CASadvisoryMsg   = {
     {DRindex = 1, name = ">ADC LEFT", status = 0},
     {DRindex = 2, name = ">ADC RIGHT", status = 0},
     {DRindex = 3, name = "AILERON LOCKOUT", status = 0},
-    {DRindex = 4, name = ">ALT ALERT SYS", status = 0},
+    {DRindex = 4, name = ">ALT ALERT SYS", status = 0},     -- never set: ALT ALERT SYS is a STATUS (ATA34_1 p.194, p.196; LH_MAN p.49: status_status[154], N19-WARN-04)
     {DRindex = 5, name = "AIR/GND SYSTEM", status = 0},
     {DRindex = 6, name = ">ALT CALLOUTS", status = 0},
     {DRindex = 7, name = ">ANTI-ICE", status = 0},              --
@@ -748,6 +748,25 @@ local B747_CASstatusMsg = {
     {DRindex = 151, name = "LOC ANTENNA L"},
     {DRindex = 152, name = "LOC ANTENNA C"},
     {DRindex = 153, name = "LOC ANTENNA R"},
+    -- (N19-WARN-04, -05; notes/ATA-31-warning.md §20)
+    {DRindex = 154, name = "ALT ALERT SYS"},      -- ATA34_1 p.194, p.196; LH_MAN p.49 (34 16 02 00)
+    {DRindex = 155, name = "ELEC GEN SYS 1"},     -- LH_MAN p.76 (3 and 4: 24 11 25 00, 27 00; 1 and 2 by them)
+    {DRindex = 156, name = "ELEC GEN SYS 2"},
+    {DRindex = 157, name = "ELEC GEN SYS 3"},
+    {DRindex = 158, name = "ELEC GEN SYS 4"},
+    {DRindex = 159, name = "ELEC IDG 1 VALVE", latch = "NVM-A"},  -- LH_MAN p.76, p.82 (24 11 29 00 - 32 00; NVM-A given for IDG 2's, the others by it)
+    {DRindex = 160, name = "ELEC IDG 2 VALVE", latch = "NVM-A"},
+    {DRindex = 161, name = "ELEC IDG 3 VALVE", latch = "NVM-A"},
+    {DRindex = 162, name = "ELEC IDG 4 VALVE", latch = "NVM-A"},
+    {DRindex = 163, name = "RADIO ALT LEFT"},     -- LH_MAN p.57 (34 33 02 00)
+    {DRindex = 164, name = "RADIO ALT CENTER"},   -- LH_MAN p.57 (34 33 01 00)
+    {DRindex = 165, name = "RADIO ALT RIGHT"},    -- by the left and center (estimate)
+    {DRindex = 166, name = "NO LAND 3"},          -- ATA22 p.216; LH_MAN p.53 (22 10 82 00)
+    {DRindex = 167, name = "NO AUTOLAND"},        -- ATA22 p.216
+    {DRindex = 168, name = "ENG 1 REVERSER"},     -- PW_PPM p.614-615 (P&W: 15 s), ATA70_80 p.473 (CF6: 2 s); the engines' reverser model sets them (N19-ENG-19: B747.40.xt.reverser.lua's STS_REVERSER = 168)
+    {DRindex = 169, name = "ENG 2 REVERSER"},
+    {DRindex = 170, name = "ENG 3 REVERSER"},
+    {DRindex = 171, name = "ENG 4 REVERSER"},
 }
 
 

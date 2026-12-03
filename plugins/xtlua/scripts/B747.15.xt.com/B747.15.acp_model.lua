@@ -17,6 +17,20 @@
 --    selector resets it, or with it selected (MIC lit) the seat's R/T;
 --    FLT's by INT too (ATA23 p.31, p.68, p.112, p.118; FCOM p.684); the
 --    ground crew's FLT call out after 30 s (FCOM p.719). PA has no CALL
+--  - (N19-COM-01) the freighter's call panel on the aft aisle stand (FCOM
+--    p.697-698, p.720; the airplane's schematics COMM p.7, p.8): a call
+--    from the nose wheel well (GND), the main deck cargo area (CARGO) or an
+--    upper deck crew rest (CREW REST L, R) lights its switch for 60 s, the
+--    FLT CALL on every audio panel (out after 60 s on a freighter, 30 s on
+--    a passenger airplane: FCOM p.719-720) and the LO chime; the FLT
+--    microphone (the FLT transmitter selected, or R/T on it, or INT)
+--    resets the FLT CALL and, through the audio management unit's FLT
+--    RESET (COMM p.12), the panel's lights (all of them: estimate). The
+--    GND switch sounds a 3 s horn in the nose wheel well, on the ground
+--    only (the ground safety relay: COMM p.7). A passenger airplane's
+--    ground call lights the FLT CALL only (FCOM p.719); its own call panel
+--    (FCOM p.695-696) is not in the 3D cockpit, the freighter's lights stay
+--    out
 -- Pure: the glue gives the 121.5 VHF and maps the seats to X-Plane's
 -- audio panels (the Captain's the pilot's, the F/O's the copilot's).
 --   local A = B747_acp_model                     -- in XTLua, after dofile
@@ -32,19 +46,39 @@ M.VOR_ADF = {[0] = "vor_L", "vor_R", "adf_L", "adf_R"}
 M.APP = {[0] = "ils_L", "ils_C", "ils_R", "mkr"}
 M.FILTER = {[0] = "V", "B", "R"} -- voice, both, range (the identifier)
 M.CALLS = {"vhf_L", "vhf_C", "vhf_R", "flt", "cab", "hf_L", "hf_R", "sat_L", "sat_R"}
-M.FLT_CALL_S = 30
+M.FLT_CALL_S = 30       -- passenger (FCOM p.719)
+M.FLT_CALL_FRT_S = 60   -- freighter (FCOM p.720)
+-- (N19-COM-01) the call panel's lights (laminar/B747/call_pnl/<name>/
+-- call_status), their 60 s (COMM p.8 note 1; FCOM p.720), the GND horn's
+-- 3 s (FCOM p.698; COMM p.7)
+M.PANEL = {"ud", "crw_rst_L", "crw_rst_R", "cargo", "grnd"}
+M.STATIONS = {"crw_rst_L", "crw_rst_R", "cargo", "grnd"}
+M.PANEL_S = 60
+M.HORN_S = 3
 
 function M.new()
     local s = {seat = {}}
     for _, seat in ipairs(M.SEATS) do s.seat[seat] = {xmt = nil, man = {}} end
     s.call = {}
+    s.panel = {}
     return s
+end
+
+-- (N19-COM-01) the FLT CALL reset by the FLT microphone: the panel's lights
+-- with it (the AMU's FLT RESET to the call panel's CALL LT RESET IN: COMM
+-- p.12)
+local function flt_reset(s)
+    s.call.flt = nil
+    s.panel = {}
 end
 
 -- a transmitter selector pushed (its call reset, unless already selected)
 function M.xmt(s, seat, ch)
     local p = s.seat[seat]
-    if p.xmt ~= ch then s.call[ch] = nil end
+    if p.xmt ~= ch then
+        s.call[ch] = nil
+        if ch == "flt" then flt_reset(s) end
+    end
     p.xmt = ch
 end
 
@@ -61,14 +95,46 @@ function M.ptt(s, seat, kind)
     if kind == "rt" then
         local x = s.seat[seat].xmt
         if x then s.call[x] = nil end
+        if x == "flt" then flt_reset(s) end
     elseif kind == "int" then
-        s.call.flt = nil
+        flt_reset(s)
     end
 end
 
--- (7-1c) the calls with time: FLT's out after FLT_CALL_S
-function M.calls_update(s, now)
-    if s.call.flt and now - s.call.flt >= M.FLT_CALL_S then s.call.flt = nil end
+-- (N19-COM-01) a call from a station to the flight deck (grnd, cargo,
+-- crw_rst_L, crw_rst_R) at time now; freighter true on a freighter. True
+-- when the LO chime sounds: on a freighter every call (the call panel's
+-- annunciation output to the chime card, from each call input: COMM p.7,
+-- p.8; a repeated call chimes again and starts the lights' times again:
+-- estimate), on a passenger airplane a new ground call's FLT CALL
+function M.station_call(s, st, now, freighter)
+    if not freighter then
+        if st ~= "grnd" then return false end
+        return M.call(s, "flt", now)
+    end
+    s.panel[st] = now
+    s.call.flt = now
+    return true
+end
+
+-- (N19-COM-01) the GND switch pushed: the horn's 3 s from now
+function M.gnd_push(s, now)
+    s.horn = now
+end
+
+-- (N19-COM-01) the horn sounding (the glue adds the ground safety relay)
+function M.horn(s, now)
+    return s.horn ~= nil and now - s.horn < M.HORN_S
+end
+
+-- (7-1c) the calls with time: FLT's out after FLT_CALL_S (FLT_CALL_FRT_S on
+-- a freighter), (N19-COM-01) the call panel's lights after PANEL_S
+function M.calls_update(s, now, freighter)
+    local flt_s = freighter and M.FLT_CALL_FRT_S or M.FLT_CALL_S
+    if s.call.flt and now - s.call.flt >= flt_s then s.call.flt = nil end
+    for st, t in pairs(s.panel) do
+        if now - t >= M.PANEL_S then s.panel[st] = nil end
+    end
 end
 
 -- a receiver pushed: on, or off unless it is the seat's transmitter or held

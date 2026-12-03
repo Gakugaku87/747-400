@@ -95,6 +95,34 @@ function B747_acp_ptt(seat, kind)
     AM.ptt(acpState, seat, kind)
 end
 
+-- (N19-COM-01) the freighter's call panel (FCOM p.697-698, p.720; COMM
+-- p.7, p.8, p.12): calls from the stations (the sim's entry: commands
+-- laminar/B747/call_pnl/<station>/call_in; the sim has no ground crew nor
+-- cargo handler to call), the GND switch's horn (laminar/B747/call_pnl/
+-- grnd/horn, 1 while it sounds: no sound wired), the panel on the APU
+-- battery bus (its circuit breakers C91065 and C91094: COMM p.7, p.8; a
+-- call without it is lost: estimate). A passenger airplane: the ground
+-- call's FLT CALL only (FCOM p.719), not through this panel
+B747DR_acp_freighter = find_dataref("laminar/B747/freighter")
+B747DR_acp_gnd_horn = find_dataref("laminar/B747/call_pnl/grnd/horn")
+local function freighter() return B747DR_acp_freighter > 0.5 end
+local function panel_powered() return B747DR_acp_bus_bat_apu > 0.5 end
+function B747_acp_station_call(st)
+    if freighter() and not panel_powered() then return end
+    if AM.station_call(acpState, st, simDR_acp_time, freighter()) and not chime_inhibited() then chimeT = simDR_acp_time end
+end
+for _, st in ipairs(AM.STATIONS) do
+    deferred_command("laminar/B747/call_pnl/" .. st .. "/call_in", "Call the flight deck from " .. st .. " (call panel light, FLT CALL, chime)", function(phase, duration)
+        if phase == 0 then B747_acp_station_call(st) end
+    end)
+end
+-- the GND switch (the 3D panel has none to click: the command)
+deferred_command("laminar/B747/call_pnl/grnd/call_switch", "Call panel GND switch: 3 s horn in the nose wheel well", function(phase, duration)
+    if phase == 0 and panel_powered() then AM.gnd_push(acpState, simDR_acp_time) end
+end)
+local PANEL_KEY = {}
+for _, st in ipairs(AM.PANEL) do PANEL_KEY[st] = "B747DR_call_pnl_" .. st .. "_call_status" end
+
 -- the volume knobs' animation (30 to 330, as before) as X-Plane's ratio
 local VOL_MIN, VOL_MAX = 30, 330
 local function ratio(v) return math.max(0, math.min(1, (v - VOL_MIN) / (VOL_MAX - VOL_MIN))) end
@@ -153,7 +181,10 @@ local function flag(v) return v and 1 or 0 end
 local sel = {}
 function B747_acp_update()
     local held = held121()
-    AM.calls_update(acpState, simDR_acp_time)
+    AM.calls_update(acpState, simDR_acp_time, freighter())
+    local pnl = freighter() and panel_powered()
+    for st, key in pairs(PANEL_KEY) do NS[key] = flag(pnl and acpState.panel[st]) end
+    B747DR_acp_gnd_horn = flag(pnl and B747DR_acp_pseu_gnd > 0.5 and AM.horn(acpState, simDR_acp_time))
     for _, seat in ipairs(AM.SEATS) do
         local p = acpState.seat[seat]
         local dr = "B747DR_ap_" .. seat .. "_"

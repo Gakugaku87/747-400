@@ -70,6 +70,7 @@ B747DR_elec_fail_drive          = find_dataref("laminar/B747/electrical/fail/dri
 B747DR_elec_fail_tru            = find_dataref("laminar/B747/electrical/fail/tru")
 B747DR_elec_fail_charger        = find_dataref("laminar/B747/electrical/fail/charger")
 B747DR_elec_fail_ssb            = find_dataref("laminar/B747/electrical/fail/ssb")
+B747DR_elec_fail_idg_valve      = find_dataref("laminar/B747/electrical/fail/idg_valve")
 
 local elec_state = E.new()
 local elec_inputs = E.inputs()
@@ -95,6 +96,8 @@ local STATUS_DRIVE_DISC = 25        -- DRIVE DISC 1-4: 25-28 (LH24 p.64)
 local STATUS_ELEC_DRIVE = 100       -- ELEC DRIVE 1-4: 100-103 (LH24 p.72-73)
 local STATUS_BAT_CHARGER_MAIN, STATUS_BAT_CHARGER_APU = 104, 105    -- LH24 p.196
 local STATUS_TR_UNIT = 106          -- ELEC TR UNIT (LH24 p.184)
+local STATUS_GEN_SYS = 155          -- ELEC GEN SYS 1-4: 155-158 (LH_MAN p.76)
+local STATUS_IDG_VALVE = 159        -- ELEC IDG 1-4 VALVE: 159-162 (LH_MAN p.76, p.82)
 
 local function read_inputs(inp)
     inp.engine_type = B747DR_elec_engine_type
@@ -244,6 +247,14 @@ local function write_cas(out)
         -- the reset
         B747DR_elec_CAS_status[STATUS_DRIVE_DISC + n - 1] = flag(cas.drive_disc[n])
         B747DR_elec_CAS_status[STATUS_ELEC_DRIVE + n - 1] = flag(out.status.drive[n])
+        -- (N19-WARN-05) ELEC GEN SYS n: a generator failed (LH_MAN p.76:
+        -- the IDG, its feeder, the GCU, its 28 V backup, its bus to the BCUs
+        -- or the GCB; the sim's generator failure stands for them:
+        -- estimate). ELEC IDG n VALVE: its oil cooler valve not where the
+        -- GCU directs it (LH_MAN p.76; latched NVM-A, p.82), the failure as
+        -- the disagreement (no valve in the model: estimate)
+        B747DR_elec_CAS_status[STATUS_GEN_SYS + n - 1] = flag(elec_inputs.fail.gen[n])
+        B747DR_elec_CAS_status[STATUS_IDG_VALVE + n - 1] = flag(B747DR_elec_fail_idg_valve[n - 1] > 0.5)
     end
     B747DR_elec_CAS_status[STATUS_BAT_CHARGER_MAIN] = flag(out.status.bat_charger_main)
     B747DR_elec_CAS_status[STATUS_BAT_CHARGER_APU] = flag(out.status.bat_charger_apu)
