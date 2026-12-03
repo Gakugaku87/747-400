@@ -277,6 +277,34 @@ rt:set(FIRE .. "fail/bottle_leak", 4, 0)
 frames(0.5)
 T.equal(get(ADVISORY, 44), 0, "repaired: no >BOTTLE LOW APU")
 
+-- (2026-12-04, N19-FAIL-01) a squib failed open (fire/fail/squib, notes/
+-- ATA-26.md §14): engine 3's squib on bottle R B ([5]) dark on SQUIB TEST 2
+-- (annunciator 97), engine 4's lit; the switch rotated to B, nothing into
+-- engine 3 and R B full; cleared, its light back
+rt:set(FIRE .. "fail/squib", 5, 1)
+frames(0.1)
+rt:command(FIRE .. "squib_test_2", 0.3)
+T.near(get(ANNUN, 97), 0, 0.01, "squib R B for engine 3 open: SQUIB TEST 2 light 3 dark")
+T.near(get(ANNUN, 98), 0.8, 0.01, "SQUIB TEST 2: light 4 lit")
+frames(0.5)
+rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 2, 0)
+frames(0.2)
+rt:command(FIRE .. "engine03/ext_switch_arm")
+frames(1)
+T.near(get(FIRE .. "engine03/ext_switch/pos_arm"), 1, 0.01, "FUEL CONTROL 3 CUTOFF: fire switch 3 pulled")
+rt:command(FIRE .. "engine03/ext_switch_B")
+frames(0.2)
+T.equal(get(EXT, 2), 0, "engine 3 rotated to B, its squib open: no extinguisher")
+frames(2)
+T.equal(get(FIRE .. "engine03_04B/ext_bottle/psi"), 600, "bottle R B full")
+T.equal(get(FIRE .. "light/btl_disch", 3), 0, "no BTL DISCH R B")
+rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 2, 1)
+rt:set(FIRE .. "fail/squib", 5, 0)
+frames(0.1)
+rt:command(FIRE .. "squib_test_2", 0.3)
+T.near(get(ANNUN, 97), 0.8, 0.01, "cleared: SQUIB TEST 2 light 3 lit")
+frames(0.5)
+
 -- every X-Plane dataref the fire module wrote is writable (DataRefs.txt)
 local writable = {}
 local file = assert(io.open(xtlua.xplane_root .. "/Resources/plugins/DataRefs.txt", "rb"))

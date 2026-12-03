@@ -29,6 +29,11 @@ M.OUT_APU, M.OUT_FWD, M.OUT_AFT = 5, 6, 7
 -- the rotation of each engine fire switch towards its bottle A: engines 1
 -- and 3 counterclockwise (-1), 2 and 4 clockwise (ATA26_28 p.70, p.72)
 M.A_DIR = {-1, 1, -1, 1}
+-- (2026-12-04, N19-FAIL-01) the squibs, for their failures: engine n's
+-- squibs of its bottles A and B (1-8: 2n-1 A, 2n B; ATA26_28 p.80-82: eight
+-- squibs), the APU bottle's (9), and each cargo bottle's forward and aft
+-- squibs (10-17: A FWD, A AFT, B FWD, ... D AFT; ATA26_28 p.170, p.196)
+M.SQUIBS = 17
 
 M.TEST_S = 5                -- >TEST IN PROG, then >FIRE TEST PASS/FAIL (FCOM p.919; ATA26_28 p.30)
 M.STATUS_S = 20             -- the loop, CARGO DET and FIRE/OVHT SYS status (ATA26_28 p.34, p.46, p.164)
@@ -76,6 +81,7 @@ function M.inputs()
         loop_failed_a = list(M.ZONES, false),   -- failure: a zone's loop A (M.ZONES order)
         loop_failed_b = list(M.ZONES, false),
         btl_leak = list(M.BOTTLES, false),      -- (2026-11-04) failure: a bottle leaks (M.BOTTLES order)
+        squib_failed = list(M.SQUIBS, false),   -- (2026-12-04) failure: a squib's circuit open (M.SQUIBS order)
         det_power = true,              -- the detection cards: APU battery bus (FCOM p.820)
         wheel_well_power = true,        -- its card: AC bus 2 (ATA26_28 p.273)
         duct_power = true,              -- the leading edge loops: DC bus 2 or the battery bus (ATA26_28 p.285)
@@ -114,7 +120,8 @@ function M.new()
         lp_t = {a = list(M.ZONES, 0), b = list(M.ZONES, 0)}, power_off_t = 0, apu_disch_t = 0,
         cargo_cfg = list(4, "dual"), det_power_was = false, cargo_latch = 0, cargo_t = 0,
         cargo_cd_fired = false, cargo_disch_was = false, cgo_det_t = {0, 0}, cgo_air_t = 0,
-        duct_t = {0, 0}, leak_hot_t = {0, 0, 0}, btl_leaked = list(M.BOTTLES, false)}
+        duct_t = {0, 0}, leak_hot_t = {0, 0, 0}, btl_leaked = list(M.BOTTLES, false),
+        squib_failed = list(M.SQUIBS, false)}
     for b = 1, M.BOTTLES do
         s.btl[b] = full(b)
         s.squib[b] = {}
@@ -135,10 +142,33 @@ function M.new()
     return s
 end
 
+-- (2026-12-04) the squib of bottle b for an outlet, in M.SQUIBS order
+function M.squib_index(b, outlet)
+    if b == M.APU_BTL then return 9 end
+    if b >= M.CGO_A then return 10 + 2 * (b - M.CGO_A) + (outlet == M.OUT_AFT and 1 or 0) end
+    local a = outlet <= 2 and 1 or 3
+    return 2 * outlet - 1 + (b == a and 0 or 1)
+end
+
+-- (2026-12-04, N19-FAIL-01; notes/ATA-26.md §14) a squib whose circuit is
+-- open: the squib test's light goes to ground through the squib (ATA26_28
+-- p.82, p.134, p.198), so it stays dark, and the squib does not fire
+-- (estimate: the sources describe only the test of the circuit; MMEL p.123
+-- 20-1: the bottle's pressure indication may be inoperative only with the
+-- squib test verifying the squib)
+local function squib_open(s, b, outlet)
+    return s.squib_failed[M.squib_index(b, outlet)]
+end
+-- the squib test's light through a squib: not fired, not failed open
+local function squib_good(s, b, outlet)
+    return not s.squib[b][outlet] and not squib_open(s, b, outlet)
+end
+
 -- a bottle's squib for one outlet: fires once; a bottle with agent left
--- empties into that outlet (in seconds, s: C and D through their regulator)
+-- empties into that outlet (in seconds, s: C and D through their regulator).
+-- A squib failed open does nothing
 local function fire_squib(s, b, outlet, seconds)
-    if s.squib[b][outlet] then return end
+    if s.squib[b][outlet] or squib_open(s, b, outlet) then return end
     s.squib[b][outlet] = true
     if s.btl[b] > low(b) and s.disch_t[b] == 0 then
         s.disch_t[b] = seconds or M.DISCH_S
@@ -196,6 +226,7 @@ end
 function M.update(s, inp, dt)
     local out = s.out
     local test = inp.test
+    s.squib_failed = inp.squib_failed
 
     if inp.det_power and not s.det_power_was then configure_cargo(s, inp) end
     s.det_power_was = inp.det_power
@@ -348,12 +379,17 @@ function M.update(s, inp, dt)
     out.cargo_agent[1], out.cargo_agent[2] = false, false   -- agent into a compartment, this frame
     if pushed and inp.hot_bat then
         local a, b = M.CGO_A, M.CGO_A + 1
-        local agent = s.btl[a] > low(a) or s.btl[b] > low(b) or s.disch_t[a] > 0 or s.disch_t[b] > 0
         local armed = 0
         for c = 1, 2 do
             if inp.cargo_arm[c] then
                 armed = armed + 1
                 local outlet = M.OUT_FWD + c - 1
+                -- agent from a bottle with some left whose squib for this
+                -- compartment works (2026-12-04: a squib failed open)
+                local agent = false
+                for _, bb in ipairs({a, b}) do
+                    if not squib_open(s, bb, outlet) and (s.btl[bb] > low(bb) or s.disch_t[bb] > 0) then agent = true end
+                end
                 fire_squib(s, a, outlet)
                 fire_squib(s, b, outlet)
                 out.cargo_agent[c] = agent
@@ -423,17 +459,18 @@ function M.update(s, inp, dt)
     -- the squib test (FCOM p.187-188; ATA26_28 p.80-82, p.132-134,
     -- p.196-198): TEST 1 through the bottles A (cargo: forward squibs), TEST
     -- 2 through the bottles B (cargo: aft squibs); a fired squib stays dark;
-    -- cargo A and B are not tested with a cargo compartment armed
+    -- cargo A and B are not tested with a cargo compartment armed. A squib
+    -- failed open (2026-12-04) breaks the light's circuit: dark too
     local t1, t2 = inp.squib_test[1], inp.squib_test[2]
     local armed_any = inp.cargo_arm[1] or inp.cargo_arm[2]
     for n = 1, 4 do
         local a = n <= 2 and 1 or 3
-        out.squib_light[n] = inp.hot_bat and ((t1 and not s.squib[a][n]) or (t2 and not s.squib[a + 1][n]))
+        out.squib_light[n] = inp.hot_bat and ((t1 and squib_good(s, a, n)) or (t2 and squib_good(s, a + 1, n)))
     end
-    out.squib_light[5] = inp.hot_bat and (t1 or t2) and not s.squib[M.APU_BTL][M.OUT_APU]
+    out.squib_light[5] = inp.hot_bat and (t1 or t2) and squib_good(s, M.APU_BTL, M.OUT_APU)
     for k = 0, 3 do
         local b = M.CGO_A + k
-        local lit = inp.hot_bat and ((t1 and not s.squib[b][M.OUT_FWD]) or (t2 and not s.squib[b][M.OUT_AFT]))
+        local lit = inp.hot_bat and ((t1 and squib_good(s, b, M.OUT_FWD)) or (t2 and squib_good(s, b, M.OUT_AFT)))
         if k <= 1 and armed_any then lit = false end
         out.squib_light[6 + k] = lit
     end

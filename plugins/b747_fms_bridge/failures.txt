@@ -204,6 +204,24 @@ F laminar/B747/fire/fail/bottle_leak[5] on CARGO BOTTLE A LEAK
 F laminar/B747/fire/fail/bottle_leak[6] on CARGO BOTTLE B LEAK
 F laminar/B747/fire/fail/bottle_leak[7] on CARGO BOTTLE C LEAK
 F laminar/B747/fire/fail/bottle_leak[8] on CARGO BOTTLE D LEAK
+G SQUIBS (OPEN)
+F laminar/B747/fire/fail/squib[0] on ENGINE 1 SQUIB, LEFT BOTTLE A
+F laminar/B747/fire/fail/squib[1] on ENGINE 1 SQUIB, LEFT BOTTLE B
+F laminar/B747/fire/fail/squib[2] on ENGINE 2 SQUIB, LEFT BOTTLE A
+F laminar/B747/fire/fail/squib[3] on ENGINE 2 SQUIB, LEFT BOTTLE B
+F laminar/B747/fire/fail/squib[4] on ENGINE 3 SQUIB, RIGHT BOTTLE A
+F laminar/B747/fire/fail/squib[5] on ENGINE 3 SQUIB, RIGHT BOTTLE B
+F laminar/B747/fire/fail/squib[6] on ENGINE 4 SQUIB, RIGHT BOTTLE A
+F laminar/B747/fire/fail/squib[7] on ENGINE 4 SQUIB, RIGHT BOTTLE B
+F laminar/B747/fire/fail/squib[8] on APU BOTTLE SQUIB
+F laminar/B747/fire/fail/squib[9] on CARGO BOTTLE A SQUIB FWD
+F laminar/B747/fire/fail/squib[10] on CARGO BOTTLE A SQUIB AFT
+F laminar/B747/fire/fail/squib[11] on CARGO BOTTLE B SQUIB FWD
+F laminar/B747/fire/fail/squib[12] on CARGO BOTTLE B SQUIB AFT
+F laminar/B747/fire/fail/squib[13] on CARGO BOTTLE C SQUIB FWD
+F laminar/B747/fire/fail/squib[14] on CARGO BOTTLE C SQUIB AFT
+F laminar/B747/fire/fail/squib[15] on CARGO BOTTLE D SQUIB FWD
+F laminar/B747/fire/fail/squib[16] on CARGO BOTTLE D SQUIB AFT
 
 C 27 FLIGHT CONTROLS
 G FLAP CONTROL

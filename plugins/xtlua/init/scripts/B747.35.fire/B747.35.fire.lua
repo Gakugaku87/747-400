@@ -80,6 +80,10 @@ B747DR_fire_fail_rest_smoke                 = deferred_dataref("laminar/B747/fir
 -- (2026-11-04) a bottle leaks (1 = failed; notes/ATA-26.md §13): L ENG A,
 -- L ENG B, R ENG A, R ENG B, APU, CARGO A-D
 B747DR_fire_fail_bottle_leak                = deferred_dataref("laminar/B747/fire/fail/bottle_leak", "array[9]")
+-- (2026-12-04, N19-FAIL-01) a squib's circuit open (1 = failed; notes/ATA-26.md
+-- §14): engine n's squibs of bottle A, B (2n-2, 2n-1), the APU's (8), the
+-- cargo bottles A-D's forward and aft squibs (9-16: A FWD, A AFT, ... D AFT)
+B747DR_fire_fail_squib                      = deferred_dataref("laminar/B747/fire/fail/squib", "array[17]")
 -- the cargo bottles A-D, the CARGO FIRE FWD, AFT and DISCH lights, the squib
 -- test lights (engines 1-4, APU, cargo A-D) and buttons 1, 2
 B747DR_fire_cargo_ext_bottle_psi            = deferred_dataref("laminar/B747/fire/cargo/ext_bottle/psi", "array[4]")
