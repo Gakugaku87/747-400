@@ -109,8 +109,14 @@ M.PW_TLA_CLB = M.TLA_FLAT_IDLE + (M.TLA_TO - M.TLA_FLAT_IDLE) * (72 - 36) / (82 
 -- reverser works. It stays until 5 s after touchdown; 5 s also after the
 -- conditions end in the air (the CF6's idle select circuit, ATA70_80 p.211,
 -- estimate). Minimum idle otherwise.
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-09) the P&W (109; RR as P&W, no
+-- source): flaps past 20° (its flap switch, PW_PPM p.208-209), and the 5 s
+-- only after touchdown (the TMC discretes card's time delay on the ground
+-- side): in the air minimum idle as soon as the flaps are at 20° or less
+-- and the nacelle anti-ice is off. Before, the CF6's 23° and the 5 s in the
+-- air too.
 M.APPROACH_HOLD_S = 5
-M.LANDING_FLAPS_DEG = 23            -- trailing edge flaps past 23° (ATA70_80 p.211)
+M.LANDING_FLAPS_DEG = {GE = 23, PW = 20}   -- trailing edge flaps past this (CF6: ATA70_80 p.211; P&W: PW_PPM p.208-209)
 
 -- X-Plane's idle (sim/aircraft2/engine/high_idle_ratio) for the idle
 -- selected: one ratio for all engines (X-Plane takes the larger of it and
@@ -1220,13 +1226,17 @@ end
 -- the failure window's idle_min and idle_approach. X-Plane's idle is one
 -- for all engines: the faults give the messages only.
 local function idle_selection(s, inp, dt, out)
-    local con = inp.con and (inp.type == "GE" or inp.freighter)
-    local landing = inp.air and (inp.flaps_deg > M.LANDING_FLAPS_DEG or con)
+    local ge = inp.type == "GE"
+    local con = inp.con and (ge or inp.freighter)
+    local flaps = ge and M.LANDING_FLAPS_DEG.GE or M.LANDING_FLAPS_DEG.PW
+    local landing = inp.air and (inp.flaps_deg > flaps or con)
     out.approach, out.low_idle, out.idle_disagree = {}, {}, false
     for n = 1, 4 do
-        local want = landing or (inp.air and inp.nai[n]) or (inp.type == "GE" and inp.reverser[n])
+        local want = landing or (inp.air and inp.nai[n]) or (ge and inp.reverser[n])
         if want then
             s.approach[n], s.hold[n] = true, M.APPROACH_HOLD_S
+        elseif s.approach[n] and inp.air and not ge then
+            s.approach[n], s.hold[n] = false, 0      -- P&W: no delay in the air
         elseif s.approach[n] then
             s.hold[n] = s.hold[n] - dt
             if s.hold[n] <= 0 then s.approach[n], s.hold[n] = false, 0 end

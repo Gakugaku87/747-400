@@ -344,10 +344,35 @@ do
     i.air, i.nai = true, {false, false, false, false}
     o = run(st, i, 0.1)
     T.check(all(o.approach, true), "idle: approach idle in the air with landing flaps")
+    -- (2026-12-04, N19-ENG-09) P&W: minimum idle at once when the flaps
+    -- come back to 20° in the air; approach idle past 20° (PW_PPM p.208-209)
     i.flaps_deg = 20
-    o = run(st, i, 4.8)
-    T.check(all(o.approach, true), "idle: approach idle kept for 5 s after the flaps leave the landing position")
-    o = run(st, i, 0.3)
+    o = run(st, i, 0.1)
+    T.check(all(o.approach, false), "idle: P&W, flaps 20 in the air: minimum idle at once (no 5 s)")
+    i.flaps_deg = 22
+    o = run(st, i, 0.1)
+    T.check(all(o.approach, true), "idle: P&W, flaps 22 (past 20): approach idle")
+    i.type = "RR"
+    o = run(st, i, 0.1)
+    T.check(all(o.approach, true), "idle: RR as P&W, flaps 22: approach idle")
+    i.type = "PW"
+    -- the CF6: past 23°, and the 5 s in the air (ATA70_80 p.211, estimate)
+    do
+        local sg, ig = E.new(), E.inputs()
+        ig.type, ig.idle, ig.air = "GE", {25, 25, 25, 25}, true
+        ig.flaps_deg = 22
+        local og = run(sg, ig, 0.1)
+        T.check(all(og.approach, false), "idle: GE, flaps 22: minimum idle (23°)")
+        ig.flaps_deg = 30
+        run(sg, ig, 0.1)
+        ig.flaps_deg = 20
+        og = run(sg, ig, 4.8)
+        T.check(all(og.approach, true), "idle: GE, approach idle kept for 5 s after the flaps leave the landing position")
+        og = run(sg, ig, 0.3)
+        T.check(all(og.approach, false), "idle: GE, then minimum idle")
+    end
+    i.flaps_deg = 20
+    o = run(st, i, 0.1)
     T.check(all(o.approach, false), "idle: then minimum idle")
     i.nai = {false, true, false, false}
     o = run(st, i, 0.1)

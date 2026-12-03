@@ -236,11 +236,11 @@ T.near(get(IDLE), 4.1, 0.001, "idle: minimum idle in the air (30,000 ft)")
 rt:set("sim/cockpit2/controls/flap_ratio", 5 / 6)          -- flaps 25
 frames(0.5)
 T.near(get(IDLE), 4.6, 0.001, "idle: approach idle with landing flaps")
+-- (2026-12-04, N19-ENG-09) the P&W: minimum idle as soon as the flaps are at
+-- 20 in the air (PW_PPM p.208-209); before, 5 s later (the CF6's)
 rt:set("sim/cockpit2/controls/flap_ratio", 4 / 6)          -- flaps 20
-frames(4.5)
-T.near(get(IDLE), 4.6, 0.001, "idle: approach idle kept 5 s")
-frames(1)
-T.near(get(IDLE), 4.1, 0.001, "idle: minimum idle after 5 s")
+frames(0.5)
+T.near(get(IDLE), 4.1, 0.001, "idle: P&W, flaps 20 in the air: minimum idle at once")
 rt:set("laminar/B747/antiice/nacelle/valve_pos", 2, 1)
 frames(0.5)
 T.near(get(IDLE), 4.6, 0.001, "idle: engine 3's anti-ice selects approach idle (X-Plane has one setting)")
