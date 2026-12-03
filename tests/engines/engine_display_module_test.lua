@@ -83,8 +83,22 @@ T.equal(rt:get(ADV, 317), 0, "no ENG 1 OIL PRESS")
 T.equal(rt:get(ADV, 120), 1, "ENG 3 OIL TEMP at 170 °C")
 T.equal(rt:get(ADV, 118), 0, "no ENG 1 OIL TEMP at 100 °C")
 local q0, q3 = rt:get(ENG .. "oil_qty_liters", 0), rt:get(ENG .. "oil_qty_liters", 3)
-T.check(q0 >= 22 and q0 <= 30, "oil quantity running: 22-30 L (" .. q0 .. ")")
-T.check(q3 >= 11 and q3 <= 15, "engine 4 with its own ratio 0.5 (" .. q3 .. ")")
+-- (2026-12-04, N19-ENG-22) the PW4056's 32.6 L tank: 29.1-32.6 L, 6.2-9.7 L in the engine
+T.check(q0 >= 19.4 and q0 <= 26.4, "P&W oil quantity running: 19.4-26.4 L (" .. q0 .. ")")
+T.check(q3 >= 9.7 and q3 <= 13.2, "engine 4 with its own ratio 0.5 (" .. q3 .. ")")
+-- (2026-12-04, N19-ENG-15) the P&W's oil temperature colour and the
+-- pointers' places on the panel's tapes
+local COLOR = ENG .. "oil_temp_color"
+T.check(rt:get(COLOR, 0) == 0 and rt:get(COLOR, 2) == 1, "P&W oil temperature: 100 °C white, 170 °C amber")
+local t2 = rt:get(ENG .. "oil_temp_degC", 2)
+T.near(rt:get(ENG .. "oil_temp_tape", 2), 160 + (t2 - 163) * 15 / 14, 1e-6,
+    "P&W oil temperature 3 on the panel's tape: in the amber band, past its 163 °C mark")
+T.near(rt:get(ENG .. "oil_press_tape", 0), p0, 1e-6, "P&W oil pressure on the panel's tape: as it is (red line 70)")
+rt:set(OIL .. "oil_temperature_deg_C", 2, 190)
+frames(0.2)
+T.equal(rt:get(COLOR, 2), 2, "P&W oil temperature 190 °C: red (above 177)")
+rt:set(OIL .. "oil_temperature_deg_C", 2, 170)
+frames(0.2)
 local v0 = rt:get(ENG .. "vibration", 0)
 T.check(v0 > 0 and v0 < 0.6, "vibration at 70 % N2 (" .. v0 .. ")")
 T.check(rt:get(ENG .. "sec_exceed", 0) == 0 and rt:get(ENG .. "sec_exceed", 1) == 1 and rt:get(ENG .. "sec_exceed", 2) == 0,
@@ -145,9 +159,17 @@ T.equal(rt:get(ENG .. "N2/box_red", 1), 1, "CANC: N2 still red, its box stays re
 rt:set(CAS .. "rcl_count", rt:get(CAS .. "rcl_count") + 1)
 frames(0.2)
 T.equal(rt:get(ENG .. "N1/box_red", 0), 1, "RCL: the stored N1 exceedance red again")
+-- (2026-12-04, N19-ENG-14) the P&W's N1 more than 5 s above its red line
+-- stays red (PW_PPM p.470)
+rt:set(ENG .. "display_N1", 0, 112)
+frames(6)
+rt:set(ENG .. "display_N1", 0, 90)
+frames(0.5)
+T.equal(rt:get(ENG .. "N1/red_on", 0), 1, "P&W N1 6 s at 112 %, back to 90 %: stays red")
 rt:callout("flight_start")
 frames(0.2)
 T.equal(rt:get(ENG .. "N1/box_red", 0), 0, "a new flight: white box")
+T.equal(rt:get(ENG .. "N1/red_on", 0), 0, "a new flight: the held N1 white")
 
 -- the panel's oil colours and vibration label: the CF6's oil pressure
 -- amber band, the oil quantity magenta, the source label code (0 BB, 1 N1,
@@ -182,6 +204,16 @@ T.equal(rt:get(ADV, 324), 0, "no ENG 1 OIL FILT")
 rt:set(ENG .. "fail/oil_filter", 2, 0)
 frames(0.2)
 T.equal(rt:get(ADV, 326) + rt:get("laminar/B747/CAS/status_status", 144), 0, "repaired: no OIL FILT")
+-- (2026-12-04, N19-ENG-17) the P&W's ENG n OIL FILT (FCOM p.901), no STATUS
+rt:set("laminar/B747/engines/type", 0)
+rt:set(ENG .. "fail/oil_filter", 2, 1)
+frames(0.2)
+T.equal(rt:get(ADV, 326), 1, "P&W filter clogging: ENG 3 OIL FILT")
+T.equal(rt:get("laminar/B747/CAS/status_status", 144), 0, "P&W: no STATUS ENG 3 OIL FILT")
+rt:set(ENG .. "fail/oil_filter", 2, 0)
+rt:set("laminar/B747/engines/type", 1)
+frames(0.2)
+T.equal(rt:get(ADV, 326), 0, "repaired: no ENG 3 OIL FILT")
 
 -- (2026-11-04) the oil overheating (laminar/B747/engines/fail/oil_temp;
 -- notes/ATA-70-80.md §12): ENG 2 OIL TEMP (advisory 119) after 2 to 3 min

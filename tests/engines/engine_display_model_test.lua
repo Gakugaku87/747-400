@@ -4,7 +4,9 @@
 -- p.872, p.879, p.890, p.901 and ATA70_80 p.356-357, p.395, p.522: the EGT
 -- colours, the amber inhibit after a TO/GA push (5 minutes; P&W 10 with an
 -- engine out) and the start limit line; the oil pressure, temperature and
--- quantity, their colours and messages; the vibration and its source.
+-- quantity, their colours and messages, each engine type's own limits
+-- (2026-12-04: PW_PPM p.374, p.482, p.486, TCDS_PW4000 p.3, TCDS_RB211
+-- p.17, p.20, p.21); the vibration and its source.
 local T = dofile("tests/lib/check.lua")("engine_display_model")
 local D = dofile("plugins/xtlua/scripts/B747.40.xt.engines/B747.40.engine_display_model.lua")
 
@@ -130,8 +132,24 @@ T.equal(D.OIL.GE.press_amber[2], 34, "CF6 oil pressure amber 34 psid at full pow
 T.equal(D.OIL.GE.switch[1], 10, "CF6 low oil pressure switch closes at 10 psid")
 T.equal(D.OIL.GE.switch[2], 15, "CF6 low oil pressure switch opens at 15 psid")
 T.equal(D.OIL.GE.temp_amber, 160, "CF6 oil temperature amber 160 °C")
+T.equal(D.OIL.GE.temp_red, 175, "CF6 oil temperature red 175 °C (ATA70_80 p.524)")
+T.equal(D.OIL.GE.temp_low, 50, "CF6 oil temperature normal from 50 °C (ATA70_80 p.524)")
 T.equal(D.OIL.GE.qty_low, 4, "CF6 oil quantity low 4 US qt")
 T.equal(D.OIL.GE.qty_diff, 6, "CF6 oil quantity difference 6 US qt")
+-- (2026-12-04, N19-ENG-15, 16, 22) the PW4056's and the RB211's own
+T.equal(D.OIL.PW.temp_amber, 163, "PW4056 oil temperature amber above 163 °C (PW_PPM p.486, TCDS_PW4000 p.3)")
+T.equal(D.OIL.PW.temp_red, 177, "PW4056 oil temperature red above 177 °C (PW_PPM p.486, TCDS_PW4000 p.3)")
+T.equal(D.OIL.PW.temp_low, 50, "PW4056 oil temperature amber below 50 °C (PW_PPM p.486)")
+T.equal(D.OIL.PW.press_red[1], 70, "PW4056 oil pressure red line 70 psid (TCDS_PW4000 p.3)")
+T.near(D.OIL.PW.qty_full, 8.6 * 3.785411784, 0.1, "PW4056 full tank 8.6 US gal (PW_PPM p.374)")
+T.equal(D.OIL.RR.temp_red, 171, "RB211-524G/H oil temperature maximum 171 °C (TCDS_RB211 p.17)")
+T.equal(D.OIL.RR.temp_amber, 171, "RB211: no transient limit, the amber band at the red line (estimate)")
+T.equal(D.OIL.RR.press_red[1], 25, "RB211 oil pressure 25 psi to 70 % HP (TCDS_RB211 p.20)")
+T.equal(D.OIL.RR.press_red[2], 35, "RB211 oil pressure 35 psi above 70 % HP (TCDS_RB211 p.20)")
+T.equal(D.OIL.RR.press_step, 70, "RB211 oil pressure step at 70 % HP (TCDS_RB211 p.20)")
+T.near(D.OIL.RR.qty_full, 39.6 * 0.56826125, 0.01, "RB211 usable oil 39.6 Imp pt (TCDS_RB211 p.21)")
+T.check(D.OIL.GE.filt_status and not D.OIL.PW.filt_status and not D.OIL.RR.filt_status,
+    "STATUS ENG n OIL FILT: the CF6's (ATA70_80 p.522)")
 
 -- P&W oil pressure: X-Plane's value with each engine a little apart; red
 -- below the red line while running, white when shut down and during a start
@@ -162,6 +180,30 @@ do
     inp.n3 = {100, 100, 100, 100}
     o = D.update(s, inp, DT)
     T.near(o.oil_psi[1], 156, 1e-9, "RB211: the spread along N3 (100 %), not the IP's N2 (50 %)")
+end
+
+-- (2026-12-04, N19-ENG-16) the RB211's oil pressure red line: 25 psi from
+-- ground idle to 70 % HP speed (its N3), 35 psi above (TCDS_RB211 p.20);
+-- ENG n OIL PRESS at the red line (FCOM p.901, the 109)
+do
+    local s, inp = D.new(fixed(0)), D.inputs()
+    inp.type = "RR"
+    running(inp, 95)                       -- the IP's N2: not the step's speed
+    inp.n3 = {65, 65, 80, 80}
+    inp.oil_psi = {26, 24, 36, 34}         -- with the spread: 26.65, 24.65, 36.8, 34.8
+    local o = D.update(s, inp, DT)
+    T.check(not o.oil_red[1] and o.oil_red[2], "RB211 at 65 % N3: red below 25 psi")
+    T.check(not o.oil_red[3] and o.oil_red[4], "RB211 at 80 % N3: red below 35 psi")
+    T.check(o.oil_press_msg[2] and o.oil_press_msg[4] and not o.oil_press_msg[1] and not o.oil_press_msg[3],
+        "RB211: ENG n OIL PRESS at the red line")
+    T.check(not o.oil_amber[2] and not o.oil_amber[3], "RB211: no amber band")
+    inp.n3[1], inp.n2[1] = 75, 50
+    o = D.update(s, inp, DT)
+    T.check(o.oil_red[1], "RB211 at 75 % N3: 26.75 psi is below the 35 psi red line")
+    -- before: the P&W's 70 psi
+    inp.oil_psi = {60, 60, 60, 60}
+    o = D.update(s, inp, DT)
+    T.check(not o.oil_red[1] and not o.oil_press_msg[1], "RB211, 60 psi: white (the P&W's 70 psi before)")
 end
 
 -- CF6 oil pressure: the red line and the amber band's top rise with N2
@@ -200,30 +242,121 @@ do
     T.check(not o.oil_press_msg[1], "15 psid: open again")
 end
 
--- oil temperature: ENG n OIL TEMP above the amber band, 160 °C (FCOM p.901)
+-- oil temperature: ENG n OIL TEMP above the amber band (FCOM p.901), the
+-- CF6's 160 °C
 do
     local s, inp = D.new(fixed(0)), D.inputs()
+    inp.type = "GE"
     running(inp, 90)
     inp.oil_degc = {158, 160, 100, 100}
     local o = D.update(s, inp, DT)
     T.near(o.oil_degc[1], 158.9, 1e-9, "the indication: X-Plane's 158 °C and 1 °C at 100 % N2 (0.9 at 90 %)")
-    T.check(not o.oil_temp_msg[1] and o.oil_temp_msg[2], "ENG 2 OIL TEMP at 160.9 °C, not ENG 1 at 158.9")
+    T.check(not o.oil_temp_msg[1] and o.oil_temp_msg[2], "CF6: ENG 2 OIL TEMP at 160.9 °C, not ENG 1 at 158.9")
+end
+
+-- (2026-12-04, N19-ENG-15, 16) each type's oil temperature colours (FCOM
+-- p.847-848): white, amber in the amber band or below the lower edge, red at
+-- the red line; and the pointer's value on the panel's tape (its marks at
+-- 50, 160 and 175: M.OIL_TEMP_TAPE), each type's limits on the marks
+do
+    local s, inp = D.new(fixed(0)), D.inputs()
+    local function at(type, degc)
+        inp.type = type
+        running(inp, 0)                    -- no spread at 0 % N2
+        inp.n3 = {0, 0, 0, 0}
+        inp.oil_degc = degc
+        return D.update(s, inp, DT)
+    end
+    local o = at("PW", {162, 164, 176, 178})
+    T.check(o.oil_temp_color[1] == 0 and not o.oil_temp_msg[1], "P&W 162 °C: white, no message")
+    T.check(o.oil_temp_color[2] == 1 and o.oil_temp_msg[2], "P&W 164 °C: amber, ENG 2 OIL TEMP (PW_PPM p.486: above 163)")
+    T.check(o.oil_temp_color[3] == 1, "P&W 176 °C: amber")
+    T.check(o.oil_temp_color[4] == 2 and o.oil_temp_msg[4], "P&W 178 °C: red (above 177)")
+    o = at("PW", {49, 51, 163, 177})
+    T.check(o.oil_temp_color[1] == 1 and not o.oil_temp_msg[1], "P&W 49 °C: amber (below 50), no message")
+    T.check(o.oil_temp_color[2] == 0, "P&W 51 °C: white")
+    T.near(o.oil_temp_tape[3], 160, 1e-9, "P&W 163 °C on the tape's amber band mark")
+    T.near(o.oil_temp_tape[4], 175, 1e-9, "P&W 177 °C on the tape's red line")
+    T.near(o.oil_temp_tape[2], 50 + 1 * 110 / 113, 1e-9, "P&W 51 °C between the lower edge and the band")
+    o = at("PW", {170, 200, 50, 0})
+    T.near(o.oil_temp_tape[1], 160 + 7 * 15 / 14, 1e-9, "P&W 170 °C in the band, half way")
+    T.near(o.oil_temp_tape[2], 198, 1e-9, "P&W 200 °C: 23 °C past the red line")
+    T.near(o.oil_temp_tape[3], 50, 1e-9, "P&W 50 °C on the lower edge mark")
+    T.near(o.oil_temp_tape[4], 0, 1e-9, "P&W 0 °C: as it is")
+    o = at("GE", {159, 161, 175, 30})
+    T.check(o.oil_temp_color[1] == 0 and o.oil_temp_color[2] == 1 and o.oil_temp_color[3] == 2 and o.oil_temp_color[4] == 1,
+        "CF6: 159 white, 161 amber, 175 red, 30 amber (ATA70_80 p.524)")
+    T.near(o.oil_temp_tape[1], 159, 1e-9, "CF6: the tape reads the temperature (its marks are the CF6's)")
+    T.near(o.oil_temp_tape[3], 175, 1e-9, "CF6: 175 on the red line")
+    o = at("RR", {165, 170.9, 171, 172})
+    T.check(o.oil_temp_color[1] == 0 and o.oil_temp_color[2] == 0, "RB211: 165 and 170.9 °C white (unrestricted to 171)")
+    T.check(o.oil_temp_color[3] == 2 and o.oil_temp_color[4] == 2, "RB211: red from 171 °C (TCDS_RB211 p.17)")
+    T.check(not o.oil_temp_msg[2] and o.oil_temp_msg[4], "RB211: ENG 4 OIL TEMP above 171")
+    T.near(o.oil_temp_tape[2], 50 + 120.9 * 110 / 121, 1e-9, "RB211 170.9 °C below the band's mark")
+    T.near(o.oil_temp_tape[3], 175, 1e-9, "RB211 171 °C on the red line")
+end
+
+-- (2026-12-04, N19-ENG-16) the oil pressure pointer's value on the panel's
+-- tape (its red line at 70 psi, its top at 300: M.OIL_PRESS_TAPE): the
+-- type's red line on the tape's
+do
+    local s, inp = D.new(fixed(0)), D.inputs()
+    inp.type = "PW"
+    running(inp, 0)
+    inp.oil_psi = {70, 150, 300, 40}
+    local o = D.update(s, inp, DT)
+    T.near(o.oil_press_tape[1], 70, 1e-9, "P&W 70 psi on the tape's red line")
+    T.near(o.oil_press_tape[2], 150, 1e-9, "P&W: the tape reads the pressure (its red line is the P&W's)")
+    T.near(o.oil_press_tape[3], 300, 1e-9, "P&W 300 psi at the tape's top")
+    T.near(o.oil_press_tape[4], 40, 1e-9, "P&W 40 psi below the red line")
+    inp.type = "RR"
+    inp.n3 = {0, 0, 0, 0}
+    inp.oil_psi = {25, 162.5, 300, 20}
+    o = D.update(s, inp, DT)
+    T.near(o.oil_press_tape[1], 70, 1e-9, "RB211 25 psi (below 70 % N3) on the red line")
+    T.near(o.oil_press_tape[2], 70 + 137.5 * 230 / 275, 1e-9, "RB211 162.5 psi half way up")
+    T.near(o.oil_press_tape[3], 300, 1e-9, "RB211 300 psi at the top")
+    T.near(o.oil_press_tape[4], 65, 1e-9, "RB211 20 psi below the red line")
+    inp.n3 = {80, 80, 80, 80}
+    inp.oil_psi = {35, 35, 35, 35}
+    o = D.update(s, inp, DT)
+    T.near(o.oil_press_tape[1], 70 + 0.8 * 230 / 265, 1e-6, "RB211 at 80 % N3: 35.8 psi just above the 35 psi red line")
+    inp.type = "GE"
+    running(inp, 112)
+    inp.oil_psi = {35, 35, 35, 35}
+    o = D.update(s, inp, DT)
+    T.near(o.oil_press_tape[1], 70 + 1 * 230 / 265, 1e-6, "CF6 at 112 % N2: 36 psi just above its 35 psi red line")
 end
 
 -- oil quantity: the oil in the engine leaves the tank once it turns; each
--- engine its own X-Plane ratio; the CF6 in US quarts (FCOM p.848)
+-- engine its own X-Plane ratio; the CF6 in US quarts (FCOM p.848). (2026-12-04,
+-- N19-ENG-22) each type's full tank: the PW4056's 32.6 L tank (PW_PPM
+-- p.374), the RB211's 22.5 L usable oil (TCDS_RB211 p.21); the fill and the
+-- oil in the engine the previous 33-37 L and 7-11 L of the CF6's 37 L
 do
     local s, inp = D.new(fixed(0)), D.inputs()
+    local PW = D.OIL.PW.qty_full
     inp.oil_ratio = {1, 0.5, 1, 1}
     for n = 1, 4 do inp.n1[n] = 0 end
     local o = D.update(s, inp, DT)
-    T.near(o.oil_qty[1], 33, 1e-9, "stopped: 33 L")
-    T.near(o.oil_qty[2], 16.5, 1e-9, "engine 2's own ratio")
+    T.near(o.oil_qty[1], PW * 33 / 37, 1e-9, "P&W stopped, the least fill: 29.1 L")
+    T.near(o.oil_qty[2], PW * 33 / 37 / 2, 1e-9, "engine 2's own ratio")
     inp.n1 = {20, 7.5, 0, 0}
     o = D.update(s, inp, DT)
-    T.near(o.oil_qty[1], 26, 1e-9, "running: 7 L in the engine")
-    T.near(o.oil_qty[2], 14.75, 1e-9, "7.5 % N1: half of it")
+    T.near(o.oil_qty[1], PW * 26 / 37, 1e-9, "running: 6.2 L in the engine")
+    T.near(o.oil_qty[2], PW * 29.5 / 37 / 2, 1e-9, "7.5 % N1: half of it")
     T.check(not o.oil_qty_magenta[2], "P&W: no magenta (no low limit in the manuals)")
+    s = D.new(fixed(1))
+    inp.n1 = {0, 20, 0, 0}
+    inp.oil_ratio = {1, 1, 1, 1}
+    o = D.update(s, inp, DT)
+    T.near(o.oil_qty[1], 32.6, 1e-9, "P&W stopped, full: the tank's 32.6 L (before 37)")
+    T.near(o.oil_qty[2], 32.6 * 26 / 37, 1e-9, "P&W running, full: 22.9 L")
+    inp.type = "RR"
+    o = D.update(s, inp, DT)
+    T.near(o.oil_qty[1], 22.5, 1e-9, "RB211 stopped, full: the usable 22.5 L (before 37)")
+    T.check(o.oil_qty[2] > 15.8 and o.oil_qty[2] < 15.9, "RB211 running, full: 15.8 L (" .. o.oil_qty[2] .. ")")
+    s = D.new(fixed(0))
     inp.type = "GE"
     inp.oil_ratio = {1, 1, 1, 0.75}
     inp.n1 = {20, 20, 20, 20}
@@ -336,9 +469,12 @@ do
     o = D.update(s, inp, DT)
     T.check(o.exceed_oil and not o.exceed_n2, "oil pressure 2 at 40 psi (red line 70): oil")
     inp.oil_psi[2] = 90
-    inp.oil_degc[4] = 161
+    inp.oil_degc[4] = 162
     o = D.update(s, inp, DT)
-    T.check(o.exceed_oil, "oil temperature 4 at 161 °C (amber band 160): oil")
+    T.check(not o.exceed_oil, "P&W oil temperature 4 at 162.95 °C (amber band above 163): none")
+    inp.oil_degc[4] = 163
+    o = D.update(s, inp, DT)
+    T.check(o.exceed_oil, "P&W oil temperature 4 at 163.95 °C (amber band above 163): oil")
     inp.oil_degc[4] = 100
     inp.cutoff[2], inp.running[2], inp.n2[2], inp.oil_psi[2] = true, false, 0, 0
     o = D.update(s, inp, DT)
@@ -379,12 +515,23 @@ do
     inp.oil_filter[3] = true
     local o = D.update(s, inp, DT)
     T.check(o.oil_filt_msg[3] and not o.oil_filt_msg[1], "CF6 filter clogging: ENG 3 OIL FILT")
+    T.check(o.oil_filt_status[3] and not o.oil_filt_status[1], "CF6: STATUS ENG 3 OIL FILT with it (ATA70_80 p.522)")
     inp.n2[3] = 0
     o = D.update(s, inp, DT)
-    T.check(not o.oil_filt_msg[3], "engine 3 not turning: no oil flow, no ENG 3 OIL FILT")
+    T.check(not o.oil_filt_msg[3] and not o.oil_filt_status[3], "engine 3 not turning: no oil flow, no ENG 3 OIL FILT")
+    -- (2026-12-04, N19-ENG-17) the 109's too (FCOM p.901; PW_PPM p.482: an
+    -- advisory, no STATUS in the manuals); the RB211's oil flowing by its N3
     inp.type, inp.n2[3] = "PW", 65
     o = D.update(s, inp, DT)
-    T.check(not o.oil_filt_msg[3], "P&W: no ENG OIL FILT (not in its FCOM)")
+    T.check(o.oil_filt_msg[3] and not o.oil_filt_msg[1], "P&W filter clogging: ENG 3 OIL FILT (before: the CF6's only)")
+    T.check(not o.oil_filt_status[3], "P&W: no STATUS ENG 3 OIL FILT")
+    inp.type = "RR"
+    inp.n2[3], inp.n3 = 9, {65, 65, 15, 65}
+    o = D.update(s, inp, DT)
+    T.check(o.oil_filt_msg[3] and not o.oil_filt_status[3], "RB211 at 15 % N3 (IP's N2 9 %): ENG 3 OIL FILT, no STATUS")
+    inp.n3[3] = 5
+    o = D.update(s, inp, DT)
+    T.check(not o.oil_filt_msg[3], "RB211 at 5 % N3: not turning, none")
 end
 
 -- (2026-11-04) the oil overheating (notes/ATA-70-80.md §12): with the oil

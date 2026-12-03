@@ -44,7 +44,7 @@
     { "do": "wait", "note": "エンジン 4 の N2 が 10 % 未満", "dref": "sim/flightmodel/engine/ENGN_N2_[3]", "op": "<", "value": 10, "timeout": 180 },
     { "do": "check", "note": "CUTOFF で EGT の始動限界の線（FCOM p.838、p.879）", "dref": "laminar/B747/engines/EGT/start_limit_on[3]", "op": "==", "value": 1 },
     { "do": "check", "note": "ほかのエンジンは線なし", "dref": "laminar/B747/engines/EGT/start_limit_on[2]", "op": "==", "value": 0 },
-    { "do": "wait", "note": "油圧 4 が赤線 70 psi を切るまで待つ", "dref": "laminar/B747/engines/oil_press_psi[3]", "op": "<", "value": 70, "timeout": 120 },
+    { "do": "wait", "note": "油圧 4 が赤線を切るまで待つ（2026-12-04 から RB211 の赤線は HP 70 % まで 25 psi：TCDS_RB211 p.20、N19-ENG-16。前は P&W の 70 psi）", "dref": "laminar/B747/engines/oil_press_psi[3]", "op": "<", "value": 25, "timeout": 120 },
     { "do": "check", "note": "CUTOFF では油圧が低くても白（FCOM p.846）", "dref": "laminar/B747/engines/EICAS2_oil_press_status[3]", "op": "==", "value": 0 },
     { "do": "check", "note": "地上の CUTOFF では二次エンジン表示が出ない（空中だけ、FCOM p.843、p.872）", "dref": "laminar/B747/dsp/synoptic_display", "op": "==", "value": 0 },
     { "do": "check", "note": "CUTOFF で燃料投入の印（FCOM p.844）", "dref": "laminar/B747/engines/fuel_on_indicator_status[3]", "op": "==", "value": 1 },

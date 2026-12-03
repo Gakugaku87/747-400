@@ -36,7 +36,7 @@
     { "do": "check", "note": "油圧は白", "dref": "laminar/B747/engines/EICAS2_oil_press_status[0]", "op": "==", "value": 0 },
     { "do": "check", "note": "ENG 1 OIL PRESS なし", "dref": "laminar/B747/CAS/advisory_status[317]", "op": "==", "value": 0 },
     { "do": "check", "note": "ENG 1 OIL TEMP なし", "dref": "laminar/B747/CAS/advisory_status[118]", "op": "==", "value": 0 },
-    { "do": "check", "note": "油量（運転中、L）：タンクの 33〜37 L から 7〜11 L がエンジンへ、X-Plane の比を掛ける（推定）", "dref": "laminar/B747/engines/oil_qty_liters[0]", "op": "<", "value": 30.1 },
+    { "do": "check", "note": "油量（運転中、L）：P&W のタンク 32.6 L（2026-12-04、PW_PPM p.374、N19-ENG-22）の 33/37〜1 から 7/37〜11/37 がエンジンへ、X-Plane の比 0.85 を掛けて多くて 22.5 L（割合は推定）", "dref": "laminar/B747/engines/oil_qty_liters[0]", "op": "<", "value": 22.6 },
     { "do": "check", "note": "油量は 0 でない", "dref": "laminar/B747/engines/oil_qty_liters[0]", "op": ">", "value": 10 },
     { "do": "check", "note": "振動が出る", "dref": "laminar/B747/engines/vibration[0]", "op": ">", "value": 0 },
     { "do": "check", "note": "振動はアイドルで小さい（100 % で 0.2〜1.2、回転の 2 乗。推定）", "dref": "laminar/B747/engines/vibration[0]", "op": "<", "value": 1.2 },
@@ -67,7 +67,7 @@
     { "do": "sleep", "seconds": 2 },
     { "do": "check", "note": "CUTOFF では油圧が低くても白（FCOM p.846）", "dref": "laminar/B747/engines/EICAS2_oil_press_status[0]", "op": "==", "value": 0 },
     { "do": "cas", "note": "CUTOFF（ENG 1 OIL PRESS は地上の CUTOFF では出さない、FCOM p.1586）" },
-    { "do": "wait", "note": "回転が下がると油がタンクに戻る（33〜37 L × X-Plane の比 0.85 で 28〜31 L。風で N1 が 2〜3 % 回り続けると、推定の模型では 2 L ほどがエンジンに残る。運転中は多くて 25.5 L）", "dref": "laminar/B747/engines/oil_qty_liters[0]", "op": ">", "value": 26, "timeout": 120 },
+    { "do": "wait", "note": "回転が下がると油がタンクに戻る（2026-12-04 から P&W はタンク 32.6 L：29.1〜32.6 L × X-Plane の比 0.85 で 24.7〜27.7 L。風で N1 が 2〜3 % 回り続けると、推定の模型では 2 L ほどがエンジンに残り、少なくて 23.1 L。運転中は多くて 22.5 L）", "dref": "laminar/B747/engines/oil_qty_liters[0]", "op": ">", "value": 22.8, "timeout": 120 },
     { "do": "view", "the": -31.5, "psi": 33, "fov": 30 },
     { "do": "shot", "name": "lower_eicas_eng1_cutoff" },
     { "do": "record_stop" }
