@@ -763,7 +763,7 @@ local B747_CASstatusMsg = {
     {DRindex = 165, name = "RADIO ALT RIGHT"},    -- by the left and center (estimate)
     {DRindex = 166, name = "NO LAND 3"},          -- ATA22 p.216; LH_MAN p.53 (22 10 82 00)
     {DRindex = 167, name = "NO AUTOLAND"},        -- ATA22 p.216
-    {DRindex = 168, name = "ENG 1 REVERSER"},     -- PW_PPM p.614 (15 s disagreement; the engines' to set: N19-ENG-19)
+    {DRindex = 168, name = "ENG 1 REVERSER"},     -- PW_PPM p.614-615 (P&W: 15 s), ATA70_80 p.473 (CF6: 2 s); the engines' reverser model sets them (N19-ENG-19: B747.40.xt.reverser.lua's STS_REVERSER = 168)
     {DRindex = 169, name = "ENG 2 REVERSER"},
     {DRindex = 170, name = "ENG 3 REVERSER"},
     {DRindex = 171, name = "ENG 4 REVERSER"},
