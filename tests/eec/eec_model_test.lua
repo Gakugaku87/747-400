@@ -344,10 +344,35 @@ do
     i.air, i.nai = true, {false, false, false, false}
     o = run(st, i, 0.1)
     T.check(all(o.approach, true), "idle: approach idle in the air with landing flaps")
+    -- (2026-12-04, N19-ENG-09) P&W: minimum idle at once when the flaps
+    -- come back to 20° in the air; approach idle past 20° (PW_PPM p.208-209)
     i.flaps_deg = 20
-    o = run(st, i, 4.8)
-    T.check(all(o.approach, true), "idle: approach idle kept for 5 s after the flaps leave the landing position")
-    o = run(st, i, 0.3)
+    o = run(st, i, 0.1)
+    T.check(all(o.approach, false), "idle: P&W, flaps 20 in the air: minimum idle at once (no 5 s)")
+    i.flaps_deg = 22
+    o = run(st, i, 0.1)
+    T.check(all(o.approach, true), "idle: P&W, flaps 22 (past 20): approach idle")
+    i.type = "RR"
+    o = run(st, i, 0.1)
+    T.check(all(o.approach, true), "idle: RR as P&W, flaps 22: approach idle")
+    i.type = "PW"
+    -- the CF6: past 23°, and the 5 s in the air (ATA70_80 p.211, estimate)
+    do
+        local sg, ig = E.new(), E.inputs()
+        ig.type, ig.idle, ig.air = "GE", {25, 25, 25, 25}, true
+        ig.flaps_deg = 22
+        local og = run(sg, ig, 0.1)
+        T.check(all(og.approach, false), "idle: GE, flaps 22: minimum idle (23°)")
+        ig.flaps_deg = 30
+        run(sg, ig, 0.1)
+        ig.flaps_deg = 20
+        og = run(sg, ig, 4.8)
+        T.check(all(og.approach, true), "idle: GE, approach idle kept for 5 s after the flaps leave the landing position")
+        og = run(sg, ig, 0.3)
+        T.check(all(og.approach, false), "idle: GE, then minimum idle")
+    end
+    i.flaps_deg = 20
+    o = run(st, i, 0.1)
     T.check(all(o.approach, false), "idle: then minimum idle")
     i.nai = {false, true, false, false}
     o = run(st, i, 0.1)
@@ -536,6 +561,38 @@ do
     o = E.update(st, i, DT)
     T.near(o.target[1], o.command[1], 1e-9, "P&W: idle lever: the target is the command (below the limit)")
     T.check(all(o.rpm_lim, false), "P&W: no RPM LIM at idle")
+end
+
+-- (2026-12-04, N19-ENG-12) the P&W's FMU overspeed solenoid (PW_PPM
+-- p.206-207): N1 past 117 % or N2 past 110.4 % for 0.5 s; let go back
+-- under them (estimate); not the GE's nor the RR's
+do
+    local st, i = E.new(), E.inputs()
+    i.type, i.idle, i.air = "PW", {0.95, 0.95, 0.95, 0.95}, true
+    i.lever = {1, 1, 1, 1}
+    i.n1, i.n2 = {117, 117.1, 100, 100}, {100, 100, 110.4, 110.5}
+    local o = run(st, i, 0.4)
+    T.check(all(o.fmu_overspeed, false), "FMU overspeed: not before 0.5 s")
+    o = run(st, i, 0.2)
+    T.check(not o.fmu_overspeed[1] and o.fmu_overspeed[2], "FMU overspeed: N1 past 117 % for 0.5 s (117.0 not past)")
+    T.check(not o.fmu_overspeed[3] and o.fmu_overspeed[4], "FMU overspeed: N2 past 110.4 % for 0.5 s (110.4 not past)")
+    i.n1[2], i.n2[4] = 116.9, 110.3
+    o = E.update(st, i, DT)
+    T.check(all(o.fmu_overspeed, false), "FMU overspeed: let go under the trip points")
+    i.n1[2] = 118
+    o = run(st, i, 0.3)
+    i.n1[2] = 110
+    o = E.update(st, i, DT)
+    i.n1[2] = 118
+    o = run(st, i, 0.3)
+    T.check(not o.fmu_overspeed[2], "FMU overspeed: the 0.5 s starts again after a drop")
+    for _, ty in ipairs({"GE", "RR"}) do
+        local s2, i2 = E.new(), E.inputs()
+        if ty == "RR" then i2.type, i2.rr = "PW", true else i2.type = "GE" end
+        i2.n1, i2.n2 = {118, 118, 118, 118}, {112, 112, 112, 112}
+        o = run(s2, i2, 1)
+        T.check(all(o.fmu_overspeed, false), ty .. ": no P&W FMU overspeed solenoid")
+    end
 end
 
 -- the thrust control (FCOM p.875-876): X-Plane's throttle that brings the

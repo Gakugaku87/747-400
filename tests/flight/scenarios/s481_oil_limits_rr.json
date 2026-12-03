@@ -1,0 +1,70 @@
+{
+  "name": "s481_oil_limits_rr",
+  "description": "エンジンの油の限界の型式ごとの値（2026-12-04、N19-ENG-16・17・22：notes/ATA-70-80.md §42）の X-Plane での確認、RR（British Airways、RB211-524H2）。RJAA 34L でエンジン運転中に、アイドルの油圧が RB211 の赤線（HP 70 % まで 25 psi、上は 35 psi：TCDS_RB211 p.20。前は P&W の 70 psi）より上で白、針も赤線より上、油量が使える油 22.5 L（TCDS_RB211 p.21）の割合なことを見る。エンジン 2 の油の過熱で、油温が 171 °C（TCDS_RB211 p.17 の一つだけの限界）を超えると数字と針が赤、ENG 2 OIL TEMP（amber の帯は無い：推定）。エンジン 3 のオイルフィルタの詰まりで ENG 3 OIL FILT（FCOM p.901 の 109）、STATUS は出ない。X-Plane の故障でオイルポンプ 1 を止め、油圧 1 が赤、針が赤線、ENG 1 OIL PRESS。下の EICAS を撮る。機体を読み直す。",
+  "reload": true,
+  "livery": "British Airways",
+  "flight": {
+    "runway_start": { "airport_id": "RJAA", "runway": "34L" },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "record_start" },
+    { "do": "sleep", "seconds": 10 },
+    { "do": "set", "note": "パーキング・ブレーキ", "dref": "laminar/B747/flt_ctrls/parking_brake_ratio", "value": 1 },
+    { "do": "check", "note": "RR", "dref": "laminar/B747/engines/type", "op": "==", "value": 2 },
+    { "do": "snapshot", "note": "アイドルの油（RB211 の N3 は X-Plane の N2）", "drefs": [
+      "sim/flightmodel/engine/ENGN_N2_[0]", "laminar/B747/engines/display_N3[0]",
+      "laminar/B747/engines/oil_press_psi", "laminar/B747/engines/oil_press_tape",
+      "laminar/B747/engines/oil_temp_degC", "laminar/B747/engines/oil_temp_tape", "laminar/B747/engines/oil_temp_color",
+      "laminar/B747/engines/oil_qty_liters", "sim/cockpit2/engine/indicators/oil_quantity_ratio[0]" ] },
+    { "do": "check", "note": "油圧 1 は白", "dref": "laminar/B747/engines/EICAS2_oil_press_status[0]", "op": "==", "value": 0 },
+    { "do": "check", "note": "油圧 1 の針は赤線（テープの 70 の目盛り）より上", "dref": "laminar/B747/engines/oil_press_tape[0]", "op": ">", "value": 70 },
+    { "do": "check", "note": "油温 2 は白", "dref": "laminar/B747/engines/oil_temp_color[1]", "op": "==", "value": 0 },
+    { "do": "check", "note": "油量（運転中）：使える油 22.5 L の割合に X-Plane の比 0.85 を掛けて多くて 15.5 L（TCDS_RB211 p.21、割合は推定。前は CF6 の 37 L）", "dref": "laminar/B747/engines/oil_qty_liters[0]", "op": "between", "value": [5, 15.6] },
+    { "do": "view", "note": "下の EICAS", "the": -31.5, "psi": 33, "fov": 30 },
+    { "do": "shot", "name": "lower_eicas_idle" },
+
+    { "do": "mark", "note": "エンジン 2 の油の過熱" },
+    { "do": "set", "note": "エンジン 2 の油の過熱（60 秒の時定数で 100 °C 上がる：推定）", "dref": "laminar/B747/engines/fail/oil_temp[1]", "value": 1 },
+    { "do": "wait", "note": "ENG 2 OIL TEMP（171 °C を超える：TCDS_RB211 p.17、FCOM p.901）", "cite": "TCDS_RB211 p.17", "dref": "laminar/B747/CAS/advisory_status[119]", "op": "==", "value": 1, "timeout": 240 },
+    { "do": "check", "note": "このとき油温 2 は 171 °C を超えている", "dref": "laminar/B747/engines/oil_temp_degC[1]", "op": ">", "value": 171 },
+    { "do": "check", "note": "数字と針は赤（amber の帯と赤線が同じ 171 °C：推定）", "dref": "laminar/B747/engines/oil_temp_color[1]", "op": "==", "value": 2 },
+    { "do": "check", "note": "針は赤線（テープの 175 の目盛り）から上", "dref": "laminar/B747/engines/oil_temp_tape[1]", "op": ">=", "value": 175 },
+    { "do": "cas", "note": "ENG 2 OIL TEMP", "has": [ "ENG 2 OIL TEMP" ] },
+    { "do": "shot", "name": "lower_eicas_oil_temp_red" },
+    { "do": "set", "note": "故障を戻す", "dref": "laminar/B747/engines/fail/oil_temp[1]", "value": 0 },
+    { "do": "wait", "note": "油温 2 が白に戻る", "dref": "laminar/B747/engines/oil_temp_color[1]", "op": "==", "value": 0, "timeout": 180 },
+    { "do": "wait", "note": "ENG 2 OIL TEMP が消える", "dref": "laminar/B747/CAS/advisory_status[119]", "op": "==", "value": 0, "timeout": 5 },
+
+    { "do": "mark", "note": "エンジン 3 のオイルフィルタ" },
+    { "do": "set", "note": "エンジン 3 のオイルフィルタの詰まり", "dref": "laminar/B747/engines/fail/oil_filter[2]", "value": 1 },
+    { "do": "wait", "note": "ENG 3 OIL FILT（FCOM p.901 の 109。前は CF6 だけ）", "cite": "FCOM p.901", "dref": "laminar/B747/CAS/advisory_status[326]", "op": "==", "value": 1, "timeout": 3 },
+    { "do": "check", "note": "STATUS ENG 3 OIL FILT は出ない（CF6 だけ：ATA70_80 p.522）", "dref": "laminar/B747/CAS/status_status[144]", "op": "==", "value": 0 },
+    { "do": "set", "note": "故障を消す", "dref": "laminar/B747/engines/fail/oil_filter[2]", "value": 0 },
+    { "do": "wait", "note": "ENG 3 OIL FILT が消える", "dref": "laminar/B747/CAS/advisory_status[326]", "op": "==", "value": 0, "timeout": 3 },
+
+    { "do": "mark", "note": "オイルポンプ 1 の故障" },
+    { "do": "set", "note": "X-Plane の故障：oil pump 1（6 = 故障中）", "dref": "sim/operation/failures/rel_oilpmp0", "value": 6 },
+    { "do": "wait", "note": "油圧 1 が赤（FCOM p.846）", "dref": "laminar/B747/engines/EICAS2_oil_press_status[0]", "op": "==", "value": 1, "timeout": 10 },
+    { "do": "check", "note": "このとき油圧 1 は 35 psi の下（HP 70 % までは 25、上は 35：TCDS_RB211 p.20）", "cite": "TCDS_RB211 p.20", "dref": "laminar/B747/engines/oil_press_psi[0]", "op": "<", "value": 35 },
+    { "do": "check", "note": "針は赤線（テープの 70 の目盛り）", "dref": "laminar/B747/engines/oil_press_tape[0]", "op": "<=", "value": 70 },
+    { "do": "wait", "note": "ENG 1 OIL PRESS（FCOM p.901）", "dref": "laminar/B747/CAS/advisory_status[317]", "op": "==", "value": 1, "timeout": 2 },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "shot", "name": "lower_eicas_oil_pump_1_failed" },
+    { "do": "set", "note": "故障を戻す", "dref": "sim/operation/failures/rel_oilpmp0", "value": 0 },
+    { "do": "wait", "note": "油圧 1 は白に戻る", "dref": "laminar/B747/engines/EICAS2_oil_press_status[0]", "op": "==", "value": 0, "timeout": 15 },
+    { "do": "wait", "note": "ENG 1 OIL PRESS が消える", "dref": "laminar/B747/CAS/advisory_status[317]", "op": "==", "value": 0, "timeout": 2 },
+    { "do": "view", "name": "forward" },
+    { "do": "record_stop" }
+  ]
+}

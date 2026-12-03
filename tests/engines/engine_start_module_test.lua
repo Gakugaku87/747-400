@@ -42,10 +42,25 @@ local function released()
     end
     return false
 end
+-- (2026-12-04) the switch module's stand-in: START 1's off command puts the
+-- switch in (B747.01's handler; not loaded here). Before, the switch stayed
+-- out above 50 %, which the P&W's STARTER CUTOUT now reads as the start
+-- relay still closed (PW_PPM p.523, N19-ENG-18)
+local log_seen = 0
+local switch_held = false            -- true: the switch does not drop (a fault)
+local function switch_stand_in()
+    for k = log_seen + 1, #rt.command_log do
+        if rt.command_log[k].name == "laminar/B747/toggle_switch/engine_start1_off" and not switch_held then
+            rt:set("laminar/B747/toggle_switch/position", 16, 0)
+        end
+    end
+    log_seen = #rt.command_log
+end
 -- one second of frames with the stand-ins
 local function seconds(s)
     for _ = 1, math.floor(s * 30 + 0.5) do
         rt:frame(1 / 30)
+        switch_stand_in()
         rt:set(VALVE, rt:get(CMD, 0))
         local n2 = rt:get(N2, 0)
         local fuel = rt:get("sim/cockpit2/engine/actuators/mixture_ratio", 0) > 0.5
@@ -102,6 +117,19 @@ T.equal(rt:get(SPOOL), 5, "start over: spool time back to 5 s")
 T.equal(rt:get(FUEL_ON, 0), 0, "RUN: no fuel-on indicator")
 T.equal(rt:get(INOP, 0), 0, "at idle: engine 1 not inoperative")
 T.equal(rt:get(INOP, 1), 1, "engine 2 not started: inoperative")
+
+-- (2026-12-04, N19-ENG-18) P&W: the start relay still closed (START 1 out
+-- and not dropping) above 52 % N2: STARTER CUTOUT 1 after 5 s (PW_PPM p.523)
+switch_held = true
+rt:set("laminar/B747/toggle_switch/position", 16, 1)
+seconds(4.8)
+T.equal(rt:get("laminar/B747/CAS/caution_status", 61), 0, "P&W, START 1 held out at idle: no STARTER CUTOUT 1 at 4.8 s")
+seconds(0.4)
+T.equal(rt:get("laminar/B747/CAS/caution_status", 61), 1, "P&W, START 1 held out at idle: STARTER CUTOUT 1 after 5 s")
+switch_held = false
+seconds(0.2)
+T.equal(rt:get("laminar/B747/toggle_switch/position", 16), 0, "the switch drops")
+T.equal(rt:get("laminar/B747/CAS/caution_status", 61), 0, "START 1 in: STARTER CUTOUT 1 goes")
 
 -- a manual start motors at CUTOFF: spool time 26 s from the START switch (ENG-35)
 rt:set("laminar/B747/button_switch/position", 45, 0)        -- AUTOSTART OFF

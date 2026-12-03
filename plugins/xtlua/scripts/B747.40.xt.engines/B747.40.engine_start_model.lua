@@ -36,12 +36,28 @@ M.START_LIMIT = {GE = 750, PW = 535}   -- EGT start limit, °C (CF6: ATA70_80 p.
 M.TAKEOFF_LIMIT = {GE = 960, PW = 654} -- EGT takeoff limit (CF6: ATA70_80 p.395; PW: the previous code)
 M.HUNG_RATE = 0.15                  -- %N2/s: below this for HUNG_S the start hangs (CF6 windmill: ATA70_80 p.568)
 M.HUNG_S = 15
-M.STARTER_CUTOUT_N2, M.STARTER_CUTOUT_S = 54, 5   -- valve still open (ATA70_80 p.558-559)
-M.START_VLV_S = 8                   -- start valve disagreement (ATA70_80 p.558-559)
+-- STARTER CUTOUT: the start valve still open above this N2 for 5 s; ENG
+-- START VLV: the valve and the switch disagree this long; on the ground a
+-- STARTER CUTOUT keeps ENG START VLV off for its first 20 s (CF6: ATA70_80
+-- p.558-559). (2026-12-04, GAP_ANALYSIS.md N19-ENG-18) P&W (109; RR as P&W,
+-- no source): 52 %, also the start relay still closed (the START switch
+-- still in), and 5 s for ENG START VLV (PW_PPM p.523); before, the CF6's 54 %
+-- and 8 s, and no inhibit. The 20 s inhibit of the other cautions and
+-- advisories (p.523; ATA70_80 p.558) is the warning table's, not here
+M.STARTER_CUTOUT_N2 = {GE = 54, PW = 52}
+M.STARTER_CUTOUT_S = 5
+M.START_VLV_S = {GE = 8, PW = 5}
+M.CUTOUT_INHIBIT_S = 20
 M.FUEL_VLV_S = 5                    -- engine fuel or spar valve disagreement (ATA70_80 p.168-169)
 M.FAIL_N2 = 52                      -- ENG FAIL below this in the air with fuel on (ATA70_80 p.230)
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-24) the P&W's (109; RR as P&W, no
+-- source) hot start: the EGT at 520 °C and still rising, one of its abort
+-- criteria (PW_PPM p.502), or at its start limit 535 °C (p.500, p.474);
+-- before, 510 (the limit less HOT_MARGIN, an estimate) rising or not. The
+-- GE's as before (hot_egt)
+M.HOT_EGT_PW = 520
 -- estimates (no values in the sources)
-M.HOT_MARGIN = 25                   -- °C under the limit counted as a hot start coming
+M.HOT_MARGIN = 25                   -- °C under the limit counted as a hot start coming (GE)
 M.IDLE_RATE, M.IDLE_S = 0.15, 5     -- start complete: N2 above IDLE_MIN_N2 and settled this long
 M.IDLE_MIN_N2 = 55
 M.STARTER_MAX_N2 = 60               -- X-Plane's starter is let go above this even if air still turns it
@@ -53,6 +69,13 @@ M.AUTO_1, M.AUTO_BOTH, M.AUTO_2 = 0, 1, 2
 M.STBY_1, M.STBY_NORM, M.STBY_2 = 0, 1, 2
 
 local function four(v) return {v, v, v, v} end
+
+-- the EGT (°C) at which a start counts as hot: the P&W's with the EGT still
+-- rising (or at its start limit), the GE's at any rate
+function M.hot_egt(kind)
+    if kind == "GE" then return M.START_LIMIT.GE - M.HOT_MARGIN end
+    return M.HOT_EGT_PW
+end
 
 function M.inputs()
     return {
@@ -82,7 +105,7 @@ end
 
 local function new_engine()
     return {phase = M.OFF, t = 0, dry_s = 0, attempt = 0, starts = 0, air_start = false,
-        n2_last = 0, slow_t = 0, settle_t = 0, aborted = false,
+        n2_last = 0, slow_t = 0, settle_t = 0, aborted = false, egt_last = nil, egt_rising = false,
         hpsov = 0, metering = false, sv_t = 0, fv_t = 0, cut_t = 0, was_running = false}
 end
 
@@ -140,6 +163,10 @@ function M.update(s, inp, dt)
         local n2, egt = inp.n2[n], inp.egt[n]
         local rate = dt > 0 and (n2 - e.n2_last) / dt or 0
         e.n2_last = n2
+        -- (N19-ENG-24) the EGT still rising: its last change was up (a
+        -- frame without a new EGT keeps it)
+        if e.egt_last and egt ~= e.egt_last then e.egt_rising = egt > e.egt_last end
+        e.egt_last = egt
         e.t = e.t + dt
         local function go(phase, dry_s) e.phase, e.t, e.slow_t, e.dry_s = phase, 0, 0, dry_s or 0 end
 
@@ -160,7 +187,9 @@ function M.update(s, inp, dt)
         if e.phase ~= M.OFF and e.phase ~= M.ABORTED then
             if auto then
                 -- the EEC autostart (FCOM p.879-881, ATA70_80 p.561-569)
-                local hot = egt >= M.START_LIMIT[kind] - M.HOT_MARGIN
+                local hot
+                if ge then hot = egt >= M.hot_egt(kind)
+                else hot = (egt >= M.hot_egt(kind) and e.egt_rising) or egt >= M.START_LIMIT[kind] end
                 local over = egt >= M.TAKEOFF_LIMIT[kind]
                 if inp.burning[n] and rate < M.HUNG_RATE and n2 < M.IDLE_MIN_N2 then
                     e.slow_t = e.slow_t + dt
@@ -294,9 +323,12 @@ function M.update(s, inp, dt)
         -- ======== messages
         local sv_open = inp.start_valve[n]
         if o.start_cmd ~= sv_open then e.sv_t = e.sv_t + dt else e.sv_t = 0 end
-        msg.start_vlv[n] = e.sv_t >= M.START_VLV_S
-        if sv_open and n2 > M.STARTER_CUTOUT_N2 then e.cut_t = e.cut_t + dt else e.cut_t = 0 end
+        local held = sv_open or (not ge and inp.start_sw[n])
+        if held and n2 > M.STARTER_CUTOUT_N2[kind] then e.cut_t = e.cut_t + dt else e.cut_t = 0 end
         msg.starter_cutout[n] = e.cut_t >= M.STARTER_CUTOUT_S
+        local inhibit = inp.on_ground and msg.starter_cutout[n]
+            and e.cut_t < M.STARTER_CUTOUT_S + M.CUTOUT_INHIBIT_S
+        msg.start_vlv[n] = e.sv_t >= M.START_VLV_S[kind] and not inhibit
         local fv_wrong = (e.hpsov > 0.5) ~= run or (inp.spar_valve[n] > 0.5) ~= run
         if fv_wrong then e.fv_t = e.fv_t + dt else e.fv_t = 0 end
         msg.fuel_vlv[n] = e.fv_t >= M.FUEL_VLV_S

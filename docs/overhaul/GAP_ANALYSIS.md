@@ -968,6 +968,29 @@ Lua の値だけでは直せず、カスタム acf のパネル定義を変え�
 | N19-GEAR-02 | 脚上げのときの車輪の制動（MMEL p.191, ATA29_32 p.400：brake_model.lua） |
 | N19-FAIL-01 | 故障の窓に足す候補（FCC L/C/R、FCC SERVO、TO/GA、BTB・DC 絶縁リレーの固着、APU 発電機、squib、FLT CONTROL VALVE、EDP 圧力スイッチ、FSMC、ENG FUEL VALVE の固着、SPEED CARD、AUTOSTART、REVERSE LEVER INTERLOCK、点火の自動選択、ISLN 弁、GEAR LEVER LOCK、ペダル操向、STICK SHAKER、CDU、RSVR PRESS）（MMEL：SOURCES_2026-11-19_reports.md の担当 11） |
 
+- 低の段の進み（2026-12-04、PC のセッション「段1-3実装」。Opus xhigh の 4 体が 6e325220 から別の worktree で作り、親が確かめて overhaul にマージした。役ごとの報告は `D:\b747_review\n19_low\REPORT_*.md`（作業ツリーの外）。全試験 348 本・24,189 件が合格。X-Plane は 38 本で失敗 0）：
+  - MISC（adc3304c）：
+    - N19-DSP-01：済。PFD の最大速度に脚下げの M.82（FCOM p.429、p.969）。FL350 で 278 kt（前は 320 kt で、M.82 より約 40 kt 上）。notes/ATA-31.md §51。X-Plane：新しい `s475_gear_down_high_vmax` 9/0、`s318` 26/0、`s227` 23/0。
+    - N19-ACF-01：カスタム acf の `_Vne_kts` だけ 399 → 365（VMO：TCDS_747 p.12。ACF_DIFF.md）。`_Vno_kts` 347 と `_Vle_kts` 270 は、利用者の判断で変えない（12-04「そこら辺はやらなくていいや」）。
+    - N19-GEAR-02：作らない。脚上げの車輪の制動は 3D の車輪にしか見えない（notes/ATA-32.md §22）。見た目だけの de-spin も、利用者の判断で作らない（同じ 12-04）。
+  - ENGD（e63c03fe）：
+    - N19-ENG-14：済。P&W の N1・N2 は赤線を 5 秒超えると赤のまま（PW_PPM p.470、p.472）。
+    - N19-ENG-15・16・17・22：済。型式ごとの油の限界（PW4056 は琥珀 163・赤 177 ℃、RB211 は 171 ℃・油圧 25／35 psi）、ENG n OIL FILT を全型式に、PW4056 と RB211 の油量（PW_PPM p.374、p.382、p.482、p.486、TCDS_PW4000 p.3、TCDS_RB211 p.17、p.20、p.21）。RB211 の琥珀は赤と同じ 171 ℃（推定）。カスタム acf の油の計器（パネルの 132 か所）を新しい dataref `oil_temp_color`・`oil_temp_tape`・`oil_press_tape` に（ACF_DIFF.md）。
+    - N19-ENG-26：今のまま（新しいフライトで消す簡略で足りる）。
+    - notes/ATA-70-80.md §42。X-Plane：新しい `s480_oil_limits_pw` 27/0 と `s481_oil_limits_rr` 21/0、`s13_oil` 21/0、`s13_oil_ge` 11/0、`s237` 10/0、`s75` 25/0、`s76` 18/0。
+  - ENGC（b99cd7dc）：
+    - 済：N19-ENG-09（P&W の進入アイドルはフラップ 20 より先、5 秒の遅れは接地の後だけ：PW_PPM p.208-209）、12（FMU の過回転のソレノイド、N1 117 %・N2 110.4 % が 0.5 秒：p.206-207）、13（EEC のセンサーの故障で ALTN、故障の窓に EEC SENSORS：p.220）、18（STARTER CUTOUT は 52 % と始動リレー、ENG START VLV は 5 秒後、地上の 20 秒：p.523、ATA70_80 p.558）、19・20・25（ENG n REVERSER は引いて 15 秒、advisory は地上 80 kt 未満、展開の条件に火災スイッチ、GE の逆推力は HPSOV と PRV の空気で：PW_PPM p.550、p.604、p.612-615、ATA70_80 p.452、p.473）、24 と 07 の EGT（アイドルは EPR 1.01 で 340 ℃、始動の EGT の山、520 ℃ で上がり続ける hot start：PW_PPM p.149、p.500-502）。
+    - 作らない：N19-ENG-07 の地上アイドルの推力と N2（地上滑走の合わせを崩す）、N19-ENG-10（基準の EPR の決め方が資料に無い）、N19-ENG-11（地上の PPM と空中の FCOM の両方に合わせる項が資料に無い）。理由と測る案は notes/ATA-70-80.md §43。
+    - X-Plane：`s12_reverser` 25/0、`s09` 24/0、`s10` 22/0、`s11` 12/0、`s08` 56/0、`s301` 17/0、`s306` 2/0、`s283` 79/0、`s278` 48/0、`s279` 13/0、`s235` 15/0、`s344` 25/0、`s242` 24/0、`s247` 38/0、`s340` 14/0、GE の `s187` 8/0、RR の `s429` 60/0 と `s433` 7/0。
+  - WARN（881da28d）：
+    - N19-COM-01：一部。貨物機の呼出パネル（station の呼出、灯の 60 秒、FLT CALL、FLT の MIC で消える、GND のホーン：FCOM p.697-698、p.719-720、COMM p.7-8、p.12）。チャイムは ACP の CALL と同じ hi のまま（COMM の LO CHIME は `.snd` の変更が要る：利用者の判断）。notes/ATA-23.md §14。
+    - N19-WARN-04・05：済。ALT ALERT SYS を STATUS に（LH_MAN p.49、p.75）。整備マニュアルの名前の STATUS（枠 154〜171）：ELEC GEN SYS 1〜4、ELEC IDG 1〜4 VALVE（NVM-A）、RADIO ALT L・C・R、NO LAND 3 と NO AUTOLAND（電波高度 700 ft 未満の G/S のアンテナの切替の監視：ATA22 p.216。数え方は推定）、ENG 1〜4 REVERSER（LH_MAN p.53、p.57、p.76、p.82、ATA34_1 p.194-196）。地上の STARTER CUTOUT の後 20 秒は、新しい caution と advisory を出さない（PW_PPM p.523、ATA70_80 p.558：ENGC の頼み）。notes/ATA-31-warning.md §20〜22。
+    - N19-CMC-02：段 1 は済。PRESENT LEG FAULTS に、その脚の FDE を飛行の段で選んで、分かる所は故障の符号つきで（LH_MAN p.49、p.60、LH24 p.64-65）。EXISTING FAULTS・FAULT HISTORY などの段 2 以降は残り。
+    - N19-WARN-06：作らない（STATUS BRAKE SOURCE の条件が資料に無い）。
+    - 役をまたぐつなぎは親：ab599ae1（逆推力のモデルの STATUS ENG n REVERSER を枠 168〜171 へ）、84e69f03（故障の窓に IDG n COOLER VALVE）。
+    - X-Plane：新しい `s482_n19_status_call_panel` 55/0 と `s483_n19_no_land3_status` 25/0、`s12_reverser` 25/0（STATUS ENG n REVERSER を足した）、`s343` 15/0、`s212` 19/0、`s02` 63/0、`s47` 21/0、`s43` 48/0（注意 3 件は 11-20・11-22 の回と同じ）、`s248` 15/0、`s119` 15/0。
+  - 残り：X-Plane の計測が要る N19-FCTL-02〜04・N19-AERO-04〜06・N19-AFDS-04、多くの系統にまたがる N19-FAIL-01 と N19-CMC-02 の段 2 以降。利用者の判断待ち：N19-ENG-21・N19-WARN-07 と、PROGRESS.md の「利用者に確かめたいこと」の 2026-12-04 の項目。
+  - 気づいたこと（直していない）：オートランドの能力が LOC・G/S のアンテナの切替の故障を数えていない（ATA22 p.214、p.216）。P&W の表示の N2 は地上アイドルで約 70 %（PW_PPM p.7・p.149 の 63〜64 % でない。12-04 に X-Plane で確かめた）。3D の呼出パネルは `call_pnl/<局>/call_status` を使っておらず灯が見えない、GND のホーンに音が無い。
 - 採らなかったもの：APU の保護停止の種類・ドアの閉じる回転数（APU_MTM は A320）、操向の電源（母線は資料に無い）、CMCS の 787 のメニュー、CPDLC の 777・787 だけの機能と「40 秒の時間切れ」、AOM の古い版の文言・抑止の食い違い（FCOM を優先）、MMEL の構成の違い（D-1〜D-4：今のままでよい）。
 - 段 3 の残りの項目との対応：N19-FCTL-01・N19-AERO-01 は離陸トリム（AERO.md §3.23）、N19-ENG-03 は逆推力の EPR の赤（ATA-70-80.md §23）、N19-WARN-01 は着陸の滑走の MASTER WARNING（ATA-31-warning.md §11）、N19-AFDS-01 は LNAV の旋回（ATA-34-61-FMC.md §171）と一緒に進める。
 - 段 1 の直しとの照らし合わせ：LEGS の速さだけの制限の表示（ARINC424 と FMSPG p.127：航法データから入った速さだけの制限を FMC がどう表示するかは資料に無い。FCOM p.1330・p.1332 の規則どおりのまま）、APPROACH REF の滑走路の長さ（ARINC の Runway Length の定義と今の計算が同じ：差 0.3 % 以内）。食い違いは無い。

@@ -132,6 +132,9 @@ B747DR_elec_fail_drive          = deferred_dataref("laminar/B747/electrical/fail
 B747DR_elec_fail_tru            = deferred_dataref("laminar/B747/electrical/fail/tru", "array[4]")
 B747DR_elec_fail_charger        = deferred_dataref("laminar/B747/electrical/fail/charger", "array[2]")
 B747DR_elec_fail_ssb            = deferred_dataref("laminar/B747/electrical/fail/ssb", "number")
+-- (N19-WARN-05) the IDG oil cooler valve not where the GCU directs it (1-4;
+-- LH_MAN p.76, p.82): STATUS ELEC IDG n VALVE (notes/ATA-31-warning.md §20)
+B747DR_elec_fail_idg_valve      = deferred_dataref("laminar/B747/electrical/fail/idg_valve", "array[4]")
 -- breakers, 1 closed
 B747DR_elec_breaker_gcb         = deferred_dataref("laminar/B747/electrical/breaker/gcb", "array[4]")
 B747DR_elec_breaker_btb         = deferred_dataref("laminar/B747/electrical/breaker/btb", "array[4]")

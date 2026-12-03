@@ -109,8 +109,14 @@ M.PW_TLA_CLB = M.TLA_FLAT_IDLE + (M.TLA_TO - M.TLA_FLAT_IDLE) * (72 - 36) / (82 
 -- reverser works. It stays until 5 s after touchdown; 5 s also after the
 -- conditions end in the air (the CF6's idle select circuit, ATA70_80 p.211,
 -- estimate). Minimum idle otherwise.
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-09) the P&W (109; RR as P&W, no
+-- source): flaps past 20° (its flap switch, PW_PPM p.208-209), and the 5 s
+-- only after touchdown (the TMC discretes card's time delay on the ground
+-- side): in the air minimum idle as soon as the flaps are at 20° or less
+-- and the nacelle anti-ice is off. Before, the CF6's 23° and the 5 s in the
+-- air too.
 M.APPROACH_HOLD_S = 5
-M.LANDING_FLAPS_DEG = 23            -- trailing edge flaps past 23° (ATA70_80 p.211)
+M.LANDING_FLAPS_DEG = {GE = 23, PW = 20}   -- trailing edge flaps past this (CF6: ATA70_80 p.211; P&W: PW_PPM p.208-209)
 
 -- X-Plane's idle (sim/aircraft2/engine/high_idle_ratio) for the idle
 -- selected: one ratio for all engines (X-Plane takes the larger of it and
@@ -220,6 +226,17 @@ M.REDLINE = {GE = {n1 = 117.5, n2 = 112.5}, PW = {n1 = 111.4, n2 = 104}}
 -- (the rebuild's first version) 111.5 % on the upstream's 3,600 rpm scale,
 -- which a takeoff at FAOR on a 30 C day nearly reached (111.0 %, s432)
 M.REDLINE.RR = {n1 = 110.5, n2 = 1000}
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-12) the P&W's FMU overspeed
+-- solenoid, behind the limit loops: N1 past 117 % (4,215 rpm) or N2 past
+-- 110.4 % (10,922 rpm) for 0.5 s, in the normal and the alternate modes,
+-- and the fuel flow goes to the minimum flow stop (PW_PPM p.206-207;
+-- out.fmu_overspeed). Estimates: X-Plane's throttle at idle for the
+-- minimum flow stop, and the solenoid let go once both rotors are back
+-- under their trip points (the source gives no release). The ground
+-- shutdown test of the solenoids (p.206) is not modelled. Not the RR's (no
+-- source) nor the GE's. In the sim the P&W's N1 is the display's (capped
+-- at 111.5 %) and its N2 the display's from it or X-Plane's: a backstop
+M.FMU_OVERSPEED = {n1 = 117, n2 = 110.4, s = 0.5}
 M.RPM_MARGIN = 0.5                          -- %
 M.RPM_BAND = 2                              -- %
 -- (N19-ENG-05) PWN1: the P&W in its N1 mode, controlling N1 as the GE (its
@@ -1046,6 +1063,22 @@ function M.inputs()
     }
 end
 
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-13) the P&W EEC's sensors common to
+-- both channels (laminar/B747/engines/fail/eec_sensor): a Tt2, Pt2 or
+-- Pt4.95 failure reverts the EEC to the alternate mode by itself (PW_PPM
+-- p.220; for Pt4.95 the EEC synthesizes it from N1, Mach and Pt2), as
+-- fail/eec_altn does (the glue joins them into inp.fail_altn). Not built
+-- (no effect the crew sees while the ADCs and the other sensors are good,
+-- or no source for it): Pamb (the ADC's, else synthesized), Pb (from N2),
+-- the N1 and N2 dual failures (each synthesized from the other and Mach),
+-- the TRA dual failure (idle EPR or 1.00 on the ground: the air's not
+-- given), the programming plug (no start on the ground). The RR's and the
+-- GE's EECs are not in the source: no effect there
+function M.sensor_reverts(kind, rr, tt2, pt2, pt495)
+    if kind == "GE" or rr then return false end
+    return tt2 or pt2 or pt495
+end
+
 -- (N19-ENG-05) the P&W N1 mode's schedule: the N1 (%) for a lever angle
 -- (degrees, M.TLA_STOP forward) and the TAT (°C, as Tt2)
 function M.pw_altn_n1(tla, tat_c)
@@ -1128,7 +1161,23 @@ function M.new()
         soft_top = {},      -- (2026-11-04) the schedule an automatic reversion keeps
         soft_clb = {},      -- (2026-11-13, B2) and the CF6's line's CLIMB point
         n1_mode = {},       -- (N19-ENG-05) the P&W's N1 mode: nil, "lock" or "hard"
-        n1_delta = {}}      -- and its delta N1 (%)
+        n1_delta = {},      -- and its delta N1 (%)
+        os_t = {0, 0, 0, 0}}    -- (N19-ENG-12) seconds a rotor has been past its FMU trip point
+end
+
+-- (N19-ENG-12) the P&W's FMU overspeed solenoid (M.FMU_OVERSPEED)
+local function fmu_overspeed(s, inp, dt, out)
+    out.fmu_overspeed = {}
+    local pw = inp.type ~= "GE" and not inp.rr
+    local trip = M.FMU_OVERSPEED
+    for n = 1, 4 do
+        if pw and (inp.n1[n] > trip.n1 or inp.n2[n] > trip.n2) then
+            s.os_t[n] = s.os_t[n] + dt
+        else
+            s.os_t[n] = 0
+        end
+        out.fmu_overspeed[n] = s.os_t[n] >= trip.s
+    end
 end
 
 -- the gains for the pressure ratio delta (nil: KI_DELTA_REF's)
@@ -1220,13 +1269,17 @@ end
 -- the failure window's idle_min and idle_approach. X-Plane's idle is one
 -- for all engines: the faults give the messages only.
 local function idle_selection(s, inp, dt, out)
-    local con = inp.con and (inp.type == "GE" or inp.freighter)
-    local landing = inp.air and (inp.flaps_deg > M.LANDING_FLAPS_DEG or con)
+    local ge = inp.type == "GE"
+    local con = inp.con and (ge or inp.freighter)
+    local flaps = ge and M.LANDING_FLAPS_DEG.GE or M.LANDING_FLAPS_DEG.PW
+    local landing = inp.air and (inp.flaps_deg > flaps or con)
     out.approach, out.low_idle, out.idle_disagree = {}, {}, false
     for n = 1, 4 do
-        local want = landing or (inp.air and inp.nai[n]) or (inp.type == "GE" and inp.reverser[n])
+        local want = landing or (inp.air and inp.nai[n]) or (ge and inp.reverser[n])
         if want then
             s.approach[n], s.hold[n] = true, M.APPROACH_HOLD_S
+        elseif s.approach[n] and inp.air and not ge then
+            s.approach[n], s.hold[n] = false, 0      -- P&W: no delay in the air
         elseif s.approach[n] then
             s.hold[n] = s.hold[n] - dt
             if s.hold[n] <= 0 then s.approach[n], s.hold[n] = false, 0 end
@@ -1443,6 +1496,7 @@ function M.update(s, inp, dt)
     -- flight (FCOM p.899)
     out.controls_alert = degraded >= 3 and not inp.air
     overspeed(inp, out)
+    fmu_overspeed(s, inp, dt, out)
     idle_selection(s, inp, dt, out)
     return out
 end

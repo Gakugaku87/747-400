@@ -356,3 +356,17 @@ GAP ID 接頭辞：`COM`。2026-10-23 調査。コード・acf・obj は変更�
 
 - COMM（IAI の改造貨物機の配線図）：地上員の呼出は呼出パネルの GND 灯 60 秒・MAWEA の LO CHIME・ACP の FLT CALL、ACP の FLT の MIC で CALL とパネルの灯が消える、パネルの GND で前脚室のホーン 3 秒（地上だけ：推定）（p.7・p.12）。上部デッキの呼出は入る呼出 60 秒・こちらから 15 秒（p.8）。PA と service interphone は APU battery bus（p.5–6）。AMU の SELCAL 5 チャンネル・CVR 3 チャンネル（p.10–12）は今のノートと矛盾しない。
 
+## 14. N19-COM-01 呼出パネル（2026-12-04）
+
+- 貨物機の呼出パネル（後方の aisle stand：FCOM p.697–698、p.720。配線図 COMM p.7・p.8・p.12）を `B747.15.acp_model.lua`（純関数）と `B747.15.xt.acp.lua`（グルー）に足した。
+  - 入る呼出（GND＝前脚室、CARGO＝主デッキ貨物室、CREW REST L・R＝上部デッキの休憩室）：そのスイッチの灯が 60 秒（COMM p.8 の注 1、p.7 の 60 SEC）、全部の ACP の FLT CALL、チャイム（パネルの annunciation 出力から MAWEA の LO CHIME：COMM p.7・p.8）。シムには呼ぶ人がいないので、コマンド `laminar/B747/call_pnl/<grnd|cargo|crw_rst_L|crw_rst_R>/call_in` で立てる。U/D の灯は、入る呼出の線が無いので点かない。
+  - 同じところからの 2 度目の呼出は、チャイムがまた鳴り、灯の 60 秒が数え直しになる（推定：annunciation は呼出の入力から出る）。
+  - ACP の FLT CALL が消えるまで：貨物機 60 秒（FCOM p.720）、旅客機 30 秒（FCOM p.719、前のまま）。貨物機かどうかは `laminar/B747/freighter`。
+  - FLT の MIC（FLT の送信選択を押す、FLT を選んで R/T、INT）で FLT CALL と、AMU の FLT RESET から呼出パネルの CALL LT RESET IN（COMM p.12）でパネルの灯が消える。どの灯が消えるかは書かれていないので全部とした（推定）。
+  - GND スイッチ：`laminar/B747/call_pnl/grnd/call_switch` で前脚室のホーン 3 秒（FCOM p.698、COMM p.7 の GND CALL OUT 3 SEC）。地上の safety relay（R7321）を通るので地上だけ。`laminar/B747/call_pnl/grnd/horn` が鳴っている間 1（音はつないでいない）。3D のパネルには押せるスイッチが無い（COM-16）。U/D・CREW REST・CARGO を押したときの向こう側の動き（15 秒）は作らない。
+  - 電源：パネルは APU battery bus（COMM p.7 の C91094、p.8 の C91065）。電源が無ければ灯もホーンも無く、その間の呼出は残らない（推定）。
+  - 旅客機：地上員の呼出は FLT CALL とチャイムだけ（FCOM p.719）。旅客機の呼出パネル（FCOM p.695–696）は 3D に無く、貨物機のパネルの灯は点けない。CARGO・CREW REST の呼出は無視する。
+- チャイムの音：COMM では LO CHIME だが、`laminar/B747/comm/call_chime`（`.snd` では hi chime）をそのまま使う。LO の音に分けるのは `.snd` の変更が要るので残した。チャイムの抑止は §13 のまま。
+- 試験：`tests/com/acp_model_test.lua`（灯と FLT CALL の 60 秒・30 秒、2 度目の呼出、FLT の送信選択・R/T・INT で消える、旅客機、ホーン 3 秒）、`tests/com/acp_module_test.lua`（コマンドから灯・FLT CALL・チャイム、60 秒、INT で消える、APU battery bus が無いと残らない、ホーンは地上だけ、旅客機）。
+- X-Plane（統合の後に親が回した。2026-12-04、`s482_n19_status_call_panel` 55/0、P&W の貨物機・地上）：CARGO の呼出で `call_pnl/cargo/call_status` と 3 席の ACP の FLT CALL が点き、GND は点かない。35 秒の後も点いたまま（貨物機の 60 秒）で、60 秒で消える。CREW REST L の呼出の後、機長の ACP の PTT を INT（FLT のインターホン）にすると FLT CALL とパネルの灯が消える。GND スイッチでホーンの dataref が立ち、5 秒以内に消える。`s212_acp` 19/0。
+  - 気づいたこと（直していない）：3D の呼出パネルは `call_pnl/<局>/call_status` を使っていないので、灯は X-Plane の中では見えない（3D は対象外）。ホーンの音も `.snd` に無い。チャイムの LO と合わせて、PROGRESS.md の「利用者に確かめたいこと」の 2026-12-04 の 1。

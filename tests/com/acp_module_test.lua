@@ -146,6 +146,49 @@ T.equal(get(C .. "call_chime"), 1, "no engine in the range, X-Plane's throttle l
 rt:set(XTHR, 0, 0)
 rt:frame(1.1)
 
+-- (N19-COM-01) the freighter's call panel (FCOM p.697-698, p.720; COMM p.7,
+-- p.8, p.12): a call from the nose wheel well lights GND, the FLT CALL and
+-- the chime; both out after 60 s; the FLT microphone resets them; the GND
+-- switch's horn 3 s, on the ground only; the panel on the APU battery bus
+local P = "laminar/B747/call_pnl/"
+rt:set("laminar/B747/freighter", 1)
+cmd("laminar/B747/ap_L/vhf_L/xmt_sel_switch")
+rt:frame(1.1)
+cmd(P .. "grnd/call_in")
+T.check(get(P .. "grnd/call_status") == 1 and ap("L", "flt", "call_status") == 1 and ap("R", "flt", "call_status") == 1,
+    "freighter, a ground call: GND lit, the FLT CALL on every panel")
+T.equal(get(C .. "call_chime"), 1, "the chime")
+for _ = 1, 59 * 2 do rt:frame(0.5) end
+T.check(get(P .. "grnd/call_status") == 1 and ap("L", "flt", "call_status") == 1, "59 s: still lit (before, the FLT CALL out after 30 s)")
+for _ = 1, 4 do rt:frame(0.5) end
+T.check(get(P .. "grnd/call_status") == 0 and ap("L", "flt", "call_status") == 0, "61 s: out")
+cmd(P .. "cargo/call_in")
+cmd(P .. "crw_rst_L/call_in")
+T.check(get(P .. "cargo/call_status") == 1 and get(P .. "crw_rst_L/call_status") == 1, "CARGO and CREW REST L lit")
+cmd("laminar/B747/ap_L/ptt/sel_switch_dn")
+T.check(get(P .. "cargo/call_status") == 0 and get(P .. "crw_rst_L/call_status") == 0 and ap("L", "flt", "call_status") == 0,
+    "INT keyed: the FLT CALL and the panel's lights reset (COMM p.12)")
+rt:set("laminar/B747/electrical/bus/bat_apu", 0)
+cmd(P .. "cargo/call_in")
+rt:set("laminar/B747/electrical/bus/bat_apu", 1)
+rt:frame(1 / 30)
+T.check(get(P .. "cargo/call_status") == 0 and ap("L", "flt", "call_status") == 0, "no APU battery bus: the call lost")
+cmd(P .. "grnd/call_switch")
+T.equal(get(P .. "grnd/horn"), 1, "the GND switch on the ground: the horn")
+rt:frame(3.1)
+T.equal(get(P .. "grnd/horn"), 0, "the horn 3 s")
+rt:set("laminar/B747/gear/air_ground/pri_gnd", 0)
+cmd(P .. "grnd/call_switch")
+T.equal(get(P .. "grnd/horn"), 0, "in the air: no horn (the ground safety relay)")
+rt:set("laminar/B747/gear/air_ground/pri_gnd", 1)
+rt:frame(3.1)
+-- a passenger airplane: the ground call's FLT CALL only
+rt:set("laminar/B747/freighter", 0)
+cmd(P .. "grnd/call_in")
+T.check(get(P .. "grnd/call_status") == 0 and ap("L", "flt", "call_status") == 1, "passenger, a ground call: the FLT CALL, no GND light")
+cmd("laminar/B747/ap_L/ptt/sel_switch_dn")
+rt:frame(1.1)
+
 -- (7-1c) the panels' power: the Captain's audio on the main battery bus
 rt:set("laminar/B747/electrical/bus/bat_main", 0)
 rt:frame(1 / 30)
