@@ -844,3 +844,16 @@ CHR（3 回で開始・停止・リセット、グレアシールドの CLOCK �
 - しなかったこと（資料で決まらない：報告で問いにした）：
   - 570 の着陸フラップと VREF の表示（FCOM p.973：「30/140」）：文は「VREF が目盛の外のとき速度の表示の下に」、図（p.970・972 の 570）は 80 kt のとき速度テープの下の右に「30/140」。目盛の外のときだけか、選んでいる間いつもか、色、CRT での位置が決まらない。109 の目盛の外の VREF の数字も前から無い（DIFFERENCES.md の残り）。
   - 570 の PLI の「フラップ上げの低速」（FCOM p.975・977：405・570 は flaps not up に加えて at slow speeds with flaps up）：「低速」の境が資料に無い（`B747.60.minspeed_model.lua` の `show_pli` は 109 の形のまま）。
+
+## 51. 脚下げの最大速度の M.82（2026-12-04：GAP N19-DSP-01。worktree `D:/b747_n19_misc`）
+
+- 前の状態：PFD の最大速度（赤と黒の帯の下端、`laminar/B747/airspeed/Vmax`）の脚の分は、脚の出の割合で Vmo から 320 kt へ直線で下げるだけで、高さによらず 320 kt。M.82 は `airspeed/Mle` に値があるだけで使っていなかった。
+- 資料：
+  - FCOM p.429 (1.22.3)：脚のレバーの placard は EXTEND 270K-.82M、EXTENDED 320K-.82M、RETRACT 270K-.82M ALTN。
+  - FCOM p.969 (10.10.7)：最大速度は Vmo/Mmo、脚の placard、フラップの placard の最も低いもの。
+- 直したこと（`B747.60.xt.fltInst02.lua` の `B747_Vspeeds`）：脚の placard を「320 kt と、選んだ ADC の高度での M.82 の CAS（Vmo の M.92 と同じ `B747_mach_cas`、ISA）の低い方」にした。脚の出の割合で Vmo から下げる直線はそのまま（脚が動く間の値は資料に無い：前のまま）。
+  - M.82 の方が低くなるのは約 28,900 ft より上。FL300 で 312 kt、FL350 で 279 kt、FL400 で 249 kt（前はどれも 320 kt）。
+  - 脚の操作の限界（EXTEND・RETRACT 270K）は最大速度に入れない（前のまま。FCOM p.969 は「landing gear placard speed」とだけ書き、どちらかを書いていない。脚が下りて固定されてからの限界である EXTENDED を使う）。
+  - `Vmax` を読む AFDS・VNAV の速さの上限（`B747.70.xt.autopilot.lua`、`B747.68.xt.fms.lua`）と、最大機動速度の帯（`B747.60.xt.speedtape.lua` の `mi.vmax`）も同じ値になる。
+- 試験：`tests/displays/air_limits_adc_test.lua`（+11 件、19 件）。脚下げで 10,000・25,000・28,000 ft は 320 kt、30,000・35,000・40,000 ft は M.82 の CAS、X-Plane の高度計が 10,000 ft で凍り ADC が FL350 でも M.82、FL350 で脚が半分なら M.92 と M.82 の間、FL370 のフラップ 1 で M.82、20,000 ft のフラップ 20 で 230 kt、脚上げで M.92 に戻る。直す前のコードでは 6 件が落ちる。
+- X-Plane の確かめ（親）：脚下げの高い所の場面は今のシナリオに無い。FL300 より上の空中開始で、脚を下げて `laminar/B747/airspeed/Vmax`（FL350 で約 279 kt）と、PFD の赤と黒の帯の下端の写真。

@@ -59,6 +59,42 @@ for _, a in ipairs({30000, 37000, 39000}) do
 end
 set(20000, 20000, 0, 300, 0.7)
 T.near(rt:get("laminar/B747/airspeed/Vmo"), 365, 1e-6, "20,000 ft: Vmo 365 kt")
+-- (2026-12-04, N19-DSP-01) the gear placard 320 kt or M.82's CAS, the lower
+-- (FCOM p.429: EXTENDED 320K-.82M; p.969: the maximum speed is the lowest
+-- of Vmo/Mmo, the gear and the flap placards); before, 320 kt at any
+-- altitude. The selected ADC's altitude, as Vmo
+local function gear(ratio) rt:set("sim/flightmodel2/gear/deploy_ratio", 0, ratio) end
+gear(1)
+for _, a in ipairs({10000, 25000, 28000}) do
+    set(a, a, 0, 250, 0.6)
+    T.near(rt:get("laminar/B747/airspeed/Vmax"), 320, 1e-6,
+        string.format("%d ft, the gear down: Vmax 320 kt (M.82 is %.1f kt)", a, mach_cas(0.82, a)))
+end
+for _, a in ipairs({30000, 35000, 40000}) do
+    set(a, a, 0, 250, 0.75)
+    T.near(rt:get("laminar/B747/airspeed/Vmax"), mach_cas(0.82, a), 0.2,
+        string.format("%d ft, the gear down: Vmax M.82's CAS %.1f kt (before 320)", a, mach_cas(0.82, a)))
+end
+-- X-Plane's altimeter frozen at 10,000 ft, the ADC at FL350: the ADC's
+set(10000, 35000, 0, 250, 0.75)
+T.near(rt:get("laminar/B747/airspeed/Vmax"), mach_cas(0.82, 35000), 0.2,
+    "X-Plane's altimeter frozen at 10,000 ft, the ADC at FL350, the gear down: M.82's CAS")
+-- the gear half way at FL350: between Vmo (M.92) and M.82 (the gear's
+-- line as before); flaps 1 at FL370 with the gear down: the gear's the lower
+gear(0.5)
+set(35000, 35000, 0, 250, 0.75)
+T.near(rt:get("laminar/B747/airspeed/Vmax"), (mach_cas(0.92, 35000) + mach_cas(0.82, 35000)) / 2, 0.2,
+    "FL350, the gear half way: halfway between M.92's and M.82's CAS")
+gear(1)
+set(37000, 37000, 1, 250, 0.75)
+T.near(rt:get("laminar/B747/airspeed/Vmax"), mach_cas(0.82, 37000), 0.2,
+    string.format("FL370, flaps 1 (280 kt), the gear down: M.82's CAS %.1f kt", mach_cas(0.82, 37000)))
+-- 20,000 ft, flaps 20 and the gear down: the flap placard 230 kt
+set(20000, 20000, 20, 220, 0.5)
+T.near(rt:get("laminar/B747/airspeed/Vmax"), 230, 1e-6, "20,000 ft, flaps 20, the gear down: the flap placard 230 kt")
+gear(0)
+set(35000, 35000, 0, 250, 0.85)
+T.near(rt:get("laminar/B747/airspeed/Vmax"), mach_cas(0.92, 35000), 0.2, "FL350, the gear up: Vmo's M.92 again")
 -- the 10,000 ft callout on the ADC's altitude
 set(12000, 12000, 0, 250, 0.5)
 set(12000, 9600, 0, 250, 0.5)
