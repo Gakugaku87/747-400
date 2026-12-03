@@ -1,0 +1,72 @@
+{
+  "name": "s499_n19_fail_ignition_selection",
+  "description": "故障の窓の CONTINUOUS IGNITION SELECTION（N19-FAIL-01、notes/ATA-70-80.md §44）の X-Plane での確認。RJAA 34L の地上、P&W の旅客機（Northwest N663US）、4 発運転中。フラップ 5 で igniter が選ばれる（FCOM p.863-864、p.882-883）。フラップによる選択の故障（全エンジン）で igniter が切れ、P&W の ENG IGNITION（CON か TE フラップが UP でない、で igniter が点いていない：FCOM p.900。故障でもフラップは見えたまま、は推定）。NAI 1 ON でエンジン 1 は選ばれる。NAI 1 による選択の故障でエンジン 1 も切れる。CON ON で全部選ばれ、ENG IGNITION は消える（MMEL p.270 74-00-2：必要なら手で CON ON）",
+  "reload": true,
+  "livery": "Northwest N663US",
+  "flight": {
+    "runway_start": { "airport_id": "RJAA", "runway": "34L" },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weight": {
+      "payload_weight_in_kilograms": [ 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
+      "fueltank_weight_in_kilograms": [ 0, 13499.4, 29767.9, 29767.9, 13499.4, 0, 0, 0, 0 ]
+    },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "record_start" },
+    { "do": "sleep", "seconds": 10, "note": "読み込みの後" },
+    { "do": "set", "note": "パーキング・ブレーキ", "dref": "laminar/B747/flt_ctrls/parking_brake_ratio", "value": 1 },
+    { "do": "check", "note": "P&W", "dref": "laminar/B747/engines/type", "op": "==", "value": 0, "stop": true },
+    { "do": "check", "note": "CON IGNITION OFF", "dref": "laminar/B747/button_switch/position[44]", "op": "==", "value": 0, "stop": true },
+    { "do": "check", "note": "フラップ UP：igniter 1 は選ばれていない", "dref": "sim/cockpit2/engine/actuators/igniter_on[0]", "op": "==", "value": 0 },
+
+    { "do": "mark", "note": "フラップ 5" },
+    { "do": "cmd", "note": "フラップ 1", "name": "sim/flight_controls/flaps_down" },
+    { "do": "cmd", "note": "フラップ 5", "name": "sim/flight_controls/flaps_down" },
+    { "do": "wait", "note": "フラップが出る", "dref": "laminar/B747/cablecontrols/flap_ratio", "op": ">", "value": 0.01, "timeout": 30, "stop": true },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "check", "note": "TE フラップが UP でない：igniter が選ばれる（FCOM p.863）", "dref": "sim/cockpit2/engine/actuators/igniter_on[0]", "op": "==", "value": 1 },
+    { "do": "check", "note": "エンジン 4 も", "dref": "sim/cockpit2/engine/actuators/igniter_on[3]", "op": "==", "value": 1 },
+    { "do": "check", "note": "ENG IGNITION なし（advisory 109）", "dref": "laminar/B747/CAS/advisory_status[109]", "op": "==", "value": 0 },
+
+    { "do": "mark", "note": "フラップによる選択の故障" },
+    { "do": "set", "note": "故障の窓の BY THE FLAPS (ALL ENGINES)", "dref": "laminar/B747/engines/fail/ign_flaps", "value": 1 },
+    { "do": "wait", "note": "igniter 1 が切れる", "dref": "sim/cockpit2/engine/actuators/igniter_on[0]", "op": "==", "value": 0, "timeout": 3 },
+    { "do": "check", "note": "エンジン 4 も切れる", "dref": "sim/cockpit2/engine/actuators/igniter_on[3]", "op": "==", "value": 0 },
+    { "do": "wait", "note": "P&W の ENG IGNITION（FCOM p.900）", "dref": "laminar/B747/CAS/advisory_status[109]", "op": "==", "value": 1, "timeout": 3 },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "cas", "note": "フラップによる選択の故障", "has": [ "ENG IGNITION" ] },
+    { "do": "switch", "note": "NAI 1 ON", "dref": "laminar/B747/button_switch/position[68]", "value": 1, "cmd": "laminar/B747/button_switch/anti_ice_nacelle_1" },
+    { "do": "wait", "note": "NAI 1 でエンジン 1 は選ばれる（FCOM p.625、p.631）", "dref": "sim/cockpit2/engine/actuators/igniter_on[0]", "op": "==", "value": 1, "timeout": 3 },
+    { "do": "check", "note": "エンジン 2 は切れたまま", "dref": "sim/cockpit2/engine/actuators/igniter_on[1]", "op": "==", "value": 0 },
+
+    { "do": "mark", "note": "NAI 1 による選択の故障" },
+    { "do": "set", "note": "故障の窓の BY NACELLE ANTI-ICE 1", "dref": "laminar/B747/engines/fail/ign_nai[0]", "value": 1 },
+    { "do": "wait", "note": "エンジン 1 も切れる", "dref": "sim/cockpit2/engine/actuators/igniter_on[0]", "op": "==", "value": 0, "timeout": 3 },
+    { "do": "switch", "note": "CON IGNITION ON（MMEL p.270：手で選ぶ）", "dref": "laminar/B747/button_switch/position[44]", "value": 1, "cmd": "laminar/B747/button_switch/start_ign_cont" },
+    { "do": "wait", "note": "CON で全部選ばれる", "dref": "sim/cockpit2/engine/actuators/igniter_on[0]", "op": "==", "value": 1, "timeout": 3 },
+    { "do": "check", "note": "エンジン 3 も", "dref": "sim/cockpit2/engine/actuators/igniter_on[2]", "op": "==", "value": 1 },
+    { "do": "wait", "note": "ENG IGNITION が消える", "dref": "laminar/B747/CAS/advisory_status[109]", "op": "==", "value": 0, "timeout": 3 },
+    { "do": "check", "note": "CON IGNITION ON の memo（memo 8）", "dref": "laminar/B747/CAS/memo_status[8]", "op": "==", "value": 1 },
+
+    { "do": "mark", "note": "直す" },
+    { "do": "set", "note": "フラップによる選択を直す", "dref": "laminar/B747/engines/fail/ign_flaps", "value": 0 },
+    { "do": "set", "note": "NAI 1 による選択を直す", "dref": "laminar/B747/engines/fail/ign_nai[0]", "value": 0 },
+    { "do": "switch", "note": "CON IGNITION OFF", "dref": "laminar/B747/button_switch/position[44]", "value": 0, "cmd": "laminar/B747/button_switch/start_ign_cont" },
+    { "do": "switch", "note": "NAI 1 OFF", "dref": "laminar/B747/button_switch/position[68]", "value": 0, "cmd": "laminar/B747/button_switch/anti_ice_nacelle_1" },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "check", "note": "フラップ 5 で igniter がまた選ばれる", "dref": "sim/cockpit2/engine/actuators/igniter_on[1]", "op": "==", "value": 1 },
+    { "do": "check", "note": "ENG IGNITION なし", "dref": "laminar/B747/CAS/advisory_status[109]", "op": "==", "value": 0 },
+    { "do": "cmd", "note": "フラップ 1", "name": "sim/flight_controls/flaps_up" },
+    { "do": "cmd", "note": "フラップ UP", "name": "sim/flight_controls/flaps_up" }
+  ]
+}
