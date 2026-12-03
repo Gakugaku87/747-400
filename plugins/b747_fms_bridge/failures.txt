@@ -66,6 +66,18 @@ F laminar/B747/air/fail/relief_open[1] on LOWER RELIEF VALVE STUCK OPEN
 G HUMIDIFIER
 F laminar/B747/air/fail/humidifier on FLIGHT DECK HUMIDIFIER (P&W, RR)
 
+C 22 AUTO FLIGHT
+G FLIGHT CONTROL COMPUTERS
+F laminar/B747/autopilot/fail/fcc[0] on FCC L
+F laminar/B747/autopilot/fail/fcc[1] on FCC C
+F laminar/B747/autopilot/fail/fcc[2] on FCC R
+G AUTOPILOT SERVOS (F/D STAYS)
+F laminar/B747/autopilot/fail/servo[0] on FCC SERVO L
+F laminar/B747/autopilot/fail/servo[1] on FCC SERVO C
+F laminar/B747/autopilot/fail/servo[2] on FCC SERVO R
+G TO/GA
+F laminar/B747/autopilot/fail/toga_switches on TO/GA SWITCHES (BOTH)
+
 C 24 ELECTRICAL
 G GENERATORS
 F laminar/B747/electrical/fail/gen[0] on GENERATOR 1

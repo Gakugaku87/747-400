@@ -156,6 +156,8 @@
 --    removes the multi-channel arms (p.316, p.320, p.322: all three: an
 --    estimate). Before the captures X-Plane's ILS signal is missing out of
 --    range, which is no failure (the FCC's NCD), so the arms wait for them.
+--    (N19-FAIL-01) The failure window's FCC and FCC SERVO make their
+--    channel invalid (ATA22 p.382, p.384; MMEL p.58).
 --  - The autoland capability's EICAS message (step 5b; ATA22 p.373-374,
 --    p.384-386; FCOM p.662, p.677): one failure of a kind NO LAND 3, two
 --    NO AUTOLAND, a caution when it comes with LAND 3 or 2 shown, else an
@@ -315,10 +317,20 @@ end
 -- nil: its servos' hydraulic pressure (`inp.hyd`), its FCC's power
 -- (`inp.fcc`, {L, C, R}: AC and DC), the MCP (`inp.mcp`), two of the inner
 -- loop sensors of each kind (`inp.iru`: the IRUs' attitude, `inp.adc`: how
--- many are valid). An input left out counts as valid
+-- many are valid). An input left out counts as valid.
+-- (N19-FAIL-01, the failure window) its FCC failed (`inp.fcc_fail`, {L, C,
+-- R} true failed: ATA22 p.382, an FCC fault disengages the A/P) or its
+-- servos (`inp.servo_fail`: the FCC SERVO circuit breaker open, the A/P
+-- only, the F/Ds go on: MMEL p.58 (22-1)); either is one failure of the
+-- autoland's kind "FCC, servo, or servo loop" (ATA22 p.384: the channels
+-- valid in M.capability). The FCC's other outputs (its F/D when the FLT DIR
+-- source selects it, the MCP's source: ATA22 p.238, p.369) are not built:
+-- the F/Ds are one for both PFDs
 local function invalid(ch, inp)
     if ((inp.hyd or {})[M.HYD[ch]] or 0) < M.HYD_MIN then return "hydraulics" end
     if inp.fcc and not inp.fcc[ch] then return "FCC power" end
+    if inp.fcc_fail and inp.fcc_fail[ch] then return "FCC" end
+    if inp.servo_fail and inp.servo_fail[ch] then return "servo" end
     if inp.mcp == false then return "MCP" end
     if (inp.iru or 3) < M.SENSORS_MIN then return "IRUs" end
     if (inp.adc or 3) < M.SENSORS_MIN then return "ADCs" end
