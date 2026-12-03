@@ -67,6 +67,9 @@ B747_duct_pressure_R                = deferred_dataref("laminar/B747/air/duct_pr
 --B747DR_engine4psi    = deferred_dataref("laminar/B747/air/engine4/bleed_air_psi", "number")
 simDR_startup_running           = find_dataref("sim/operation/prefs/startup_running")
 simDRTime=find_dataref("sim/time/total_running_time_sec")
+-- the dynamic pressure (Pa) for the spoilers' blowdown (GAP N19-FCTL-02:
+-- B747.19.surface_model.lua)
+simDR_hyd_q                     = find_dataref("sim/flightmodel/misc/Qstatic")
 -- (2026-11-24, the 2026-11-23 review's PNL-8 = SYS-4) the fluid's
 -- temperature on the fuel's (the fuel model's, laminar/B747/fuel/
 -- temperature: the TAT followed slowly, whole degrees): the systems are
@@ -339,6 +342,7 @@ function B747_rescale(in1, out1, in2, out2, x)
 end
 dofile("pid.lua")
 dofile("B747.19.lateral_model.lua")
+dofile("B747.19.surface_model.lua")
 dofile("B747.19.xt.hydraulics_override.lua")
 -- the flight control shutoff switches (commands; the 3D has none)
 for n = 1, 4 do
