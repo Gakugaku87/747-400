@@ -32,6 +32,9 @@ B747DR_fms_vref30=deferred_dataref("laminar/B747/fms/vref30", "number")
 B747DR_fms_fail=deferred_dataref("laminar/B747/fms/fail", "array[2]")
 B747DR_fms_fmc_ok=deferred_dataref("laminar/B747/fms/fmc_ok", "array[2]")
 B747DR_fms_cdu_link=deferred_dataref("laminar/B747/fms/cdu_link", "array[3]")
+-- (N19-FAIL-01, the failure window) a CDU failed, 1: [0] L, [1] C, [2] R
+-- (ATA34_2 p.696: a CDU's test failure blanks its screen; B744.createfms.lua)
+B747DR_fms_cdu_fail=deferred_dataref("laminar/B747/fms/cdu_fail", "array[3]")
 -- (2026-11-05) the PAX/CARGO page's load for the sim's weight and balance window (b747_fms_bridge wb_window.c; B744.fms.pages.lua B747_fms_wb_update): passengers in zones A-E (a freighter's main deck freight, kg), cargo FWD, AFT, BULK (kg), kg a passenger, 1 a freighter
 B747DR_wb_load_zones=deferred_dataref("laminar/B747/wb/load_zones", "array[5]")
 B747DR_wb_load_cargo=deferred_dataref("laminar/B747/wb/load_cargo", "array[3]")

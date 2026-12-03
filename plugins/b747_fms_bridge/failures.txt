@@ -566,6 +566,9 @@ F laminar/B747/wxr/fail[2] on WEATHER RADAR CALIBRATION (WEAK)
 G FLIGHT MANAGEMENT
 F laminar/B747/fms/fail[0] on FMC LEFT
 F laminar/B747/fms/fail[1] on FMC RIGHT
+F laminar/B747/fms/cdu_fail[0] on CDU L
+F laminar/B747/fms/cdu_fail[1] on CDU C
+F laminar/B747/fms/cdu_fail[2] on CDU R
 G ILS ANTENNA RELAYS (STUCK)
 F laminar/B747/ils/fail/loc_antenna[0] on LOC ANTENNA RELAY L
 F laminar/B747/ils/fail/loc_antenna[1] on LOC ANTENNA RELAY C
