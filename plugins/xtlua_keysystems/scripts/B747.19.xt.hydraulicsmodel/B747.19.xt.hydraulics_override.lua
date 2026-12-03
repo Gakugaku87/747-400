@@ -90,7 +90,17 @@ local FCSOV_TAIL = {rud_lwr = true, rud_upr = true, elev_l_in = true, elev_r_in 
 local fcsov_src = {}
 for name, src in pairs(FCSOV_SRC) do fcsov_src[name] = {src[1], src[2], src[3], src[4]} end
 
-local function fcsov_move(shut, valve, n)
+-- (N19-FAIL-01, the failure window) a valve failed closed: closed at once
+-- whatever its switch (how fast: estimate), so VALVE CLOSED, >FLT CONT VLVS
+-- and its surfaces without that system as SHUT OFF (FCOM p.940, p.957);
+-- repaired, its motor takes it back to the switch's position as above
+B747DR_fcsov_fail_wing          = find_dataref("laminar/B747/flt_ctrls/fail/fcsov_wing")
+B747DR_fcsov_fail_tail          = find_dataref("laminar/B747/flt_ctrls/fail/fcsov_tail")
+local function fcsov_move(shut, valve, fail, n)
+    if fail[n - 1] > 0.5 then
+        if valve[n - 1] ~= 1 then valve[n - 1] = 1 end
+        return 1
+    end
     local target, pos = shut[n - 1], valve[n - 1]
     if pos ~= target and B747DR_hyd_elec_dc[n - 1] > 0.5 then
         local step = SIM_PERIOD / VALVE_S
@@ -103,8 +113,8 @@ end
 function B747_fcsov()
     local any = 0
     for n = 1, 4 do
-        local w = fcsov_move(B747DR_fcsov_wing_shut, B747DR_fcsov_wing_valve, n)
-        local t = fcsov_move(B747DR_fcsov_tail_shut, B747DR_fcsov_tail_valve, n)
+        local w = fcsov_move(B747DR_fcsov_wing_shut, B747DR_fcsov_wing_valve, B747DR_fcsov_fail_wing, n)
+        local t = fcsov_move(B747DR_fcsov_tail_shut, B747DR_fcsov_tail_valve, B747DR_fcsov_fail_tail, n)
         if w < 0.5 then wing_ok[n] = 1 else wing_ok[n] = 0 end
         if t < 0.5 then tail_ok[n] = 1 else tail_ok[n] = 0 end
         if w > 0 or t > 0 then any = 1 end

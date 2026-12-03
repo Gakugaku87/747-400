@@ -259,6 +259,15 @@ F laminar/B747/flt_ctrls/fail/greenband_switch 2 NOSE GEAR PRESS SWITCH READS AF
 G STALL WARNING
 F laminar/B747/warning/fail/stick_shaker[0] on STICK SHAKER L
 F laminar/B747/warning/fail/stick_shaker[1] on STICK SHAKER R
+G FLT CONTROL HYD VALVES (FAIL CLOSED)
+F laminar/B747/flt_ctrls/fail/fcsov_wing[0] on FLT CONTROL VALVE WING 1
+F laminar/B747/flt_ctrls/fail/fcsov_wing[1] on FLT CONTROL VALVE WING 2
+F laminar/B747/flt_ctrls/fail/fcsov_wing[2] on FLT CONTROL VALVE WING 3
+F laminar/B747/flt_ctrls/fail/fcsov_wing[3] on FLT CONTROL VALVE WING 4
+F laminar/B747/flt_ctrls/fail/fcsov_tail[0] on FLT CONTROL VALVE TAIL 1
+F laminar/B747/flt_ctrls/fail/fcsov_tail[1] on FLT CONTROL VALVE TAIL 2
+F laminar/B747/flt_ctrls/fail/fcsov_tail[2] on FLT CONTROL VALVE TAIL 3
+F laminar/B747/flt_ctrls/fail/fcsov_tail[3] on FLT CONTROL VALVE TAIL 4
 
 C 28 FUEL
 G MAIN TANK PUMPS
