@@ -515,7 +515,7 @@ F laminar/B747/gear/fail/autobrake on AUTOBRAKES
 F laminar/B747/gear/fail/park_valve on PARKING BRAKE VALVE (STUCK)
 F laminar/B747/gear/fail/btms on BRAKE TEMP MONITORING
 F laminar/B747/gear/fail/tpis on TIRE PRESSURE INDICATION
-F laminar/B747/gear/fail/pedal_steering on RUDDER PEDAL STEERING
+F laminar/B747/gear/fail/pedal_steering on PEDAL STRG ACTUATOR (ONE)
 F laminar/B747/gear/fail/body_steering on BODY GEAR STEERING
 G TIRES
 F sim/operation/failures/rel_tire1 xp NOSE GEAR TIRE BURST
@@ -525,6 +525,7 @@ F sim/operation/failures/rel_tire5 xp LEFT WING GEAR TIRE BURST
 F sim/operation/failures/rel_tire4 xp RIGHT WING GEAR TIRE BURST
 G GEAR LEVER AND PEDAL STEERING
 F laminar/B747/gear/fail/lever_lock on GEAR LEVER LOCK (STAYS LOCKED)
+F laminar/B747/gear/fail/pedal_steering_inop on RUDDER PEDAL STEERING (INOPERATIVE)
 
 C 34 NAVIGATION
 G AIR DATA AND INERTIAL

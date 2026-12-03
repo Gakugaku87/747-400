@@ -64,6 +64,7 @@ function M.inputs()
         -- failures (no X-Plane equivalents)
         fail_pedal = false,         -- a pedal steering interconnect actuator
         fail_body = false,          -- a body gear steering actuator unlocked
+        fail_pedal_inop = false,    -- (N19-FAIL-01) the rudder pedal steering inoperative
     }
 end
 
@@ -85,13 +86,22 @@ function M.update(s, inp, dt)
     if not inp.ng_compressed then
         target = 0
     elseif power then
+        -- (N19-FAIL-01, the failure window) the rudder pedal steering
+        -- inoperative: neither interconnect actuator engages the mechanism
+        -- (ATA29_32 p.578, p.580: either one engages it), so the pedals do
+        -- not steer; the tillers do (their own input to the steering
+        -- cables: p.578). MMEL p.194 (32-51-1): the rudder pedal nose wheel
+        -- steering may be inoperative. The pedals as the tiller (not the
+        -- aircraft) keep the tiller's share only, none from 30 kt (estimate)
+        local pedal_deg = inp.fail_pedal_inop and 0 or M.PEDAL_DEG
         if math.abs(inp.tiller) > M.TILLER_DEADBAND then
             target = clamp(inp.tiller, -1, 1) * M.TILLER_DEG
         elseif inp.pedal_tiller and not inp.tiller_avail then
             local f = clamp((M.PT_PEDAL_KT - inp.iru_kt) / (M.PT_PEDAL_KT - M.PT_FULL_KT), 0, 1)
-            target = clamp(inp.pedal, -1, 1) * (M.PEDAL_DEG + (M.TILLER_DEG - M.PEDAL_DEG) * f)
+            local tiller_share = inp.fail_pedal_inop and M.TILLER_DEG * f or (M.TILLER_DEG - M.PEDAL_DEG) * f
+            target = clamp(inp.pedal, -1, 1) * (pedal_deg + tiller_share)
         else
-            target = clamp(inp.pedal, -1, 1) * M.PEDAL_DEG
+            target = clamp(inp.pedal, -1, 1) * pedal_deg
         end
     end
     s.nose = toward(s.nose, target, M.NOSE_RATE * dt)
@@ -131,7 +141,9 @@ function M.update(s, inp, dt)
     out.body[1], out.body[2] = s.body[1], s.body[2]
     out.armed, out.commanded, out.unlocked = s.armed, commanded, unlocked
     out.body_gear_strg = s.unlocked_t >= M.UNLOCKED_S
-    out.pedal_steering = inp.fail_pedal
+    -- (N19-FAIL-01) also with the pedal steering inoperative: the actuators
+    -- failing to engage pedal steering (p.600)
+    out.pedal_steering = inp.fail_pedal or inp.fail_pedal_inop
     return out
 end
 
