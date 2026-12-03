@@ -2385,7 +2385,8 @@ function B747_fms_vnav_dd() return vnavState.dd ~= nil end
 -- p.568, p.623)
 function B747_fms_spd_int() return B747DR_fms_spd_int == 1 end
 -- (step 9e2) on approach (FCOM p.1261): a published approach's first point
--- passed in the air (the VFR approach's: not made); END OF DES (p.1391):
+-- passed in the air (since 2026-12-01 a VFR approach's too: its legs are an
+-- "APPR" procedure, notes/ATA-34-61-FMC.md §197); END OF DES (p.1391):
 -- the E/D's point passed, kept until a new E/D is ahead or the airplane is
 -- on the ground; on approach ends with it. (step 9e3) A missed approach
 -- ends both: that approach's legs no longer count (FCOM p.1261)

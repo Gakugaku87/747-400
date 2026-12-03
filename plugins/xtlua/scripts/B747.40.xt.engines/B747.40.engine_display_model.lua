@@ -22,9 +22,13 @@ B747_engine_display_model = M
 
 -- EGT limits, °C (FCOM p.837-838): the start limit (red line while it is
 -- shown), the continuous limit (the amber band) and the takeoff limit (the
--- red line). CF6-80C2: ATA70_80 p.395. PW4056 and RB211: no source, the
--- previous code's values (the PW start and takeoff limits are also the start
--- model's).
+-- red line). CF6-80C2: ATA70_80 p.395. PW4056: the takeoff and continuous
+-- limits TCDS_PW4000 p.3 (its PW4056 column, which has no ground start
+-- limit), the start limit PW_PPM p.474's start redline (its redline is 650:
+-- N19-ENG-21, the user's call). RB211-524G/H: TCDS_RB211 p.16 (below 50 %
+-- speed, takeoff, maximum continuous). The values are the previous code's,
+-- their sources found on 2026-11-19 (notes/ATA-70-80.md §24); the PW start
+-- and takeoff limits are also the start model's.
 M.EGT = {
     GE = {start = 750, amber = 925, red = 960},
     PW = {start = 535, amber = 629, red = 654},
