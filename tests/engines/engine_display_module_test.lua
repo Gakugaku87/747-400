@@ -145,9 +145,17 @@ T.equal(rt:get(ENG .. "N2/box_red", 1), 1, "CANC: N2 still red, its box stays re
 rt:set(CAS .. "rcl_count", rt:get(CAS .. "rcl_count") + 1)
 frames(0.2)
 T.equal(rt:get(ENG .. "N1/box_red", 0), 1, "RCL: the stored N1 exceedance red again")
+-- (2026-12-04, N19-ENG-14) the P&W's N1 more than 5 s above its red line
+-- stays red (PW_PPM p.470)
+rt:set(ENG .. "display_N1", 0, 112)
+frames(6)
+rt:set(ENG .. "display_N1", 0, 90)
+frames(0.5)
+T.equal(rt:get(ENG .. "N1/red_on", 0), 1, "P&W N1 6 s at 112 %, back to 90 %: stays red")
 rt:callout("flight_start")
 frames(0.2)
 T.equal(rt:get(ENG .. "N1/box_red", 0), 0, "a new flight: white box")
+T.equal(rt:get(ENG .. "N1/red_on", 0), 0, "a new flight: the held N1 white")
 
 -- the panel's oil colours and vibration label: the CF6's oil pressure
 -- amber band, the oil quantity magenta, the source label code (0 BB, 1 N1,

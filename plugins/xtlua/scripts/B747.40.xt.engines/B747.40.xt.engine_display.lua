@@ -133,7 +133,8 @@ function B747_engine_display()
         put(B747DR_EGT_box_red, i, flag(xo.box_red.egt[n]))
         put(B747DR_N1_red_on, i, flag(xo.red.n1[n]))
         put(B747DR_N1_box_red, i, flag(xo.box_red.n1[n]))
-        put(B747DR_N2_red_on, i, flag(xo.red.n2[n]))       -- with the CF6's 20 s hold
+        -- N1 and N2 with their holds: the CF6's N2 20 s, the P&W's N1 and N2 5 s
+        put(B747DR_N2_red_on, i, flag(xo.red.n2[n]))
         put(B747DR_N2_box_red, i, flag(xo.box_red.n2[n]))
         put(B747DR_N3_red_on, i, flag(xo.red.n3[n]))
         put(B747DR_N3_box_red, i, flag(xo.box_red.n3[n]))
