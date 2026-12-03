@@ -256,6 +256,9 @@ F laminar/B747/flt_ctrls/fail/auto_speedbrake on AUTO SPEEDBRAKE ACTUATOR
 G STABILIZER GREENBAND
 F laminar/B747/flt_ctrls/fail/greenband_switch 1 NOSE GEAR PRESS SWITCH READS FWD CG
 F laminar/B747/flt_ctrls/fail/greenband_switch 2 NOSE GEAR PRESS SWITCH READS AFT CG
+G STALL WARNING
+F laminar/B747/warning/fail/stick_shaker[0] on STICK SHAKER L
+F laminar/B747/warning/fail/stick_shaker[1] on STICK SHAKER R
 
 C 28 FUEL
 G MAIN TANK PUMPS
