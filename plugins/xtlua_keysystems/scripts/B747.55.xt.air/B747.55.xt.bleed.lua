@@ -35,6 +35,10 @@ B747DR_bleed_fail_prv_open      = find_dataref("laminar/B747/air/fail/prv_open")
 B747DR_bleed_fail_start_open    = find_dataref("laminar/B747/air/fail/start_valve_open")
 B747DR_bleed_fail_start_closed  = find_dataref("laminar/B747/air/fail/start_valve_closed")
 B747DR_bleed_fail_apu_air       = find_dataref("laminar/B747/air/fail/apu_air")
+-- (2026-12-04, N19-FAIL-01) the isolation valves L, R and the APU bleed
+-- isolation valve stuck where they are (notes/ATA-36.md §14)
+B747DR_bleed_fail_isln          = find_dataref("laminar/B747/air/fail/isln")
+B747DR_bleed_fail_apu_isln      = find_dataref("laminar/B747/air/fail/apu_isln")
 -- a duct leak L, C, R (the fire module's failure: BLD DUCT LEAK)
 B747DR_bleed_fail_duct_leak     = find_dataref("laminar/B747/fire/fail/duct_leak")
 -- (2026-11-04; PNEU-07) the ground air cart (notes/ATA-36.md §11)
@@ -154,6 +158,9 @@ local function read_inputs(inp)
         f.start_open[n] = B747DR_bleed_fail_start_open[n - 1] > 0.5
         f.start_closed[n] = B747DR_bleed_fail_start_closed[n - 1] > 0.5
     end
+    f.isln[1] = B747DR_bleed_fail_isln[0] > 0.5
+    f.isln[2] = B747DR_bleed_fail_isln[1] > 0.5
+    f.apu_isln = B747DR_bleed_fail_apu_isln > 0.5
     for p = 1, 3 do inp.leak[p] = B747DR_bleed_fail_duct_leak[p - 1] > 0.5 end
     for p = 1, 3 do inp.pack_flow[p] = B747_pack_out.flow[p] end      -- the pack model, last frame
     inp.wai[1] = B747DR_bleed_wing_ai_valve_pos[0] > 0.5

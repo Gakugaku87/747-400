@@ -225,4 +225,55 @@ do
     out = run(s, inp, 2)
     T.check(out.eng[3].start_valve_open, "repaired: it opens on the command")
 end
+
+-- (2026-12-04, N19-FAIL-01) an isolation valve stuck where it is (MMEL
+-- p.229, 36-11-4; LH36 p.86): ISLN L stuck open, switched OFF: stays open,
+-- VALVE light, BLEED ISLN L after 10 s (ATA30_32_35_36 p.24); ISLN R
+-- stuck closed, switched ON: stays closed, BLEED ISLN R; repaired,
+-- each goes where its switch says and the messages go
+do
+    local s, inp = idle()
+    inp.fail.isln[1] = true
+    inp.isln_on[1] = false
+    local out = run(s, inp, 3)
+    T.check(out.isln_pos[1] == 1 and out.isln_light[1], "ISLN L stuck open, switched OFF: open, VALVE light")
+    T.check(not out.isln_alert[1], "ISLN L stuck: no BLEED ISLN L before 10 s")
+    out = run(s, inp, 8)
+    T.check(out.isln_alert[1] and not out.isln_alert[2], "ISLN L stuck: BLEED ISLN L after 10 s, not R")
+    inp.fail.isln[1] = false
+    out = run(s, inp, 3)
+    T.check(out.isln_pos[1] == 0 and not out.isln_light[1] and not out.isln_alert[1], "ISLN L repaired: closed, no light, no message")
+    inp.isln_on[2] = false
+    run(s, inp, 3)
+    inp.fail.isln[2] = true
+    inp.isln_on[2] = true
+    out = run(s, inp, 11)
+    T.check(out.isln_pos[2] == 0 and out.isln_light[2] and out.isln_alert[2], "ISLN R stuck closed, switched ON: closed, VALVE light, BLEED ISLN R")
+    inp.fail.isln[2] = false
+    out = run(s, inp, 3)
+    T.check(out.isln_pos[2] == 1 and not out.isln_alert[2], "ISLN R repaired: open, no message")
+end
+-- the APU bleed isolation valve stuck closed (MMEL p.230, 36-11-7): the APU
+-- running with its bleed ON, the engines stopped: the valve stays closed,
+-- APU VALVE light (FCOM p.576), >BLEED ISLN APU after 10 s (FCOM p.619), no
+-- APU air in the ducts; repaired, it opens. Stuck open: APU selector OFF,
+-- the valve stays open, the message again
+do
+    local s, inp = B.new(), B.inputs()
+    inp.fail.apu_isln = true
+    inp.apu_selector, inp.apu_n1 = 1, 100
+    local out = run(s, inp, 5)
+    T.check(out.apu_valve_cmd and out.apu_pos == 0 and out.apu_light, "APU isolation valve stuck closed: closed, VALVE light")
+    T.check(out.duct[2] < 1, "APU isolation valve stuck closed: no APU air in the centre duct")
+    T.check(not out.apu_alert, "APU isolation valve stuck: no >BLEED ISLN APU before 10 s")
+    out = run(s, inp, 8)
+    T.check(out.apu_alert, "APU isolation valve stuck closed: >BLEED ISLN APU after 10 s")
+    inp.fail.apu_isln = false
+    out = run(s, inp, 3)
+    T.check(out.apu_pos == 1 and not out.apu_light and not out.apu_alert and out.duct[2] > 25, "APU isolation valve repaired: open, the APU's air")
+    inp.fail.apu_isln = true
+    inp.apu_selector, inp.apu_n1 = 0, 0
+    out = run(s, inp, 11)
+    T.check(out.apu_pos == 1 and out.apu_light and out.apu_alert, "APU isolation valve stuck open, APU OFF: open, VALVE light, >BLEED ISLN APU")
+end
 T.done()

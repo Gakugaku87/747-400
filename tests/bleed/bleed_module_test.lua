@@ -177,6 +177,38 @@ T.equal(get(STATUS, 23), 0, "ISLN R as commanded again: STATUS gone")
 T.equal(get(STATUS, 20), 1, "DC bus 1 lost 20 s: STATUS BLEED ASCTU A")
 T.equal(get(STATUS, 21), 0, "DC bus 1 lost: no BLEED ASCTU B")
 
+-- (2026-12-04, N19-FAIL-01) the failure window's stuck isolation valves
+-- (laminar/B747/air/fail/isln[2], apu_isln) reach the model: ISLN L stuck
+-- open, switched OFF: open, VALVE light, BLEED ISLN L and its STATUS after
+-- 10 s; the APU bleed isolation valve stuck open, APU bleed switched OFF:
+-- open, APU VALVE light, >BLEED ISLN APU and STATUS BLEED ISLN APU
+rt:set(SW, 75, 1)
+frames(3)
+rt:set(AIR .. "fail/isln", 0, 1)
+rt:set(SW, 75, 0)
+frames(3)
+T.equal(get(AIR .. "isolation_valve_L_pos"), 1, "ISLN L stuck open, switched OFF: open")
+T.equal(get(AIR .. "light/isln_valve", 0), 1, "ISLN L stuck: VALVE light")
+frames(8)
+T.equal(get(ADVISORY, 35), 1, "ISLN L stuck: BLEED ISLN L")
+T.equal(get(STATUS, 22), 1, "ISLN L stuck: STATUS BLEED ISLN L")
+rt:set(AIR .. "fail/isln", 0, 0)
+rt:set(SW, 75, 1)
+frames(3)
+T.equal(get(ADVISORY, 35), 0, "ISLN L repaired, ON: no BLEED ISLN L")
+T.equal(get(AIR .. "apu/bleed_valve_pos"), 1, "APU bleed valve open")
+rt:set(AIR .. "fail/apu_isln", 1)
+rt:set(SW, 81, 0)
+frames(11)
+T.equal(get(AIR .. "apu/bleed_valve_pos"), 1, "APU isolation valve stuck open, APU bleed OFF: open")
+T.equal(get(AIR .. "light/apu_valve"), 1, "APU isolation valve stuck: APU VALVE light")
+T.equal(get(ADVISORY, 34), 1, "APU isolation valve stuck: >BLEED ISLN APU")
+T.equal(get(STATUS, 24), 1, "APU isolation valve stuck: STATUS BLEED ISLN APU")
+rt:set(AIR .. "fail/apu_isln", 0)
+rt:set(SW, 81, 1)
+frames(3)
+T.equal(get(ADVISORY, 34), 0, "APU isolation valve repaired: no >BLEED ISLN APU")
+
 -- (2026-11-04) the failures of engine 4 (laminar/B747/air/fail/*, index 3;
 -- notes/ATA-36.md §10), the engine at idle with its bleed ON. The HPSOV
 -- failed closed: BLEED HP ENG 4 (FCOM p.619)

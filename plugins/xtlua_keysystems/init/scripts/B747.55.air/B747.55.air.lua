@@ -158,6 +158,11 @@ B747DR_air_fail_apu_air             = deferred_dataref("laminar/B747/air/fail/ap
 -- (2026-11-04) a start valve failed open or closed (notes/ATA-36.md §12)
 B747DR_air_fail_start_open          = deferred_dataref("laminar/B747/air/fail/start_valve_open", "array[4]")
 B747DR_air_fail_start_closed        = deferred_dataref("laminar/B747/air/fail/start_valve_closed", "array[4]")
+-- (2026-12-04, N19-FAIL-01) the L and R isolation valves and the APU bleed
+-- isolation valve stuck where they are (the bleed model's inputs, for the
+-- failure window: docs/overhaul/notes/ATA-36.md §14)
+B747DR_air_fail_isln                = deferred_dataref("laminar/B747/air/fail/isln", "array[2]")
+B747DR_air_fail_apu_isln            = deferred_dataref("laminar/B747/air/fail/apu_isln", "number")
 -- (2026-11-04) the air conditioning failures (1 failed; the models' inputs,
 -- for the failure window: docs/overhaul/notes/ATA-21.md §10): a pack
 -- overheat (trips it), PTC A and B, the recirculation fans (1 upper right,
