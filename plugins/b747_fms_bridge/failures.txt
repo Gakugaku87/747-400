@@ -762,3 +762,8 @@ F laminar/B747/engines/fail/ign_nai[0] on BY NACELLE ANTI-ICE 1
 F laminar/B747/engines/fail/ign_nai[1] on BY NACELLE ANTI-ICE 2
 F laminar/B747/engines/fail/ign_nai[2] on BY NACELLE ANTI-ICE 3
 F laminar/B747/engines/fail/ign_nai[3] on BY NACELLE ANTI-ICE 4
+G REVERSE LEVER INTERLOCK (NOT RELEASED)
+F laminar/B747/engines/fail/rev_interlock[0] on ENGINE 1 (REVERSE IDLE ONLY)
+F laminar/B747/engines/fail/rev_interlock[1] on ENGINE 2 (REVERSE IDLE ONLY)
+F laminar/B747/engines/fail/rev_interlock[2] on ENGINE 3 (REVERSE IDLE ONLY)
+F laminar/B747/engines/fail/rev_interlock[3] on ENGINE 4 (REVERSE IDLE ONLY)

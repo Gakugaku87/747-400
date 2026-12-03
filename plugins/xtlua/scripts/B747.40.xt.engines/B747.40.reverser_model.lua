@@ -50,6 +50,18 @@ M.PRIMARY = {true, false, false, true}
 -- standby power inhibit (p.615: all AC buses off) is not modelled
 M.FAULT_S = {PW = 15, GE = 2}
 M.ADVISORY_KT = 80
+-- (2026-12-04, N19-FAIL-01) the reverse thrust lever's interlock (the
+-- actuator in the throttle quadrant: it holds the reverse lever at reverse
+-- idle until the reverser is nearly out, CF6 > 60 %; ATA70_80 p.444, p.454,
+-- p.456; P&W: PW_PPM p.580) failed not released, the failure window's:
+-- "the associated thrust reverser will operate at idle reverse only" (MMEL
+-- p.274, 78-34-1). The reverser still deploys; its reverse lever stops at
+-- reverse idle, as X-Plane's lever REV_IDLE (B747.40.xt.engines.lua's
+-- REV_IDLE). No message: the CF6's STATUS REV n INTERLOCK is the actuator
+-- not locking again (p.456, p.473), not this. All types (the MMEL's item is
+-- for all; RR as P&W)
+M.REV_IDLE = -0.01
+M.REV_FULL = -1
 -- an unpowered reverser stays where it is: deployed past this, else stowed
 -- (estimate)
 M.HELD_OUT = 0.5
@@ -70,15 +82,17 @@ function M.inputs()
         prv_closed = four(false),           -- (N19-ENG-25) the engine's PRV failed closed (the bleed failures)
         hpsov_closed = four(false),         -- and its HPSOV
         ias = 0,                            -- (N19-ENG-19) kt, the air data's
+        interlock_fail = four(false),       -- (N19-FAIL-01) the reverse lever's interlock not released
     }
 end
 
 function M.new()
     local s = {t = four(0)}
     -- message: the main EICAS's ENG n REVERSER (advisory); status: its
-    -- STATUS message (N19-ENG-19)
+    -- STATUS message (N19-ENG-19); lever_min: (N19-FAIL-01) the furthest
+    -- the reverse lever goes, X-Plane's throttle_jet_rev_ratio
     s.out = {reverse = four(false), powered = four(true), can_deploy = four(true), message = four(false),
-        status = four(false)}
+        status = four(false), lever_min = four(M.REV_FULL)}
     return s
 end
 
@@ -106,6 +120,7 @@ function M.update(s, inp, dt)
         local fault = s.t[n] >= fault_s
         out.status[n] = fault
         out.message[n] = fault and (ge or (ground and inp.ias < M.ADVISORY_KT))
+        if inp.interlock_fail[n] then out.lever_min[n] = M.REV_IDLE else out.lever_min[n] = M.REV_FULL end
     end
     return out
 end

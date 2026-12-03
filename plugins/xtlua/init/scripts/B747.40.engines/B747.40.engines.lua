@@ -110,6 +110,9 @@ B747DR_engine_fail_speed_card       = deferred_dataref("laminar/B747/engines/fai
 B747DR_engine_fail_autostart        = deferred_dataref("laminar/B747/engines/fail/autostart", "array[4]")
 B747DR_engine_fail_ign_flaps        = deferred_dataref("laminar/B747/engines/fail/ign_flaps", "number")
 B747DR_engine_fail_ign_nai          = deferred_dataref("laminar/B747/engines/fail/ign_nai", "array[4]")
+-- the reverse thrust lever's interlock not released: reverse idle only (the
+-- reverser model's input, notes/ATA-70-80.md §44)
+B747DR_engine_fail_rev_interlock    = deferred_dataref("laminar/B747/engines/fail/rev_interlock", "array[4]")
 B747DR_EGT_amber_on                 = deferred_dataref("laminar/B747/engines/EGT/amber_on", "array[4)")
 B747DR_EGT_white_on                 = deferred_dataref("laminar/B747/engines/EGT/white_on", "array[4)")
 B747DR_EGT_red_on                   = deferred_dataref("laminar/B747/engines/EGT/red_on", "array[4]")

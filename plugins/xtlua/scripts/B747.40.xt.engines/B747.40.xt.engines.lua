@@ -359,7 +359,7 @@ function B747_thrust_rev_hold_max_1_CMDhandler(phase, duration)
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[0] < 0.05 or fwd_closed[0]) then											-- AIRCRAFT IS ON THE GRUOND
 
 				if B747_reverser_can_deploy(0) then simDR_prop_mode[0] = 3 end  -- power and ground (B747.40.xt.reverser.lua)
-				if B747_reverser_can_deploy(0) then simDR_engine_throttle_jet[0] = B747_animate_value(simDR_engine_throttle_jet[0],-1,-1,1,1) end
+				if B747_reverser_can_deploy(0) then simDR_engine_throttle_jet[0] = B747_animate_value(simDR_engine_throttle_jet[0],B747_reverser_full(0),-1,1,1) end
 				B747_hold_rev_on_engine[0] = 1
 		else 
             simDR_engine_throttle_jet[0]=B747_animate_value(simDR_engine_throttle_jet[0],0,0,1,1)	
@@ -390,7 +390,7 @@ function B747_thrust_rev_hold_max_2_CMDhandler(phase, duration)
 
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[1] < 0.05 or fwd_closed[1]) then											-- AIRCRAFT IS ON THE GRUOND
 				if B747_reverser_can_deploy(1) then simDR_prop_mode[1] = 3 end
-				if B747_reverser_can_deploy(1) then simDR_engine_throttle_jet[1] = B747_animate_value(simDR_engine_throttle_jet[1],-1,-1,1,1) end
+				if B747_reverser_can_deploy(1) then simDR_engine_throttle_jet[1] = B747_animate_value(simDR_engine_throttle_jet[1],B747_reverser_full(1),-1,1,1) end
 				B747_hold_rev_on_engine[1] = 1
 		else 
             simDR_engine_throttle_jet[1]=B747_animate_value(simDR_engine_throttle_jet[1],0,0,1,1)	
@@ -420,7 +420,7 @@ function B747_thrust_rev_hold_max_3_CMDhandler(phase, duration)
 
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[2] < 0.05 or fwd_closed[2]) then											-- AIRCRAFT IS ON THE GRUOND
 				if B747_reverser_can_deploy(2) then simDR_prop_mode[2] = 3 end
-				if B747_reverser_can_deploy(2) then simDR_engine_throttle_jet[2] = B747_animate_value(simDR_engine_throttle_jet[2],-1,-1,1,1) end
+				if B747_reverser_can_deploy(2) then simDR_engine_throttle_jet[2] = B747_animate_value(simDR_engine_throttle_jet[2],B747_reverser_full(2),-1,1,1) end
 				B747_hold_rev_on_engine[2] = 1
 		else 
             simDR_engine_throttle_jet[2]=B747_animate_value(simDR_engine_throttle_jet[2],0,0,1,1)		
@@ -452,7 +452,7 @@ function B747_thrust_rev_hold_max_4_CMDhandler(phase, duration)
 
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[3] < 0.05 or fwd_closed[3]) then											-- AIRCRAFT IS ON THE GRUOND
 				if B747_reverser_can_deploy(3) then simDR_prop_mode[3] = 3 end
-				if B747_reverser_can_deploy(3) then simDR_engine_throttle_jet[3] = B747_animate_value(simDR_engine_throttle_jet[3],-1,-1,1,1) end
+				if B747_reverser_can_deploy(3) then simDR_engine_throttle_jet[3] = B747_animate_value(simDR_engine_throttle_jet[3],B747_reverser_full(3),-1,1,1) end
 				B747_hold_rev_on_engine[3] = 1
 		else 
             simDR_engine_throttle_jet[3]=B747_animate_value(simDR_engine_throttle_jet[3],0,0,1,1)		
@@ -523,7 +523,7 @@ function B747_thrust_rev_hold_max_all_CMDhandler(phase, duration)
 					local closed = fwd_closed[e] or simDR_engine_throttle_jet[e] <= 0.0
 					if closed and B747_reverser_can_deploy(e) then  -- power and ground (B747.40.xt.reverser.lua)
 						simDR_prop_mode[e] = 3
-						simDR_engine_throttle_jet[e] = -1
+						simDR_engine_throttle_jet[e] = B747_reverser_full(e)   -- full reverse, or reverse idle with the interlock failed (N19-FAIL-01)
 					end
 				end
 				B747_hold_rev_on_all = 1
