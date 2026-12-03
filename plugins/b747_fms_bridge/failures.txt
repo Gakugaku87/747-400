@@ -72,6 +72,8 @@ F laminar/B747/electrical/fail/gen[0] on GENERATOR 1
 F laminar/B747/electrical/fail/gen[1] on GENERATOR 2
 F laminar/B747/electrical/fail/gen[2] on GENERATOR 3
 F laminar/B747/electrical/fail/gen[3] on GENERATOR 4
+F laminar/B747/electrical/fail/apu_gen[0] on APU GENERATOR 1
+F laminar/B747/electrical/fail/apu_gen[1] on APU GENERATOR 2
 G IDG DRIVES
 F laminar/B747/electrical/fail/drive[0] on IDG DRIVE 1
 F laminar/B747/electrical/fail/drive[1] on IDG DRIVE 2
@@ -87,11 +89,19 @@ F laminar/B747/electrical/fail/bus[1] on AC BUS 2 FAULT
 F laminar/B747/electrical/fail/bus[2] on AC BUS 3 FAULT
 F laminar/B747/electrical/fail/bus[3] on AC BUS 4 FAULT
 F laminar/B747/electrical/fail/ssb on SPLIT SYSTEM BREAKER (OPEN)
+F laminar/B747/electrical/fail/btb_closed[0] on BUS TIE BREAKER 1 (CLOSED)
+F laminar/B747/electrical/fail/btb_closed[1] on BUS TIE BREAKER 2 (CLOSED)
+F laminar/B747/electrical/fail/btb_closed[2] on BUS TIE BREAKER 3 (CLOSED)
+F laminar/B747/electrical/fail/btb_closed[3] on BUS TIE BREAKER 4 (CLOSED)
 G DC
 F laminar/B747/electrical/fail/tru[0] on TRU 1
 F laminar/B747/electrical/fail/tru[1] on TRU 2
 F laminar/B747/electrical/fail/tru[2] on TRU 3
 F laminar/B747/electrical/fail/tru[3] on TRU 4
+F laminar/B747/electrical/fail/dcir_closed[0] on DC ISOLATION RELAY 1 (CLOSED)
+F laminar/B747/electrical/fail/dcir_closed[1] on DC ISOLATION RELAY 2 (CLOSED)
+F laminar/B747/electrical/fail/dcir_closed[2] on DC ISOLATION RELAY 3 (CLOSED)
+F laminar/B747/electrical/fail/dcir_closed[3] on DC ISOLATION RELAY 4 (CLOSED)
 F laminar/B747/electrical/fail/charger[0] on MAIN BATTERY CHARGER
 F laminar/B747/electrical/fail/charger[1] on APU BATTERY CHARGER
 

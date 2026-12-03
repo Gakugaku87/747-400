@@ -183,4 +183,119 @@ do
     T.check(out.ssb and out.ac[1] and not out.cas.ssb_open, "SSB back: the right side feeds the left")
 end
 
+-- (2026-12-04, N19-FAIL-01; notes §16) a BTB failed closed (MMEL p.85
+-- 22-1/22-2): the autoland isolation's configuration A cannot open it, so
+-- BCU 2 gives no BUS ISOLATED (ATA22 p.196; LH24 p.244) and the AFDS its
+-- NO LAND 3; the BCU keeps its configuration (estimate): the synoptic
+-- stays inhibited. BTB 4 (in no configuration) leaves the isolation alone.
+-- BUS TIE OFF does not open it: no ISLN light, no ELEC BUS ISLN. Cleared,
+-- it opens on the command
+do
+    local s, inp = flying()
+    inp.fail.btb_closed[2] = true
+    local out = run(s, inp, 0.5)
+    T.check(out.btb[2] and not out.cas.bus_isln[2], "BTB 2 failed closed: closed as normal, no message")
+    inp.autoland_req, inp.ra = true, 1000
+    out = run(s, inp, 0.5)
+    T.check(out.btb[2] and not out.btb[1] and not out.btb[3], "the isolation: BTB 1 and 3 open, BTB 2 stays closed")
+    T.check(not out.dcir[1] and not out.dcir[2] and not out.dcir[3], "the DCIRs 1-3 open")
+    T.check(not out.bus_isolated, "BTB 2 closed: no BUS ISOLATED (ATA22 p.196; MMEL p.85)")
+    T.check(out.synoptic_inhibit, "the BCU keeps configuration A (estimate): the synoptic inhibited")
+    out = run(s, inp, 5)
+    T.check(not out.bus_isolated, "still no BUS ISOLATED 5 s on")
+    inp.autoland_req = false
+    out = run(s, inp, 0.5)
+    T.check(out.btb[1] and out.btb[3] and out.dcir[2] and not out.synoptic_inhibit, "the request ended: closed again")
+    inp.bus_tie[2] = false
+    out = run(s, inp, 0.5)
+    T.check(out.btb[2] and not out.lights.isln[2] and not out.cas.bus_isln[2],
+        "BUS TIE 2 OFF: BTB 2 stays closed, no ISLN 2 light, no ELEC BUS ISLN 2")
+    inp.fail.btb_closed[2] = false
+    out = run(s, inp, 0.5)
+    T.check(not out.btb[2] and out.lights.isln[2] and out.cas.bus_isln[2], "the failure cleared: BTB 2 opens, ISLN 2")
+    inp.bus_tie[2] = true
+    out = run(s, inp, 0.5)
+    T.check(out.btb[2] and not out.lights.isln[2], "BUS TIE 2 AUTO: closed")
+
+    s, inp = flying()
+    inp.fail.btb_closed[4] = true
+    inp.autoland_req, inp.ra = true, 1000
+    out = run(s, inp, 0.5)
+    T.check(out.btb[4] and not out.btb[1] and out.bus_isolated, "BTB 4 failed closed: configuration A isolated as normal")
+end
+
+-- a DCIR failed closed (MMEL p.86 32-1/32-2): DCIR 3 stays closed under the
+-- isolation, no BUS ISOLATED; BUS TIE 3 OFF opens the BTB but not the DCIR
+do
+    local s, inp = flying()
+    inp.fail.dcir_closed[3] = true
+    inp.autoland_req, inp.ra = true, 1000
+    local out = run(s, inp, 0.5)
+    T.check(out.dcir[3] and not out.dcir[1] and not out.btb[3], "DCIR 3 failed closed: stays closed, BTB 3 opens")
+    T.check(not out.bus_isolated, "DCIR 3 closed: no BUS ISOLATED (ATA22 p.196; MMEL p.86)")
+    inp.autoland_req = false
+    run(s, inp, 0.5)
+    inp.bus_tie[3] = false
+    out = run(s, inp, 0.5)
+    T.check(not out.btb[3] and out.dcir[3], "BUS TIE 3 OFF: BTB 3 opens, DCIR 3 stays closed")
+    inp.fail.dcir_closed[3] = false
+    out = run(s, inp, 0.5)
+    T.check(not out.dcir[3], "the failure cleared: DCIR 3 opens")
+    inp.bus_tie[3] = true
+    inp.fail.dcir_closed[1] = true
+    inp.autoland_req = true
+    out = run(s, inp, 0.5)
+    T.check(not out.bus_isolated and out.dcir[1], "DCIR 1 failed closed: no BUS ISOLATED")
+    inp.fail.dcir_closed[1] = false
+    out = run(s, inp, 0.5)
+    T.check(not out.dcir[1] and out.bus_isolated, "cleared under the request: DCIR 1 opens on the BCU's command, BUS ISOLATED")
+end
+
+-- an APU generator failed (MMEL p.85 21-2; LH24 p.144-148; FCOM p.783,
+-- p.797): no power ready, so its AVAIL light stays out and its request is
+-- refused; failed while on, its APB trips, the request is cleared and the
+-- SSB closes for the other APU generator; APU generator 1 also feeds the
+-- ground handling bus (FCOM p.799)
+do
+    local function step_run(s, inp, seconds)
+        local out
+        for _ = 1, math.floor(seconds * 30 + 0.5) do
+            out = E.update(s, inp, 1 / 30)
+            for k = 1, 2 do
+                if out.clear_apu[k] then inp.apu_request[k] = false end
+            end
+        end
+        return out
+    end
+    local s, inp = E.new(), E.inputs()
+    inp.battery = true
+    inp.utility = {true, true}
+    inp.apu_n1 = 100
+    inp.fail.apu_gen[1] = true
+    local out = step_run(s, inp, 1)
+    T.check(not out.lights.apu_avail[1] and out.lights.apu_avail[2], "APU GEN 1 failed: AVAIL 1 out, AVAIL 2 on")
+    T.check(not out.ghb, "APU GEN 1 failed: no ground handling bus (FCOM p.799)")
+    inp.apu_request[1] = true
+    out = step_run(s, inp, 1)
+    T.check(not out.apb[1] and not inp.apu_request[1], "APU GEN 1 failed: the request refused")
+    T.check(not out.ac[1] and not out.ac[4], "APU GEN 1 failed: the AC buses dead")
+    inp.apu_request[2] = true
+    out = step_run(s, inp, 1)
+    T.check(out.apb[2] and out.ssb and out.ac[1] and out.ac[4], "APU GEN 2: APB 2 and the SSB closed, AC 1-4 on")
+    inp.fail.apu_gen[1] = false
+    out = step_run(s, inp, 1)
+    T.check(out.lights.apu_avail[1] and out.ghb, "APU GEN 1 back: AVAIL 1, ground handling bus")
+    inp.apu_request[1] = true
+    out = step_run(s, inp, 1)
+    T.check(out.apb[1] and out.apb[2] and not out.ssb, "both APU generators: the SSB opens (FCOM p.797)")
+    inp.fail.apu_gen[2] = true
+    out = step_run(s, inp, 0.5)
+    T.check(not out.apb[2] and not inp.apu_request[2], "APU GEN 2 failed on line: APB 2 trips, the request cleared (LH24 p.148)")
+    T.check(out.apb[1] and out.ssb and out.ac[3] and out.ac[4], "the SSB closes: APU GEN 1 feeds all (FCOM p.797)")
+    T.check(not out.lights.apu_avail[2] and not out.lights.apu_on[2], "APU GEN 2: AVAIL and ON out")
+    inp.fail.apu_gen[2] = false
+    out = step_run(s, inp, 0.5)
+    T.check(out.lights.apu_avail[2] and not out.apb[2], "APU GEN 2 back: AVAIL, the APB stays open until pushed")
+end
+
 T.done()

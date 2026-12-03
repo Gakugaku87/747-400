@@ -71,6 +71,11 @@ B747DR_elec_fail_tru            = find_dataref("laminar/B747/electrical/fail/tru
 B747DR_elec_fail_charger        = find_dataref("laminar/B747/electrical/fail/charger")
 B747DR_elec_fail_ssb            = find_dataref("laminar/B747/electrical/fail/ssb")
 B747DR_elec_fail_idg_valve      = find_dataref("laminar/B747/electrical/fail/idg_valve")
+-- (2026-12-04, N19-FAIL-01) BTB and DCIR failed closed, an APU generator
+-- (notes/ATA-24.md §16; the APU glue reads apu_gen too)
+B747DR_elec_fail_btb_closed     = find_dataref("laminar/B747/electrical/fail/btb_closed")
+B747DR_elec_fail_dcir_closed    = find_dataref("laminar/B747/electrical/fail/dcir_closed")
+B747DR_elec_fail_apu_gen        = find_dataref("laminar/B747/electrical/fail/apu_gen")
 
 local elec_state = E.new()
 local elec_inputs = E.inputs()
@@ -136,10 +141,14 @@ local function read_inputs(inp)
         f.bus[n] = B747DR_elec_fail_bus[n - 1] > 0.5
         f.drive[n] = B747DR_elec_fail_drive[n - 1] > 0.5
         f.tru[n] = B747DR_elec_fail_tru[n - 1] > 0.5
+        f.btb_closed[n] = B747DR_elec_fail_btb_closed[n - 1] > 0.5
+        f.dcir_closed[n] = B747DR_elec_fail_dcir_closed[n - 1] > 0.5
     end
     f.charger[1] = B747DR_elec_fail_charger[0] > 0.5
     f.charger[2] = B747DR_elec_fail_charger[1] > 0.5
     f.ssb = B747DR_elec_fail_ssb > 0.5
+    f.apu_gen[1] = B747DR_elec_fail_apu_gen[0] > 0.5
+    f.apu_gen[2] = B747DR_elec_fail_apu_gen[1] > 0.5
 end
 
 local function write_buses(out)

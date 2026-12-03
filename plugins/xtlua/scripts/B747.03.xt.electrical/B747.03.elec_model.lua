@@ -96,8 +96,12 @@ function M.inputs()
         -- load bus fault (the BTB latched open: p.102), the IDG drive (low
         -- oil pressure or high oil temperature: p.72-73), a TRU (p.184), the
         -- main and APU battery chargers (p.196), the SSB failed open
+        -- (2026-12-04, N19-FAIL-01) a BTB or DC isolation relay that fails
+        -- closed (MMEL p.85 22-1/22-2, p.86 32-1/32-2: "inoperative closed")
+        -- and an APU generator (MMEL p.85 21-2; notes §16)
         fail = {gen = flags(4, false), bus = flags(4, false), drive = flags(4, false),
-            tru = flags(4, false), charger = {false, false}, ssb = false},
+            tru = flags(4, false), charger = {false, false}, ssb = false,
+            btb_closed = flags(4, false), dcir_closed = flags(4, false), apu_gen = {false, false}},
     }
 end
 
@@ -340,6 +344,12 @@ function M.update(s, inp, dt)
         good[n] = gcr and speed[n]
     end
     local apu_ready = inp.apu_gen_ok and inp.apu_n1 > M.APU_READY_N1 and inp.on_ground   -- ground only, FCOM p.895
+    -- (2026-12-04, N19-FAIL-01) each APU generator's power ready: a failed
+    -- generator has none (its AGCU trips the GCR: LH24 p.144, p.146), so its
+    -- AVAIL light stays out (FCOM p.783), its APB will not close and trips
+    -- if closed (LH24 p.148), and the other APU generator, or the SSB, feeds
+    -- the side (FCOM p.796; MMEL p.85 21-2: dispatch with its APB open)
+    local apu_rdy = {apu_ready and not fail.apu_gen[1], apu_ready and not fail.apu_gen[2]}
     local ext_ok = {inp.ext_available[1] and true or false, inp.ext_available[2] and true or false}
 
     -- breakers -------------------------------------------------------------
@@ -354,8 +364,14 @@ function M.update(s, inp, dt)
         -- generator power fault trips the BTB and then the GCB, and the BTB
         -- recloses (the auto reclose, p.102; FCOM p.798): closed here.
         if fail.bus[n] then s.btb_fault[n] = true elseif not inp.bus_tie[n] then s.btb_fault[n] = false end
-        s.btb[n] = inp.bus_tie[n] and not iso_open.btb[n] and not s.btb_fault[n]   -- FCOM p.785, LH24 p.104
-        s.dcir[n] = inp.bus_tie[n] and not iso_open.dcir[n]         -- FCOM p.819
+        -- (2026-12-04, N19-FAIL-01) a BTB or DCIR failed closed stays closed
+        -- under an open command (BUS TIE OFF, the autoland isolation, a load
+        -- bus fault: MMEL p.85 22-1/22-2, p.86 32-1/32-2); one open when it
+        -- failed still closes on command
+        local btb_cmd = inp.bus_tie[n] and not iso_open.btb[n] and not s.btb_fault[n]   -- FCOM p.785, LH24 p.104
+        local dcir_cmd = inp.bus_tie[n] and not iso_open.dcir[n]    -- FCOM p.819
+        s.btb[n] = btb_cmd or (fail.btb_closed[n] and s.btb[n])
+        s.dcir[n] = dcir_cmd or (fail.dcir_closed[n] and s.dcir[n])
         if s.gcb[n] and not good[n] then s.gcb[n] = false end       -- GEN CONT OFF, underspeed, GCR trip
     end
     for k = 1, 2 do
@@ -363,9 +379,9 @@ function M.update(s, inp, dt)
             s.xpc[k] = false
             if not ext_ok[k] then out.clear_ext[k] = true end
         end
-        if s.apb[k] and not (apu_ready and inp.apu_request[k]) then
+        if s.apb[k] and not (apu_rdy[k] and inp.apu_request[k]) then
             s.apb[k] = false
-            if not apu_ready then out.clear_apu[k] = true end
+            if not apu_rdy[k] then out.clear_apu[k] = true end
         end
     end
 
@@ -402,9 +418,9 @@ function M.update(s, inp, dt)
             end
         end
         if inp.apu_request[k] and not s.apu_request_prev[k] and not s.apb[k] then
-            if apu_ready and not air_mode then
+            if apu_rdy[k] and not air_mode then
                 if s.xpc[k] then s.xpc[k] = false; out.clear_ext[k] = true end
-                connect(s, "apu", k, apu_ready, good, out)
+                connect(s, "apu", k, apu_rdy[3 - k], good, out)
             else
                 out.clear_apu[k] = true
             end
@@ -441,7 +457,7 @@ function M.update(s, inp, dt)
     -- ground service and ground handling (FCOM p.799, LH24 p.214-216). The
     -- ground service switch on the door 2L panel is not modelled: GSB from AC 1.
     local gsb = ac[1]
-    local ghb = inp.on_ground and not air_mode and (ext_ok[1] or apu_ready)
+    local ghb = inp.on_ground and not air_mode and (ext_ok[1] or apu_rdy[1])
 
     -- batteries, hot battery buses, battery buses (FCOM p.819-820; LH24
     -- p.155, p.182, p.192-196)
@@ -550,7 +566,19 @@ function M.update(s, inp, dt)
     -- p.192), and the isolation in effect: ISLN 1-3 out, no ELEC BUS ISLN 1-3,
     -- "ELECTRICAL SYNOPTIC INHIBITED FOR AUTOLAND" (FCOM p.789, p.802)
     local autoland = s.iso.config ~= nil
-    out.bus_isolated = autoland and not s.iso.hold
+    -- (2026-12-04, N19-FAIL-01) BCU 2 confirms only what it sees open (ATA22
+    -- p.196: it monitors BCU 1 to see that power is isolated; LH24 p.244:
+    -- the confirmation once isolated): a BTB or DCIR failed closed keeps
+    -- BUS ISOLATED out, so the AFDS gives NO LAND 3 after its 4 s (MMEL
+    -- p.85-86: no triple channel autoland with No. 1-3 closed). BCU 1 keeps
+    -- its configuration (estimate: the sources do not say it gives up)
+    local isolated = autoland and not s.iso.hold
+    if isolated then
+        for _, n in ipairs(M.ISO_OPEN[s.iso.config]) do
+            if s.btb[n] or s.dcir[n] then isolated = false end
+        end
+    end
+    out.bus_isolated = isolated
     out.synoptic_inhibit = autoland
 
     -- (2026-11-05 review 3) a side's utility buses unpowered for any
@@ -570,7 +598,7 @@ function M.update(s, inp, dt)
     for k = 1, 2 do
         lt.ext_avail[k] = ext_ok[k] and not s.xpc[k]
         lt.ext_on[k] = s.xpc[k]
-        lt.apu_avail[k] = apu_ready and not s.apb[k]
+        lt.apu_avail[k] = apu_rdy[k] and not s.apb[k]
         lt.apu_on[k] = s.apb[k]
         lt.util_off[k] = util_lost[k]
     end
