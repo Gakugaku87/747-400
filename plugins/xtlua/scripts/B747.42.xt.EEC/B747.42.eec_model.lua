@@ -1063,6 +1063,22 @@ function M.inputs()
     }
 end
 
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-13) the P&W EEC's sensors common to
+-- both channels (laminar/B747/engines/fail/eec_sensor): a Tt2, Pt2 or
+-- Pt4.95 failure reverts the EEC to the alternate mode by itself (PW_PPM
+-- p.220; for Pt4.95 the EEC synthesizes it from N1, Mach and Pt2), as
+-- fail/eec_altn does (the glue joins them into inp.fail_altn). Not built
+-- (no effect the crew sees while the ADCs and the other sensors are good,
+-- or no source for it): Pamb (the ADC's, else synthesized), Pb (from N2),
+-- the N1 and N2 dual failures (each synthesized from the other and Mach),
+-- the TRA dual failure (idle EPR or 1.00 on the ground: the air's not
+-- given), the programming plug (no start on the ground). The RR's and the
+-- GE's EECs are not in the source: no effect there
+function M.sensor_reverts(kind, rr, tt2, pt2, pt495)
+    if kind == "GE" or rr then return false end
+    return tt2 or pt2 or pt495
+end
+
 -- (N19-ENG-05) the P&W N1 mode's schedule: the N1 (%) for a lever angle
 -- (degrees, M.TLA_STOP forward) and the TAT (°C, as Tt2)
 function M.pw_altn_n1(tla, tat_c)

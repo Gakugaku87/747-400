@@ -21,6 +21,8 @@ B747DR_eec_CAS_caution          = find_dataref("laminar/B747/CAS/caution_status"
 -- (2026-11-04) the failures and the ALTN lights (notes/ATA-70-80.md §10)
 B747DR_eec_fail_altn_in         = find_dataref("laminar/B747/engines/fail/eec_altn")
 B747DR_eec_fail_fault_in        = find_dataref("laminar/B747/engines/fail/eec_fault")
+-- (2026-12-04, N19-ENG-13) the P&W EEC's sensors: 0-3 Tt2, 4-7 Pt2, 8-11 Pt4.95
+B747DR_eec_fail_sensor_in       = find_dataref("laminar/B747/engines/fail/eec_sensor")
 B747DR_eec_fail_idle_min_in     = find_dataref("laminar/B747/engines/fail/idle_min")
 B747DR_eec_fail_idle_app_in     = find_dataref("laminar/B747/engines/fail/idle_approach")
 B747DR_eec_altn_light_out       = find_dataref("laminar/B747/engines/eec/altn_light")
@@ -139,7 +141,10 @@ function B747_eec_update()
         inp.idle[n] = idle_command(inp.type)
         inp.reverser[n] = simDR_reverser_deploy_ratio[n - 1] > 0.01
         inp.altn[n] = B747DR_button_switch_position[6 + n] < 0.5    -- EEC MODE switches: [7]-[10]
+        -- (N19-ENG-13) a P&W EEC's Tt2, Pt2 or Pt4.95 failure reverts it too
         inp.fail_altn[n] = B747DR_eec_fail_altn_in[n - 1] > 0.5
+            or E.sensor_reverts(inp.type, rr, B747DR_eec_fail_sensor_in[n - 1] > 0.5,
+                B747DR_eec_fail_sensor_in[n + 3] > 0.5, B747DR_eec_fail_sensor_in[n + 7] > 0.5)
         inp.fault[n] = B747DR_eec_fail_fault_in[n - 1] > 0.5
         inp.idle_min[n] = B747DR_eec_fail_idle_min_in[n - 1] > 0.5
         inp.idle_approach[n] = B747DR_eec_fail_idle_app_in[n - 1] > 0.5

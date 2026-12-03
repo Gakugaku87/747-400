@@ -146,4 +146,21 @@ do
     T.check(not o.approach[2] and o.idle_disagree, "idle_approach 2: >IDLE DISAGREE with minimum idle selected")
 end
 
+-- (2026-12-04, N19-ENG-13) the P&W EEC's Tt2, Pt2, Pt4.95 failures revert it
+-- to the alternate mode (PW_PPM p.220); the RR's and the GE's: no source
+do
+    T.check(not E.sensor_reverts("PW", false, false, false, false), "P&W, no sensor failed: no reversion")
+    T.check(E.sensor_reverts("PW", false, true, false, false), "P&W, Tt2 failed: reverts")
+    T.check(E.sensor_reverts("PW", false, false, true, false), "P&W, Pt2 failed: reverts")
+    T.check(E.sensor_reverts("PW", false, false, false, true), "P&W, Pt4.95 failed: reverts")
+    T.check(not E.sensor_reverts("PW", true, true, true, true), "RR: no reversion (no source)")
+    T.check(not E.sensor_reverts("GE", false, true, true, true), "GE: no reversion (no source)")
+    -- as the glue joins it: the automatic reversion, the P&W's N1 mode
+    local st, i = cruise("PW")
+    i.fail_altn[3] = E.sensor_reverts("PW", false, false, true, false)
+    local o = E.update(st, i, DT)
+    T.check(o.altn[3] and o.n1_mode[3] and not o.altn[2], "P&W, Pt2 3 failed: EEC 3 in its N1 mode (alternate)")
+    T.check(o.at_disconnect, "the A/T disconnects")
+end
+
 T.done()
