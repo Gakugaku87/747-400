@@ -8,16 +8,26 @@
 -- ERASE> takes a latched one off (LH24 p.64-65); a new X-Plane flight
 -- empties the memory; not latchable messages go with their condition as
 -- before. The ERASE counter is read lagged, as from another plugin.
+-- (N19-CMC-02 stage 1) The CMC's record (B747.68.cmc_glue.lua, the FMS
+-- plugin's) runs in the same runtime, its update after each frame as the
+-- FMS's after_physics calls it: the page lists in the order stored.
 local T = dofile("tests/lib/check.lua")("status_nvm_module")
 local xtlua = dofile("tests/lib/xtlua.lua")
 
-local rt = xtlua.new{lagged = {"laminar/B747/CAS/status_erase_count"}}
+local rt = xtlua.new{lagged = {"laminar/B747/CAS/status_erase_count"},
+    types = {["sim/aircraft/view/acf_relative_path"] = "string"}}
 rt:load("plugins/xtlua/scripts/B747.87.xt.warning/B747.87.xt.warning.lua")
+local cmcg = rt:load("plugins/xtlua_keysystems/scripts/B747.68.xt.fms/B747.68.cmc_glue.lua")
+rt:set("sim/aircraft/view/acf_relative_path", "./747-400_custom.acf")
+rt:set("laminar/B747/gear/air_ground/pri_gnd", 1)
 rt:set("sim/operation/prefs/startup_running", 0)
 rt:callout("flight_start")
 
 local function frames(seconds)
-    for _ = 1, math.floor(seconds * 30 + 0.5) do rt:frame(1 / 30) end
+    for _ = 1, math.floor(seconds * 30 + 0.5) do
+        rt:frame(1 / 30)
+        cmcg.ns.B747_cmc_update()
+    end
 end
 local STATUS = "laminar/B747/CAS/status_status"
 local NVM = "laminar/B747/CAS/status_nvm"
@@ -49,6 +59,8 @@ local cmc = setmetatable({
     fmsFunctions = {},
     fmsFunctionsDefs = {},
     createPage = function(name) return {name = name} end,
+    B747_cmc_plf = function() return cmcg.ns.B747_cmc_plf() end,
+    B747_cmc_model = cmcg.ns.B747_cmc_model,
 }, {__index = _G})
 cmc.fmsFunctionsDefs.PLFAULTS = {}
 cmc.fmsFunctionsDefs.CMC = {}
@@ -93,12 +105,15 @@ frames(0.5)
 T.equal(status_lines(), "DRIVE DISC 2", "HYD OVHT SYS 1 on the ground: gone with its condition")
 
 -- in the air: latched (ATA29_32 p.100), stays after the landing
+-- (the CMC's PSEU input with it: a new leg at liftoff)
 rt:set(PSEU_AIR, 1)
+rt:set("laminar/B747/gear/air_ground/pri_gnd", 0)
 frames(0.5)
 rt:set(STATUS, HYD_OVHT_1, 1)
 frames(0.5)
 rt:set(STATUS, HYD_OVHT_1, 0)
 rt:set(PSEU_AIR, 0)
+rt:set("laminar/B747/gear/air_ground/pri_gnd", 1)
 frames(0.5)
 T.equal(status_lines(), "HYD OVHT SYS 1,DRIVE DISC 2", "HYD OVHT SYS 1 latched in the air, on top")
 T.equal(rt:get(NVM, HYD_OVHT_1), 2, "HYD OVHT SYS 1 latched (status_nvm 2)")
@@ -113,16 +128,18 @@ eius(true)
 frames(5)
 T.equal(status_lines(), "HYD OVHT SYS 1,DRIVE DISC 2", "EIUs back: the latched messages back, in their order")
 
--- the CMC's PRESENT LEG FAULTS: the latched ones with ERASE> (LH24 p.65)
+-- the CMC's PRESENT LEG FAULTS: the latched ones with ERASE> (LH24 p.65),
+-- in the order the CMC stored them in this leg (DRIVE DISC 2 at liftoff,
+-- HYD OVHT SYS 1 after it; N19-CMC-02: estimate)
 local page, small = plf:getPage(1, 1), plf:getSmallPage(1, 1)
 T.equal(page[1], "  PRESENT LEG FAULTS 1/1", "CMC: the title")
-T.equal(small[2], "*STATUS:                ", "CMC: *STATUS: above the first")
-T.equal(page[3], "HYD OVHT SYS 1    ERASE>", "CMC: 1L HYD OVHT SYS 1 with ERASE>")
-T.equal(page[5], "DRIVE DISC 2      ERASE>", "CMC: 2L DRIVE DISC 2 with ERASE>")
+T.equal(small[2], "*STATUS: 24 11 11 00    ", "CMC: *STATUS: and DRIVE DISC 2's code above the first (LH24 p.65)")
+T.equal(page[3], "DRIVE DISC 2      ERASE>", "CMC: 1L DRIVE DISC 2 with ERASE>")
+T.equal(page[5], "HYD OVHT SYS 1    ERASE>", "CMC: 2L HYD OVHT SYS 1 with ERASE>")
 T.equal(page[13], "<RETURN                 ", "CMC: 6L <RETURN")
 
 -- ERASE> next to DRIVE DISC 2: off the EIUs' memory and the STATUS page
-erase_key(2)
+erase_key(1)
 T.equal(rt:get("laminar/B747/CAS/status_erase_count", DRIVE_DISC_2), 1, "CMC: ERASE counted for DRIVE DISC 2")
 frames(0.5)
 T.equal(status_lines(), "HYD OVHT SYS 1", "ERASE: DRIVE DISC 2 off the STATUS page (LH24 p.64)")

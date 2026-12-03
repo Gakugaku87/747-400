@@ -598,3 +598,18 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - 作らなかったもの：GROUND PROX SYS・>TCAS SYS・>WNSHR ALERT SY などの STATUS（名前は古い CMC の資料にだけあり、条件が無い）。
 - N19-WARN-06：STATUS BRAKE SOURCE は作らない。名前は EICAS_WS p.7 にだけあり、条件はどの資料にも無い（ATA29_32 p.386・p.390・p.392 と FCOM p.1504 は BRAKE SOURCE の灯と caution だけ。p.392 は brake source の低圧が BSCU の BITE にも入るとだけ書く）。推定が多すぎるので作らない。
 - 試験：`tests/nav/airdata_module_test.lua`（ADC L・R の故障で ALT ALERT SYS、C は関係しない、advisory の枠 4 は立たない）、`tests/elec/elec_module_test.lua`（ELEC GEN SYS 4、ELEC IDG 2 VALVE）、`tests/nav/ra_status_module_test.lua`（新規。RADIO ALT の 3 つ、故障と電源）、`tests/autopilot/afds_glue_test.lua`（NO LAND 3・NO AUTOLAND の STATUS：700 ft の上と下、1 つと 2 つ）、`tests/warning/cmc_erase_page_test.lua`（ラッチできるものが 13）。
+
+## 21. CMC の PRESENT LEG FAULTS：全部の FDE の記録（N19-CMC-02 の段 1、2026-12-04、worktree `D:/b747_n19_warn`）
+
+- 範囲を決めて段に分けた。段 1（作った）：PRESENT LEG FAULTS に、今の leg の FDE（EICAS の warning・caution・advisory・STATUS。memo は FDE でないので入れない）を全部出す。段 2 以降（作っていない）：EXISTING FAULTS、FAULT HISTORY、CMCS の故障メッセージと相関（「<」と MSG のページ）、NON-FDE FAULTS、REPORT>・HELP>・<ERASE STATUS、INPUT MONITORING、CONFIDENCE・GROUND TESTS の中身。
+- 作り：純関数 `B747.68.cmc_model.lua` とグルー `B747.68.cmc_glue.lua`（FMS のモジュール。`B747.68.xt.fms.lua` が dofile し、`after_physics` で `B747_cmc_update`、`do_flight_start` で `B747_cmc_flight_start` を呼ぶ。main chunk の local は増やしていない）。ページは `B744.fms.pages.cmc.lua`（`B747_cmc_plf()` を読む）。
+  - FDE の一覧：警報の表（`B747.87.xt.warning.lua`）をファイルとして読み、4 つの表の `DRindex`・`name`・`latch` を取る（別のプラグインなので、表を二重に持たない）。.acf のパス（`sim/aircraft/view/acf_relative_path`）が来てから読む（XTLua の文字列の読みは 1 回遅れる）。advisory の「>」は外す。
+  - 状態：warning・caution・advisory は系統が立てる配列（`laminar/B747/CAS/*_status`。EICAS の抑止の前）、STATUS は EIU の表示（`status_nvm` が 1 か 2）。1 フレームに 40 個ずつ読む（全部で約 600、15 フレームほどで一巡）。
+- 規則（LH_MAN p.46・p.49・p.52–54・p.60）：
+  - flight phase screening：storable な flight phase で active になったものだけを記録する（p.60）。どの phase が storable かは資料に無い。空中か、地上で 50 kt を超えるとき（離陸と着陸の滑走）とした（推定）。
+  - ラッチできる STATUS は例外で、phase に関係なく active な間だけ出す（p.60）。行に ERASE>（N19-WARN-03 のまま）。ERASE すると EIU が消すので一覧からも消える。
+  - ほかの FDE は、記録されたらその leg の間は残る。今 active なら小さい行の頭に「*」（p.49：EICAS に出ている。ここでは系統が立てているかで見る：推定）。続けて種類（WARNING・CAUTION・ADVISORY・STATUS）と、資料にあれば 8 桁の故障コード（`B747.68.cmc_model.lua` の `CODES`：LH_MAN p.49・p.53・p.57・p.65・p.76、LH24 p.64–65）。無いものは空ける。
+  - 並びは記録した順（資料の例は故障コードの順に見える：p.49・p.53。コードがほとんど分からないので推定）。4 つで 1 ページ。
+  - 新しい leg は離陸（地上から空中）で始める（leg の切り替わりは資料に無い：推定）。シムの新しいフライトでは空から始める（EIU の NVM と同じ）。
+- 試験：`tests/warning/cmc_plf_model_test.lua`（新規。表の読み、screening、例外、「*」とコード、新しい leg）、`tests/warning/cmc_glue_module_test.lua`（新規。FMS のモジュールで、パスが来てから読む、地上の停止中は記録しない、60 kt で記録、離陸で新しい leg、新しいフライト）、`tests/warning/cmc_erase_page_test.lua`（ページの行、ERASE> はラッチできる STATUS だけ、消すと次が詰まる）、`tests/warning/status_nvm_module_test.lua`（警報の系統とグルーを同じランタイムで動かす。CMC の並びは記録した順になったので、離陸で記録し直した DRIVE DISC 2 が 1L、HYD OVHT SYS 1 が 2L）。
+- X-Plane で見ること：CMC の PRESENT LEG FAULTS を開いて、故障の窓で入れた故障（例：HYD の故障の caution、発電機の故障の ELEC GEN SYS）が、離陸の滑走から後に出るか。1 フレームの読みが重くないか（フレーム時間）。

@@ -51,69 +51,60 @@ fmsPages["CMC"].getNumPages=function(self)
 end
 
 
--- (N19-WARN-03) PRESENT LEG FAULTS: the EICAS STATUS messages the EIUs can
--- latch in their non-volatile memory, as the EIUs show them
--- (laminar/B747/CAS/status_nvm, the warning system's), each with ERASE>
--- (LH24 p.64-65; LH_MAN p.75): four a page on 1L-4L, "*STATUS:" above each
--- (shown on EICAS now), its name and ERASE> on the line. The right key
--- erases it from the EIUs and the EICAS: one more on its ERASE counter
+-- (N19-WARN-03, N19-CMC-02 stage 1) PRESENT LEG FAULTS: the flight deck
+-- effects (FDEs: EICAS warnings, cautions, advisories, STATUS messages) of
+-- the present leg, from the CMC's record (B747.68.cmc_glue.lua and
+-- cmc_model.lua: B747_cmc_plf(); flight phase screening, the latchable
+-- STATUS messages while the EIUs show them: LH_MAN p.60), four a page on
+-- 1L-4L (LH_MAN p.49): above each "*" when shown now, its type and its
+-- fault code where known; its name on the line, ERASE> for a latchable
+-- STATUS (LH24 p.64-65; LH_MAN p.75). ERASE> erases it from the EIUs and
+-- the EICAS: one more on its ERASE counter
 -- (laminar/B747/CAS/status_erase_count[slot]), which the warning system
--- reads. 6L <RETURN. Not made (N19-CMC-01, -02): the other flight deck
--- effects, the fault codes (the sources give DRIVE DISC 2's only), the < of
--- the correlated CMCS messages, 5L <ERASE STATUS (what it does: no source),
--- REPORT>, HELP>, the fault records; nothing shown without such a message
--- (estimate). Before: development pages (THROTTLE TESTS, STALL TESTS).
--- notes/ATA-31-warning.md §13.
-B747DR_cmc_status_nvm           = find_dataref("laminar/B747/CAS/status_nvm")
+-- reads. 6L <RETURN. Not made: the < of the correlated CMCS messages and
+-- their pages, <NON-FDE FAULTS, 5L <ERASE STATUS (what it does: no source),
+-- REPORT>, HELP>. Before (N19-WARN-03): the latchable STATUS messages only;
+-- before that development pages (THROTTLE TESTS, STALL TESTS).
+-- notes/ATA-31-warning.md §13, §21.
 B747DR_cmc_status_erase_count   = find_dataref("laminar/B747/CAS/status_erase_count")
--- the latchable STATUS messages: their slot in laminar/B747/CAS/status_status
--- and their name (B747.87.xt.warning.lua's B747_CASstatusMsg, those with a
--- latch class: keep the two the same; tests/warning/cmc_erase_page_test.lua)
-local CMC_LATCHABLE = {
-  {8, "HYD OVHT SYS 1"}, {9, "HYD OVHT SYS 2"}, {10, "HYD OVHT SYS 3"}, {11, "HYD OVHT SYS 4"},
-  {25, "DRIVE DISC 1"}, {26, "DRIVE DISC 2"}, {27, "DRIVE DISC 3"}, {28, "DRIVE DISC 4"},
-  {95, "BODY GR STRG SYS"},
-  {159, "ELEC IDG 1 VALVE"}, {160, "ELEC IDG 2 VALVE"}, {161, "ELEC IDG 3 VALVE"}, {162, "ELEC IDG 4 VALVE"},
-}
 local CMC_PER_PAGE = 4
 local CMC_BLANK = "                        "
 local cmc_erase_sent = {}      -- slot -> the last value written to its counter
 
--- the latchable messages shown now, in slot order (estimate: no source
--- gives the page's order)
+-- the present leg's FDEs (the glue's; none before it is loaded)
 local function cmc_faults()
-  local list = {}
-  for _, m in ipairs(CMC_LATCHABLE) do
-    if B747DR_cmc_status_nvm[m[1]] > 0.5 then list[#list + 1] = m end
-  end
-  return list
+  if B747_cmc_plf == nil then return {}, 0 end
+  return B747_cmc_plf()
 end
-local function cmc_num_pages(list) return math.max(1, math.ceil(#list / CMC_PER_PAGE)) end
+local function cmc_num_pages(n) return math.max(1, math.ceil(n / CMC_PER_PAGE)) end
 
 fmsPages["PLFAULTS"]=createPage("PLFAULTS")
-fmsPages["PLFAULTS"].latchable=CMC_LATCHABLE
-fmsPages["PLFAULTS"].getNumPages=function(self) return cmc_num_pages(cmc_faults()) end
+fmsPages["PLFAULTS"].getNumPages=function(self)
+  local _, n = cmc_faults()
+  return cmc_num_pages(n)
+end
 fmsPages["PLFAULTS"].getPage=function(self,pgNo,fmsID)
-  local list = cmc_faults()
-  local n = cmc_num_pages(list)
+  local list, len = cmc_faults()
+  local n = cmc_num_pages(len)
   local p = math.min(math.max(pgNo or 1, 1), n)
   local out = {}
   for i = 1, 13 do out[i] = CMC_BLANK end
   out[1] = string.format("  PRESENT LEG FAULTS %d/%d", p, n)
   for k = 1, CMC_PER_PAGE do
-    local m = list[(p - 1) * CMC_PER_PAGE + k]
-    if m then out[1 + 2 * k] = string.format("%-18s%6s", m[2], "ERASE>") end
+    local r = list[(p - 1) * CMC_PER_PAGE + k]
+    if r then out[1 + 2 * k] = B747_cmc_model.big_line(r) end
   end
   out[13] = "<RETURN                 "
   return out
 end
 fmsPages["PLFAULTS"].getSmallPage=function(self,pgNo,fmsID)
-  local list = cmc_faults()
-  local p = math.min(math.max(pgNo or 1, 1), cmc_num_pages(list))
+  local list, len = cmc_faults()
+  local p = math.min(math.max(pgNo or 1, 1), cmc_num_pages(len))
   local out = {}
   for i = 1, 13 do out[i] = CMC_BLANK end
   for k = 1, CMC_PER_PAGE do
-    if list[(p - 1) * CMC_PER_PAGE + k] then out[2 * k] = "*STATUS:                " end
+    local r = list[(p - 1) * CMC_PER_PAGE + k]
+    if r then out[2 * k] = B747_cmc_model.small_line(r) end
   end
   out[10] = "------------------------"
   return out
@@ -122,13 +113,13 @@ end
 for k = 1, CMC_PER_PAGE do
   fmsFunctionsDefs["PLFAULTS"]["R" .. k]={"cmcerase",k}
 end
--- ERASE> next to the k-th message of the page shown
+-- ERASE> next to the k-th FDE of the page shown (a latchable STATUS)
 function fmsFunctions.cmcerase(fmsO, k)
-  local list = cmc_faults()
-  local p = math.min(math.max(fmsO.pgNo or 1, 1), cmc_num_pages(list))
-  local m = list[(p - 1) * CMC_PER_PAGE + k]
-  if not m then return end
-  local slot = m[1]
+  local list, len = cmc_faults()
+  local p = math.min(math.max(fmsO.pgNo or 1, 1), cmc_num_pages(len))
+  local r = list[(p - 1) * CMC_PER_PAGE + k]
+  if not r or not r.fde.latch then return end
+  local slot = r.fde.slot
   local v = math.max(cmc_erase_sent[slot] or 0, B747DR_cmc_status_erase_count[slot]) + 1
   cmc_erase_sent[slot] = v
   B747DR_cmc_status_erase_count[slot] = v

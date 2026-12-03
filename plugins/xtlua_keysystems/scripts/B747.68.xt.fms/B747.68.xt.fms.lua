@@ -6919,6 +6919,7 @@ function flight_start()
 end
 function do_flight_start()
 	B747DR_last_waypoint_fuel=simDR_fueL_tank_weight_total_kg
+	B747_cmc_flight_start()
 	systemsWarmedUp=false
 	renew(ldgState,LA.new())
 	msgInhibit=false
@@ -7070,6 +7071,8 @@ end
 -- (2026-11-25, notes/ATA-34-61-FMC.md §191) the EFB's takeoff and landing
 -- performance for the sim's window: its models and requests
 dofile("B747.68.efb_glue.lua")
+-- (N19-CMC-02) the CMC's present leg faults (notes/ATA-31-warning.md §21)
+dofile("B747.68.cmc_glue.lua")
 
 -- (2026-11-13) the livery's and the .acf's paths read every PATHS_S
 -- seconds, the livery's index every frame: XTLua gives a read the value
@@ -7097,6 +7100,8 @@ function after_physics()
   -- (2026-11-25) the sim's takeoff and landing performance window's
   -- requests (B747.68.efb_glue.lua)
   B747_efb_update()
+  -- (N19-CMC-02) the CMC's record of the FDEs (B747.68.cmc_glue.lua)
+  B747_cmc_update()
   -- (2026-11-13; the 2026-11-12 review C-2, case 11) a livery's simconfig
   -- that did not decode: an advisory on the CDUs while its defaults are in
   -- use (no such message in the sources: the sim's own; the wording an
