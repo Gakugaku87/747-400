@@ -21,15 +21,35 @@ B747_reverser_model = M
 -- the related system (engine n, system n), so not without its pressure (the
 -- hydraulic model's level at which a load has power, estimate). RR as P&W
 -- (no source).
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-25) the GE's air comes through its
+-- engine's HPSOV and PRV, which the reverse command opens when the BLEED
+-- switch has closed them (ATA70_80 p.452), so a PRV failed closed leaves it
+-- without air; the MMEL takes the GE's reverser as inoperative with either
+-- the HPSOV or the PRV secured closed (MMEL p.180, p.229-232): the HPSOV
+-- failed closed too (estimate: whether the low stage's air alone could move
+-- it is in no source). Before, any running engine's reverser moved.
 M.HYD_PSI = 1000
 -- only on the ground: TR 1 and 4 on the PSEU's primary ground relays, TR 2
 -- and 3 on the alternate (ATA29_32 p.299)
 M.PRIMARY = {true, false, false, true}
+-- (2026-12-04, N19-ENG-20) the deploy command also needs the engine's fire
+-- switch in its normal position (P&W: PW_PPM p.550, p.604, the T/R control
+-- power through the fire switch's NORM contact, p.615). GE: the fire switch
+-- closes the HPSOV and the PRV (LH36 p.26), its reverser's air (estimate:
+-- the CF6's reverser pages do not name the fire switch). RR as P&W (no
+-- source). A reverser already out is no longer commanded out: the P&W's
+-- stows (its system keeps its pressure from the demand pump; the
+-- auto-restow, p.612), the GE's stays (no air)
 -- ENG n REVERSER (FCOM p.901: a fault in the reverser system): the reverser
--- has not left its end the way it is asked to go for FAULT_S (the CF6's DPV
--- pressure against the command for 2 s, ATA70_80 p.473-475; P&W estimate),
--- or X-Plane fails it
-M.FAULT_S = 2
+-- has not left its end the way it is asked to go, or X-Plane fails it, for
+-- FAULT_S. (2026-12-04, N19-ENG-19) P&W (109, 405): 15 s, then the STATUS
+-- message, the main EICAS's advisory only on the ground below ADVISORY_KT
+-- (PW_PPM p.614-615); before, 2 s and the advisory anywhere. GE: the CF6's
+-- DPV pressure against the command for 2 s, the advisory and the STATUS
+-- message (ATA70_80 p.473). RR as P&W (no source). The STATUS message's
+-- standby power inhibit (p.615: all AC buses off) is not modelled
+M.FAULT_S = {PW = 15, GE = 2}
+M.ADVISORY_KT = 80
 -- an unpowered reverser stays where it is: deployed past this, else stowed
 -- (estimate)
 M.HELD_OUT = 0.5
@@ -46,32 +66,46 @@ function M.inputs()
         hyd_psi = four(3000),               -- hydraulic systems 1-4
         running = four(true),               -- the engines run
         xp_fail = four(false),              -- X-Plane's reverser failure
+        fire_out = four(false),             -- (N19-ENG-20) the engine's fire switch pulled
+        prv_closed = four(false),           -- (N19-ENG-25) the engine's PRV failed closed (the bleed failures)
+        hpsov_closed = four(false),         -- and its HPSOV
+        ias = 0,                            -- (N19-ENG-19) kt, the air data's
     }
 end
 
 function M.new()
     local s = {t = four(0)}
-    s.out = {reverse = four(false), powered = four(true), can_deploy = four(true), message = four(false)}
+    -- message: the main EICAS's ENG n REVERSER (advisory); status: its
+    -- STATUS message (N19-ENG-19)
+    s.out = {reverse = four(false), powered = four(true), can_deploy = four(true), message = four(false),
+        status = four(false)}
     return s
 end
 
 function M.update(s, inp, dt)
     local out = s.out
+    local ge = inp.type == "GE"
+    local fault_s = ge and M.FAULT_S.GE or M.FAULT_S.PW
     for n = 1, 4 do
         local ground = inp.alt_gnd
         if M.PRIMARY[n] then ground = inp.pri_gnd end
+        local fire_in = not inp.fire_out[n]
         local powered
-        if inp.type == "GE" then powered = inp.running[n]
+        if ge then
+            powered = inp.running[n] and fire_in and not inp.prv_closed[n] and not inp.hpsov_closed[n]
         else powered = inp.hyd_psi[n] >= M.HYD_PSI end
-        local want = inp.want[n] and ground
+        local commanded = ground and fire_in
+        local want = inp.want[n] and commanded
         local reverse = want
         if not powered then reverse = inp.position[n] > M.HELD_OUT end
-        out.reverse[n], out.powered[n], out.can_deploy[n] = reverse, powered, powered and ground
+        out.reverse[n], out.powered[n], out.can_deploy[n] = reverse, powered, powered and commanded
         -- asked out and still locked in, or not in reverse and still fully out
-        local asked = (inp.asked[n] or inp.want[n]) and ground
+        local asked = (inp.asked[n] or inp.want[n]) and commanded
         local stuck = (asked and inp.position[n] < 0.01) or (not want and inp.position[n] > 0.99)
-        if stuck then s.t[n] = s.t[n] + dt else s.t[n] = 0 end
-        out.message[n] = s.t[n] >= M.FAULT_S or inp.xp_fail[n]
+        if stuck or inp.xp_fail[n] then s.t[n] = s.t[n] + dt else s.t[n] = 0 end
+        local fault = s.t[n] >= fault_s
+        out.status[n] = fault
+        out.message[n] = fault and (ge or (ground and inp.ias < M.ADVISORY_KT))
     end
     return out
 end

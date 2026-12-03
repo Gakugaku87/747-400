@@ -5,7 +5,7 @@
 -- N2 and light-off, as engine_start_model_test.lua's; the EGT the EGT
 -- model's, as the EICAS shows it and the start model reads it): the failure
 -- window's HOT START on the ground. The autostart cuts the fuel at its hot
--- start (the start limit less HOT_MARGIN: P&W 510, GE 725 °C) before the
+-- start (S.hot_egt: P&W 520 rising, 2026-12-04 N19-ENG-24; GE 725 °C) before the
 -- starter cutout and tries again; P&W 30 s of motoring and 2 tries, GE the
 -- fuel off FUEL_CUT_S and 3 tries, then the abort and ENG n AUTOSTART (FCOM
 -- p.880-881 (7.20.10-11), p.899). A manual start is the crew's to abort
@@ -17,10 +17,10 @@ local S = dofile("plugins/xtlua/scripts/B747.40.xt.engines/B747.40.engine_start_
 local G = dofile("plugins/xtlua/scripts/B747.42.xt.EEC/B747.42.egt_model.lua")
 
 local DT = 0.05
-local HOT = {PW = S.START_LIMIT.PW - S.HOT_MARGIN, GE = S.START_LIMIT.GE - S.HOT_MARGIN}
+local HOT = {PW = S.hot_egt("PW"), GE = S.hot_egt("GE")}
 local LIMIT = {PW = S.START_LIMIT.PW, GE = S.START_LIMIT.GE}
-T.check(HOT.PW == 510 and HOT.GE == 725 and LIMIT.PW == 535 and LIMIT.GE == 750,
-    "the start model's hot start 510 / 725 °C and start limit 535 / 750 °C")
+T.check(HOT.PW == 520 and HOT.GE == 725 and LIMIT.PW == 535 and LIMIT.GE == 750,
+    "the start model's hot start 520 / 725 °C and start limit 535 / 750 °C")
 
 -- the stand-in engine: the starter turns N2 at 0.85 %/s up to 30 %; fuel and
 -- a working igniter light it above 10 % N2; burning, N2 rises 1.2 %/s below
@@ -146,7 +146,7 @@ do
     local o = out.eng[1]
     local l1, l2 = r.lights[1], r.lights[2]
     T.check(l1 and l1.hot and l1.hot < 6 and l1.hot_n2 < S.CUTOUT_N2,
-        string.format("P&W hot start: 510 °C %s s after the light-off, N2 %.1f %% (before the cutout at 50 %%)", fmt(l1 and l1.hot), l1 and l1.hot_n2 or -1))
+        string.format("P&W hot start: 520 °C %s s after the light-off, N2 %.1f %% (before the cutout at 50 %%)", fmt(l1 and l1.hot), l1 and l1.hot_n2 or -1))
     T.check(r.cuts[1] and l1 and l1.hot and math.abs(r.cuts[1].t - l1.t - l1.hot) < 3 * DT,
         "P&W hot start: the fuel cut the frame after (" .. fmt(r.cuts[1] and l1 and r.cuts[1].t - l1.t) .. " s after the light-off)")
     T.check(l2 and r.cuts[1] and l2.t - r.cuts[1].t >= S.DRY_MOTOR_S - DT and l2.t - r.cuts[1].t < S.DRY_MOTOR_S + 1,
@@ -168,7 +168,7 @@ do
     r.inp.fuel_control[1] = false
     out = run(r, 1)
     T.check(not out.msg.autostart[1] and out.eng[1].phase == S.OFF, "P&W hot start: CUTOFF clears ENG 1 AUTOSTART")
-    print(string.format("  P&W 15 °C autostart, HOT START: light-off at %.1f s (N2 %.1f), 510 after %.2f s (N2 %.1f), 2nd light-off %.1f s later, 510 after %.2f s, abort at %.1f s, max %.1f °C",
+    print(string.format("  P&W 15 °C autostart, HOT START: light-off at %.1f s (N2 %.1f), 520 after %.2f s (N2 %.1f), 2nd light-off %.1f s later, 520 after %.2f s, abort at %.1f s, max %.1f °C",
         l1.t, l1.n2, l1.hot, l1.hot_n2, l2.t - l1.t, l2.hot, r.caution_t, r.max_egt))
 end
 

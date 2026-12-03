@@ -236,11 +236,11 @@ T.near(get(IDLE), 4.1, 0.001, "idle: minimum idle in the air (30,000 ft)")
 rt:set("sim/cockpit2/controls/flap_ratio", 5 / 6)          -- flaps 25
 frames(0.5)
 T.near(get(IDLE), 4.6, 0.001, "idle: approach idle with landing flaps")
+-- (2026-12-04, N19-ENG-09) the P&W: minimum idle as soon as the flaps are at
+-- 20 in the air (PW_PPM p.208-209); before, 5 s later (the CF6's)
 rt:set("sim/cockpit2/controls/flap_ratio", 4 / 6)          -- flaps 20
-frames(4.5)
-T.near(get(IDLE), 4.6, 0.001, "idle: approach idle kept 5 s")
-frames(1)
-T.near(get(IDLE), 4.1, 0.001, "idle: minimum idle after 5 s")
+frames(0.5)
+T.near(get(IDLE), 4.1, 0.001, "idle: P&W, flaps 20 in the air: minimum idle at once")
 rt:set("laminar/B747/antiice/nacelle/valve_pos", 2, 1)
 frames(0.5)
 T.near(get(IDLE), 4.6, 0.001, "idle: engine 3's anti-ice selects approach idle (X-Plane has one setting)")
@@ -439,6 +439,32 @@ rt:set("sim/cockpit2/engine/actuators/prop_mode", 1, 3)       -- engine 2 in rev
 frames(0.2)
 T.equal(get(THRO, 1), 0, "thrust control: reverser not deployed: no thrust")
 rt:set("sim/cockpit2/engine/actuators/prop_mode", 1, 1)
+-- (2026-12-04, N19-ENG-12) the P&W's FMU overspeed solenoid (PW_PPM
+-- p.206-207): engine 1's N2 past 110.4 % for 0.5 s (given every frame, the
+-- display gives it again) takes X-Plane's throttle to idle at full forward
+-- (the N2 limit loop cuts it too on this stand-in, which gives no thrust);
+-- under it the control takes the throttle up again
+for i = 0, 3 do rt:set(USER, i, 1.0) end
+frames(6)
+T.near(get(THRO, 0), 1, 1e-6, "FMU overspeed: before, full forward: full throttle")
+for _ = 1, 12 do
+    ns.B747_eec_set_n2(0, 111)
+    rt:frame(1 / 30)
+end
+T.check(not ns.B747_eec_fmu_overspeed(0), "FMU overspeed: not at 0.4 s")
+for _ = 1, 6 do
+    ns.B747_eec_set_n2(0, 111)
+    rt:frame(1 / 30)
+end
+T.check(ns.B747_eec_fmu_overspeed(0) and not ns.B747_eec_fmu_overspeed(1), "FMU overspeed: N2 111 % for 0.6 s: engine 1's solenoid")
+T.equal(ns.B747_eec_throttle(0), 0, "FMU overspeed: engine 1's throttle at idle")
+T.equal(get(THRO, 0), 0, "FMU overspeed: X-Plane's throttle 1 at idle")
+T.near(get(THRO, 1), 1, 1e-6, "FMU overspeed: engine 2 not")
+frames(6)
+T.check(not ns.B747_eec_fmu_overspeed(0), "FMU overspeed: let go with N2 back under 110.4 %")
+T.near(get(THRO, 0), 1, 1e-6, "FMU overspeed: N2 back under 110.4 %: the control opens the throttle again")
+for i = 0, 3 do rt:set(USER, i, 0.0) end
+frames(3)
 
 -- (2026-11-10) the open-loop test (laminar/B747/engines/eec/test_open and
 -- test_step_pm; tests/flight/measure/eec_steps_*.json): the throttle held at
@@ -820,6 +846,37 @@ rt:set(ENG .. "fail/eec_fault", 2, 0)
 frames(0.5)
 T.equal(get(ADV, 314) + get(ADV, 111) + get(ADV, 323), 0, "repaired: no messages")
 T.equal(get(ENG .. "eec/altn_light", 1), 0, "repaired: no ALTN light")
+-- (2026-12-04, N19-ENG-13) the P&W EEC's sensors (fail/eec_sensor: 0-3 Tt2,
+-- 4-7 Pt2, 8-11 Pt4.95): each reverts that EEC to the alternate mode (PW_PPM
+-- p.220); not the RR's nor the GE's (no source)
+local SENSOR = ENG .. "fail/eec_sensor"
+rt:set(SENSOR, 5, 1)                                        -- Pt2 of engine 2
+frames(0.5)
+T.equal(get(ADV, 314), 0, "RR, Pt2 2 failed: no ENG 2 EEC MODE (no source)")
+rt:set("laminar/B747/engines/type", 1)
+frames(0.5)
+T.equal(get(ADV, 314), 0, "GE, Pt2 2 failed: no ENG 2 EEC MODE (no source)")
+rt:set("laminar/B747/engines/type", 0)
+frames(0.5)
+T.equal(get(ADV, 314), 1, "P&W, Pt2 2 failed: ENG 2 EEC MODE")
+T.equal(get(ENG .. "eec/altn_light", 1), 1, "P&W, Pt2 2 failed: the ALTN light's dataref")
+T.equal(get(ADV, 111), 1, "P&W, Pt2 2 failed on the ground: >ENG 2 CONTROL")
+T.equal(get(ADV, 313) + get(ADV, 315) + get(ADV, 316), 0, "the other EECs normal")
+rt:set(SENSOR, 5, 0)
+for _, k in ipairs({0, 11}) do                              -- Tt2 of engine 1, Pt4.95 of engine 4
+    rt:set(SENSOR, k, 1)
+    frames(0.5)
+    rt:set(SENSOR, k, 0)
+end
+T.equal(get(ADV, 313) + get(ADV, 316), 2, "P&W, Tt2 1 and Pt4.95 4 failed: ENG 1 and 4 EEC MODE")
+frames(0.5)
+T.equal(get(ADV, 314), 1, "P&W, repaired: still in the alternate mode until the switch is used (PW_PPM p.198)")
+for _, b in ipairs({7, 8, 10}) do rt:set("laminar/B747/button_switch/position", b, 0) end
+frames(0.5)
+for _, b in ipairs({7, 8, 10}) do rt:set("laminar/B747/button_switch/position", b, 1) end
+frames(0.5)
+T.equal(get(ADV, 313) + get(ADV, 314) + get(ADV, 316) + get(ADV, 111), 0, "EEC MODE 1, 2, 4 ALTN then NORM: normal again")
+rt:set("laminar/B747/engines/type", 2)
 
 -- (2026-11-07) the fuel per thrust above FL370 (B747.42.xt.sfc_corr.lua,
 -- 補正, notes/AERO.md §3.18): X-Plane's four jet SFC figures (kg/(N s)),

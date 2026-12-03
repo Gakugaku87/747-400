@@ -51,10 +51,13 @@ M.FCOM = {
     GE = {{95.2, -14, 662},     -- FCOM p.829 (7.10.1): CRZ (570, CF6-80C2)
           {99.2, -8, 714}},     -- FCOM p.839 (7.10.11): engine 4 shut down
 }
--- the ground idle at ISA sea level, EPR (P&W) or N1 % (GE) and EGT (°C):
--- estimates, no source gives an idle EGT. The GE's N1 the EEC's minimum idle
--- on the ground (engine_idle_control_GE, B747.42.xt.EEC.GE.lua)
-M.IDLE = {PW = {1.00, 390}, GE = {25.9, 500}}
+-- the ground idle at ISA sea level, EPR (P&W) or N1 % (GE) and EGT (°C).
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-07) the P&W's the PW4056/60's
+-- minimum idle on a standard day, EPR 1.01 and EGT 340 °C (PW_PPM p.149);
+-- before, the estimate 1.00 and 390. The GE's an estimate (no source gives
+-- its idle EGT), its N1 the EEC's minimum idle on the ground
+-- (engine_idle_control_GE, B747.42.xt.EEC.GE.lua)
+M.IDLE = {PW = {1.01, 340}, GE = {25.9, 500}}
 
 -- the curve's points {x, C}: x the EPR (P&W) or the corrected N1 (GE)
 M.CURVE = {}
@@ -101,12 +104,19 @@ end
 -- after it is steep. An engine lit above LIGHT_N2 (a windmill or a late
 -- manual start) rises at once toward the target there (estimates: no
 -- source gives a start's EGT. The peak stays under the start model's hot
--- start, its START_LIMIT less HOT_MARGIN, P&W 510 and GE 725 °C, at 15 and
--- 40 °C; B747.40.engine_start_model.lua)
+-- start, P&W 520 and GE 725 °C, at 15 and 40 °C;
+-- B747.40.engine_start_model.lua's hot_egt)
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-24) the P&W's shape from its
+-- typical start (PW_PPM p.501): the EGT climbs all through the start to its
+-- peak (about 340 °C) as N2 reaches idle, the start valve just closed, then
+-- falls back by about 55 °C and stays: PEAK_AT 1 (the peak where the start
+-- ends), START_PEAK 55 K (read off the figure; its day not given: an
+-- estimate). Before, the peak 20 K over the idle's at 40 % of the way. The
+-- GE's as before (estimates)
 M.IDLE_N2 = 55                      -- X-Plane's N2, %: the start model's IDLE_MIN_N2 (estimate there)
 M.LIGHT_N2 = {PW = 15, GE = 15}     -- X-Plane's N2, % (2026-11-20, N19-ENG-06: the P&W's fuel-on 15 %, PW_PPM p.472, p.498; before 20)
-M.START_PEAK = {PW = 20, GE = 60}   -- K, corrected, over the idle's
-M.PEAK_AT = 0.4
+M.START_PEAK = {PW = 55, GE = 60}   -- K, corrected, over the idle's
+M.PEAK_AT = {PW = 1, GE = 0.4}      -- the share of the way from LIGHT_N2 to IDLE_N2
 
 -- the start's EGT (°C) at X-Plane's N2, the TAT and the EGT at the
 -- light-off (°C)
@@ -117,15 +127,16 @@ function M.start_target(kind, n2, tat, lit_egt)
     local peak = th * (c_idle + (M.START_PEAK[kind] or M.START_PEAK.PW)) - K0
     local light = M.LIGHT_N2[kind] or M.LIGHT_N2.PW
     local p = math.max(0, math.min(1, (n2 - light) / (M.IDLE_N2 - light)))
-    if p < M.PEAK_AT then return lit_egt + (peak - lit_egt) * p / M.PEAK_AT end
-    return peak + (idle - peak) * (p - M.PEAK_AT) / (1 - M.PEAK_AT)
+    local at = M.PEAK_AT[kind] or M.PEAK_AT.PW
+    if p < at or at >= 1 then return lit_egt + (peak - lit_egt) * p / at end
+    return peak + (idle - peak) * (p - at) / (1 - at)
 end
 
 -- (2026-11-10) HOT START, the failure window's (laminar/B747/engines/fail/
 -- hot_start, the EEC's init script): while starting (burning, N2 below
 -- IDLE_N2) the target is HOT_START_C over the idle's (corrected) instead of
 -- the start's shape, 650 °C (P&W) and 820 °C (GE) at 15 °C: the EGT passes
--- the start model's hot start (510, 725 °C) a few seconds after the
+-- the start model's hot start (520, 725 °C) a few seconds after the
 -- light-off and the start limit (535, 750 °C) if the fuel stays on. Running
 -- (N2 at or above IDLE_N2) the engine is normal. What acts on it: the
 -- ground autostart cuts the fuel and tries again, then aborts (FCOM p.880-881
@@ -134,7 +145,9 @@ end
 -- rising rapidly toward the takeoff limit: FUEL CONTROL CUTOFF, then RUN
 -- again (QRH_CA p.122 (7.4)). The values are estimates: no source gives a
 -- hot start's EGT
-M.HOT_START_C = {PW = 260, GE = 320}    -- K, corrected, over the idle's (estimates)
+-- (2026-12-04, N19-ENG-07) the P&W's 310 over its new idle point (340 °C),
+-- the same target as the 260 over the old (390 °C)
+M.HOT_START_C = {PW = 310, GE = 320}    -- K, corrected, over the idle's (estimates)
 -- and at least the 15 °C day's target: on a cold day the corrected scaling
 -- alone kept it under the hot start (P&W 506 °C at -30 °C; estimate)
 M.HOT_START_MIN = {PW = 650, GE = 820}  -- °C

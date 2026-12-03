@@ -653,6 +653,19 @@ F laminar/B747/engines/fail/eec_fault[0] on EEC 1 SYSTEM FAULT
 F laminar/B747/engines/fail/eec_fault[1] on EEC 2 SYSTEM FAULT
 F laminar/B747/engines/fail/eec_fault[2] on EEC 3 SYSTEM FAULT
 F laminar/B747/engines/fail/eec_fault[3] on EEC 4 SYSTEM FAULT
+G EEC SENSORS (P&W: REVERTS TO ALTN)
+F laminar/B747/engines/fail/eec_sensor[0] on EEC 1 TT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[4] on EEC 1 PT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[8] on EEC 1 PT4.95 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[1] on EEC 2 TT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[5] on EEC 2 PT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[9] on EEC 2 PT4.95 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[2] on EEC 3 TT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[6] on EEC 3 PT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[10] on EEC 3 PT4.95 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[3] on EEC 4 TT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[7] on EEC 4 PT2 SENSOR (P&W)
+F laminar/B747/engines/fail/eec_sensor[11] on EEC 4 PT4.95 SENSOR (P&W)
 G OIL
 F sim/operation/failures/rel_oilpmp0 xp ENGINE 1 OIL PUMP
 F sim/operation/failures/rel_oilpmp1 xp ENGINE 2 OIL PUMP

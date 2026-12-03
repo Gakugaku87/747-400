@@ -75,6 +75,11 @@ B747DR_pidepr_eccP = deferred_dataref("laminar/B747/flt_ctrls/pid/ecc/epr/p", "n
 -- in the alternate mode, for the ALTN lights (1)
 B747DR_eec_fail_altn = deferred_dataref("laminar/B747/engines/fail/eec_altn", "array[4]")
 B747DR_eec_fail_fault = deferred_dataref("laminar/B747/engines/fail/eec_fault", "array[4]")
+-- (2026-12-04, N19-ENG-13) the P&W EEC's sensors common to both channels
+-- (1 failed): 0-3 Tt2 of engines 1-4, 4-7 Pt2, 8-11 Pt4.95; each reverts
+-- that EEC to the alternate mode (PW_PPM p.220; B747.42.eec_model.lua's
+-- sensor_reverts)
+B747DR_eec_fail_sensor = deferred_dataref("laminar/B747/engines/fail/eec_sensor", "array[12]")
 -- (2026-11-04) the idle selection stuck at minimum or at approach idle
 -- (ENG n LOW IDLE, >IDLE DISAGREE: notes/ATA-70-80.md §12)
 B747DR_eec_fail_idle_min = deferred_dataref("laminar/B747/engines/fail/idle_min", "array[4]")

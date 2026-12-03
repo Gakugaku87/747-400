@@ -5,7 +5,7 @@
 -- PW4056 EASA TCDS IM.E.050 p.9 (a web source, not in _ref: takeoff 654,
 -- maximum continuous 629, ground start 535 °C), CF6-80C2 ATA70_80 p.395
 -- (takeoff 960 °C); the start model's hot start (its START_LIMIT less
--- HOT_MARGIN: P&W 510, GE 725 °C). The takeoff and the hot day's climb and
+-- HOT_MARGIN: P&W 520 rising since 2026-12-04, GE 725 °C). The takeoff and the hot day's climb and
 -- maximum continuous thrust from the FCOM PI tables the EEC holds
 -- (B747.42.eec_model.lua, B747.42.ref_thrust_model.lua).
 local T = dofile("tests/lib/check.lua")("egt_model")
@@ -17,9 +17,9 @@ local S = dofile("plugins/xtlua/scripts/B747.40.xt.engines/B747.40.engine_start_
 
 local TO_LIMIT = {PW = 654, GE = 960}
 local MCT_LIMIT = {PW = 629}
-local HOT = {PW = S.START_LIMIT.PW - S.HOT_MARGIN, GE = S.START_LIMIT.GE - S.HOT_MARGIN}
+local HOT = {PW = S.hot_egt("PW"), GE = S.hot_egt("GE")}
 local IDLE_X = {PW = G.IDLE.PW[1], GE = G.IDLE.GE[1]}
-T.equal(HOT.PW, 510, "the start model's P&W hot start at 510 °C")
+T.equal(HOT.PW, 520, "the start model's P&W hot start at 520 °C (PW_PPM p.502)")
 T.equal(HOT.GE, 725, "the start model's GE hot start at 725 °C")
 T.equal(G.IDLE_N2, S.IDLE_MIN_N2, "the start ends at the start model's idle N2")
 T.check(G.LIGHT_N2.PW == S.FUEL_ON_N2.PW and G.LIGHT_N2.GE == S.FUEL_ON_N2.GE, "the start's EGT from the autostart's fuel-on N2")
@@ -60,9 +60,9 @@ T.near(G.CURVE.GE[2][2], 1039.80, 0.01, "GE: corrected EGT 1039.8 K there")
 T.near(G.CURVE.GE[3][1], 103.41, 0.01, "GE: corrected N1 103.4 at the engine-out figure")
 T.near(G.CURVE.GE[3][2], 1072.78, 0.01, "GE: corrected EGT 1072.8 K there")
 -- the ground idle at ISA sea level (estimates), held below, the last slope above
-T.near(G.steady("PW", 1.00, 15), 390, 1e-6, "P&W ground idle, ISA sea level: 390 °C (estimate)")
+T.near(G.steady("PW", 1.01, 15), 340, 1e-6, "P&W minimum idle, ISA sea level: EPR 1.01, 340 °C (PW_PPM p.149; before the estimate 390 at 1.00)")
 T.near(G.steady("GE", 25.9, 15), 500, 1e-6, "GE ground idle, ISA sea level: 500 °C (estimate)")
-T.near(G.steady("PW", 0.70, 15), 390, 1e-6, "P&W below the idle's EPR (the in-flight idle at speed): held at the idle's")
+T.near(G.steady("PW", 0.70, 15), 340, 1e-6, "P&W below the idle's EPR (the in-flight idle at speed): held at the idle's")
 local sl = (G.CURVE.PW[3][2] - G.CURVE.PW[2][2]) / (G.CURVE.PW[3][1] - G.CURVE.PW[2][1])
 T.near(G.corrected("PW", 1.61), G.CURVE.PW[3][2] + 0.1 * sl, 1e-9, "P&W above 1.51: the 1.38-1.51 slope carried on")
 local mono = true
@@ -162,7 +162,7 @@ end
 for _, kind in ipairs({"PW", "GE"}) do
     for _, oat in ipairs({15, 40}) do
         local idle = G.steady(kind, IDLE_X[kind], oat)
-        local top = G.start_target(kind, G.LIGHT_N2[kind] + G.PEAK_AT * (G.IDLE_N2 - G.LIGHT_N2[kind]), oat, oat)
+        local top = G.start_target(kind, G.LIGHT_N2[kind] + G.PEAK_AT[kind] * (G.IDLE_N2 - G.LIGHT_N2[kind]), oat, oat)
         T.check(top < HOT[kind], string.format("%s start at %d °C: the target's peak %.1f under the hot start %d", kind, oat, top, HOT[kind]))
         for _, rate in ipairs({0.5, 1, 2}) do
             local peak, last = start(kind, oat, rate)
@@ -201,16 +201,16 @@ do
 end
 do
     local s, inp = engine("PW", {burning = true, n2 = 70, x = 1.0, tat = 15, floor = 15})
-    T.near(run(s, inp, 30), 390, 0.5, "ground idle at 15 °C")
+    T.near(run(s, inp, 30), 340, 0.5, "ground idle at 15 °C")
     inp.burning = false
-    local prev, falling = 390, true
+    local prev, falling = 340, true
     for _ = 1, 60 do
         local e = run(s, inp, 1)
         falling = falling and e <= prev
         prev = e
     end
     T.check(falling, "shut down on the ground: the EGT falls")
-    T.near(prev, 15 + 375 * math.exp(-1), 3, string.format("a minute after the shutdown: %.1f", prev))
+    T.near(prev, 15 + 325 * math.exp(-1), 3, string.format("a minute after the shutdown: %.1f", prev))
     T.near(run(s, inp, 900), 15, 0.5, "on the ground: down to the TAT")
     inp.tat, inp.floor = 15, 20
     T.near(run(s, inp, 0.1), 20, 1e-9, "never under the floor (the outside air temperature)")
@@ -223,11 +223,11 @@ do
     inp.x = 1.51
     local target = G.steady("PW", 1.51, 15)
     local e = run(s, inp, 2)
-    T.near((e - 390) / (target - 390), 1 - math.exp(-1), 0.01, "a step up: 63 % in 2 s")
+    T.near((e - 340) / (target - 340), 1 - math.exp(-1), 0.01, "a step up: 63 % in 2 s")
     run(s, inp, 30)
     inp.x = 1.0
     e = run(s, inp, 3)
-    T.near((target - e) / (target - 390), 1 - math.exp(-1), 0.01, "a step down: 63 % in 3 s")
+    T.near((target - e) / (target - 340), 1 - math.exp(-1), 0.01, "a step down: 63 % in 3 s")
 end
 
 -- ======== the frame rate: the same 10 s at 50 and 10 frames a second (a
