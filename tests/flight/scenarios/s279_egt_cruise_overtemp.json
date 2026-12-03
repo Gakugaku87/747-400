@@ -1,6 +1,6 @@
 {
   "name": "s279_egt_cruise_overtemp",
-  "description": "EGT の作り直し（2026-11-10、ENG-33）の巡航と、故障の窓の EGT OVERTEMP の X-Plane での確認、空中。s263 と同じ初期化：238 t・FL370・M.85・ISA の静穏な大気・東向き（機体を読み直す、カスタム acf）。ALT HOLD・HDG SEL・A/T の SPD で 4 分落ち着かせて（A/T が EPR を約 1.15 まで下げきるまで）、巡航の EGT（P&W：約 350 °C、EPR 約 1.15・N1 約 84 %・TAT −25 °C、推定。FCOM p.830 は EPR 1.38・TAT −14 °C で 462 °C。前は約 250 °C）。エンジン 1 に EGT OVERTEMP：EGT が上がり続け、約 2 分で 629 °C を超えて琥珀、654 °C で赤と赤い枠（FCOM p.837–838。QRH 7.6–7.7 Engine Limit or Surge or Stall の状況）。上乗せの割合は補正した N1 で決める（1 回目の 2026-11-10 は EPR で決めていて、この巡航では約 470 °C 止まりだった）。故障を戻すと 629 °C の下に戻り、2 分でエンジン 2 の ±20 °C。記録を取る。Lua の誤りも確かめる",
+  "description": "EGT の作り直し（2026-11-10、ENG-33）の巡航と、故障の窓の EGT OVERTEMP の X-Plane での確認、空中。s263 と同じ初期化：238 t・FL370・M.85・ISA の静穏な大気・東向き（機体を読み直す、カスタム acf）。ALT HOLD・HDG SEL・A/T の SPD で 4 分落ち着かせて（A/T が EPR を約 1.15 まで下げきるまで）、巡航の EGT（P&W：約 320 °C（2026-12-04 から。前は約 350）、EPR 約 1.15・N1 約 84 %・TAT −25 °C、推定。FCOM p.830 は EPR 1.38・TAT −14 °C で 462 °C。前は約 250 °C）。エンジン 1 に EGT OVERTEMP：EGT が上がり続け、約 2 分で 629 °C を超えて琥珀、654 °C で赤と赤い枠（FCOM p.837–838。QRH 7.6–7.7 Engine Limit or Surge or Stall の状況）。上乗せの割合は補正した N1 で決める（1 回目の 2026-11-10 は EPR で決めていて、この巡航では約 470 °C 止まりだった）。故障を戻すと 629 °C の下に戻り、2 分でエンジン 2 の ±20 °C。記録を取る。Lua の誤りも確かめる",
   "reload": true,
   "flight": {
     "lle_air_start": { "latitude": 35.4, "longitude": 141.3, "elevation_in_meters": 11277.6, "heading_true": 90, "speed_in_meters_per_second": 250.81 },
@@ -50,7 +50,7 @@
     { "do": "sleep", "seconds": 240, "note": "落ち着かせる（1 回目は 90 秒で、A/T がまだ EPR を 1.26 から 1.15 へ下げていた）" },
     { "do": "record_start" },
     { "do": "snapshot", "note": "巡航の EGT", "drefs": [ "laminar/B747/engines/display_EGT[0]", "laminar/B747/engines/display_EGT[1]", "laminar/B747/engines/display_EPR[0]", "laminar/B747/engines/display_N1[0]", "sim/weather/aircraft/temperature_leadingedge_deg_c", "sim/weather/aircraft/temperature_ambient_deg_c", "sim/flightmodel/misc/machno", "sim/flightmodel/weight/m_total" ] },
-    { "do": "check", "note": "巡航の EGT（約 350 °C：推定。前は約 250 °C）", "dref": "laminar/B747/engines/display_EGT[0]", "op": "between", "value": [320, 420] },
+    { "do": "check", "note": "巡航の EGT（約 320 °C：推定。2026-12-04 にアイドルの点を PW_PPM p.149 の EPR 1.01・340 °C にして、約 350 から下がった。その前は約 250 °C）", "dref": "laminar/B747/engines/display_EGT[0]", "op": "between", "value": [290, 400] },
     { "do": "check", "note": "白", "dref": "laminar/B747/engines/EGT/amber_on[0]", "op": "==", "value": 0 },
 
     { "do": "mark", "note": "EGT OVERTEMP（エンジン 1）" },

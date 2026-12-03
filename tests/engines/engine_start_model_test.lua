@@ -164,6 +164,55 @@ do
     T.check(saw_dry and saw_retry, "GE hot start: fuel cut briefly and put back")
     T.check(out.msg.autostart[1], "GE hot start: aborted after 3 tries, ENG 1 AUTOSTART")
 end
+-- (2026-12-04, N19-ENG-24) the P&W's hot start: 520 °C and still rising
+-- (PW_PPM p.502), or its start limit 535 °C; the GE's 725 °C at any rate
+T.equal(S.hot_egt("PW"), 520, "P&W hot start at 520 °C (PW_PPM p.502)")
+T.equal(S.hot_egt("RR"), 520, "RR as P&W")
+T.equal(S.hot_egt("GE"), 725, "GE hot start at 725 °C (the start limit less the margin, as before)")
+do
+    -- an autostart past the light-off, then the EGT given frame by frame
+    local function accel(kind)
+        local s, inp = setup(kind)
+        local e = engine()
+        inp.start_sw[1], inp.fuel_control[1] = true, true
+        local out
+        for _ = 1, 400 do
+            out = run(s, inp, e, 0.1)
+            if out.eng[1].phase == S.ACCEL then break end
+        end
+        return s, inp, out
+    end
+    local function egts(s, inp, list)
+        local out
+        for _, v in ipairs(list) do
+            inp.n2[1] = inp.n2[1] + 0.1           -- accelerating (not hung)
+            inp.egt[1] = v
+            out = S.update(s, inp, 0.1)
+        end
+        return out
+    end
+    local s, inp, out = accel("PW")
+    T.equal(out.eng[1].phase, S.ACCEL, "P&W autostart: accelerating")
+    out = egts(s, inp, {500, 510, 519, 519})
+    T.equal(out.eng[1].phase, S.ACCEL, "P&W, rising to 519 °C: no hot start")
+    out = egts(s, inp, {521})
+    T.equal(out.eng[1].phase, S.DRY, "P&W, 521 °C and rising: hot start, the fuel off and motoring")
+    T.equal(out.eng[1].attempt, 2, "P&W hot start: the second try after the motoring")
+    -- the EGT read twice (no new value that frame) is still rising
+    s, inp, out = accel("PW")
+    out = egts(s, inp, {515, 515, 520})
+    T.equal(out.eng[1].phase, S.DRY, "P&W, 515 read twice, then 520: still rising, hot start")
+    -- the GE: at any rate
+    s, inp, out = accel("GE")
+    out = egts(s, inp, {700, 726})
+    T.equal(out.eng[1].phase, S.DRY, "GE, 726 °C: hot start")
+    -- the P&W's normal start (the stand-in's peak 480 °C): no hot start
+    local s2, inp2 = setup("PW")
+    local e2 = engine()
+    inp2.start_sw[1], inp2.fuel_control[1] = true, true
+    local o2 = run(s2, inp2, e2, 120)
+    T.check(e2.n2 > 60 and o2.eng[1].attempt == 1 and not o2.msg.autostart[1], "P&W normal autostart: one try, no hot start")
+end
 do
     local s, inp = setup("PW")
     local e = engine()

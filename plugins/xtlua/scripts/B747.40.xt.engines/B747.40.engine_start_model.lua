@@ -50,8 +50,14 @@ M.START_VLV_S = {GE = 8, PW = 5}
 M.CUTOUT_INHIBIT_S = 20
 M.FUEL_VLV_S = 5                    -- engine fuel or spar valve disagreement (ATA70_80 p.168-169)
 M.FAIL_N2 = 52                      -- ENG FAIL below this in the air with fuel on (ATA70_80 p.230)
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-24) the P&W's (109; RR as P&W, no
+-- source) hot start: the EGT at 520 °C and still rising, one of its abort
+-- criteria (PW_PPM p.502), or at its start limit 535 °C (p.500, p.474);
+-- before, 510 (the limit less HOT_MARGIN, an estimate) rising or not. The
+-- GE's as before (hot_egt)
+M.HOT_EGT_PW = 520
 -- estimates (no values in the sources)
-M.HOT_MARGIN = 25                   -- °C under the limit counted as a hot start coming
+M.HOT_MARGIN = 25                   -- °C under the limit counted as a hot start coming (GE)
 M.IDLE_RATE, M.IDLE_S = 0.15, 5     -- start complete: N2 above IDLE_MIN_N2 and settled this long
 M.IDLE_MIN_N2 = 55
 M.STARTER_MAX_N2 = 60               -- X-Plane's starter is let go above this even if air still turns it
@@ -63,6 +69,13 @@ M.AUTO_1, M.AUTO_BOTH, M.AUTO_2 = 0, 1, 2
 M.STBY_1, M.STBY_NORM, M.STBY_2 = 0, 1, 2
 
 local function four(v) return {v, v, v, v} end
+
+-- the EGT (°C) at which a start counts as hot: the P&W's with the EGT still
+-- rising (or at its start limit), the GE's at any rate
+function M.hot_egt(kind)
+    if kind == "GE" then return M.START_LIMIT.GE - M.HOT_MARGIN end
+    return M.HOT_EGT_PW
+end
 
 function M.inputs()
     return {
@@ -92,7 +105,7 @@ end
 
 local function new_engine()
     return {phase = M.OFF, t = 0, dry_s = 0, attempt = 0, starts = 0, air_start = false,
-        n2_last = 0, slow_t = 0, settle_t = 0, aborted = false,
+        n2_last = 0, slow_t = 0, settle_t = 0, aborted = false, egt_last = nil, egt_rising = false,
         hpsov = 0, metering = false, sv_t = 0, fv_t = 0, cut_t = 0, was_running = false}
 end
 
@@ -150,6 +163,10 @@ function M.update(s, inp, dt)
         local n2, egt = inp.n2[n], inp.egt[n]
         local rate = dt > 0 and (n2 - e.n2_last) / dt or 0
         e.n2_last = n2
+        -- (N19-ENG-24) the EGT still rising: its last change was up (a
+        -- frame without a new EGT keeps it)
+        if e.egt_last and egt ~= e.egt_last then e.egt_rising = egt > e.egt_last end
+        e.egt_last = egt
         e.t = e.t + dt
         local function go(phase, dry_s) e.phase, e.t, e.slow_t, e.dry_s = phase, 0, 0, dry_s or 0 end
 
@@ -170,7 +187,9 @@ function M.update(s, inp, dt)
         if e.phase ~= M.OFF and e.phase ~= M.ABORTED then
             if auto then
                 -- the EEC autostart (FCOM p.879-881, ATA70_80 p.561-569)
-                local hot = egt >= M.START_LIMIT[kind] - M.HOT_MARGIN
+                local hot
+                if ge then hot = egt >= M.hot_egt(kind)
+                else hot = (egt >= M.hot_egt(kind) and e.egt_rising) or egt >= M.START_LIMIT[kind] end
                 local over = egt >= M.TAKEOFF_LIMIT[kind]
                 if inp.burning[n] and rate < M.HUNG_RATE and n2 < M.IDLE_MIN_N2 then
                     e.slow_t = e.slow_t + dt
