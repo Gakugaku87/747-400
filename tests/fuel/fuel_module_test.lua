@@ -308,6 +308,34 @@ do
     T.equal(rt6:get("laminar/B747/fuel/light/xfeed_valve", 0), 1, "X FEED 1 stuck open with its switch OFF: its VALVE light")
 end
 
+-- (2026-12-04, N19-FAIL-01; notes/ATA-28.md §18) FSMC A and B through
+-- fuel/fail/fsmc: both failed, crossfeed 2 stays open with takeoff flaps on
+-- the ground (no close command, ATA26_28 p.456); the cards back, it closes;
+-- in the air at 18,200 kg in main 2 the reserve valves open only with a card
+do
+    local rtS = aircraft({0, 12000, 18100, 18100, 12000, 3000, 3000, 0})
+    for _, x in ipairs(MAIN_SWITCHES) do rtS:set(SWITCH, x, 1) end
+    engines_run(rtS, 0.6)
+    local FSMC = "laminar/B747/fuel/fail/fsmc"
+    local X2, RES2A = "laminar/B747/fuel/engine2/xfeed_vlv_pos", "laminar/B747/fuel/res2_tank/xfr_vlv_A_pos"
+    rtS:set(FSMC, 0, 1); rtS:set(FSMC, 1, 1)
+    rtS:set("laminar/B747/cablecontrols/flap_ratio", 0.5)
+    frames(rtS, 46)
+    T.equal(rtS:get(X2), 1, "both FSMCs failed: crossfeed 2 open after 46 s of takeoff flaps")
+    rtS:set(FSMC, 0, 0)
+    frames(rtS, 4)
+    T.near(rtS:get(X2), 0, 0.001, "FSMC A back: crossfeed 2 closes")
+    rtS:set("laminar/B747/cablecontrols/flap_ratio", 0)
+    rtS:set("laminar/B747/gear/air_ground/pri_air", 1)
+    rtS:set(FSMC, 0, 1)
+    frames(rtS, 6)
+    T.equal(rtS:get(RES2A), 0, "both FSMCs failed, in the air below 18,200 kg in main 2: reserve 2A shut")
+    T.equal(rtS:get(ADVISORY, 169), 0, "no FUEL RES XFR 2")
+    rtS:set(FSMC, 1, 0)
+    frames(rtS, 6)
+    T.equal(rtS:get(RES2A), 1, "FSMC B back: reserve 2A open")
+end
+
 -- (2026-11-06) the burn on X-Plane's clock, not on XTLua's frames. XTLua's
 -- SIM_PERIOD summed to about 94.5 % of the time flown (the perf kit: the
 -- tanks went down 5.5 % less than the fuel flow), and it neither stops in a

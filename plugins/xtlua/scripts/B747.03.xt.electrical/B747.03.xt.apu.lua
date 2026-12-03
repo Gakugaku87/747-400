@@ -116,9 +116,12 @@ function B747_apu()
     -- only when different: ARCHITECTURE.md §9a)
     if simDR_apu_start_switch_mode ~= out.starter then simDR_apu_start_switch_mode = out.starter end
     B747DR_elec_apu_inlet_door_pos = out.door
-    local avail = flag(out.gen_ready and B747DR_elec_pseu_air == 0)   -- ground only (FCOM p.895)
-    B747DR_elec_apu_pwr1_available = avail
-    B747DR_elec_apu_pwr2_available = avail
+    local avail = out.gen_ready and B747DR_elec_pseu_air == 0   -- ground only (FCOM p.895)
+    -- (2026-12-04, N19-FAIL-01) a failed APU generator has no power ready
+    -- (LH24 p.146): its switch takes no close request (failure bound in
+    -- B747.03.xt.elec_buses.lua)
+    B747DR_elec_apu_pwr1_available = flag(avail and B747DR_elec_fail_apu_gen[0] < 0.5)
+    B747DR_elec_apu_pwr2_available = flag(avail and B747DR_elec_fail_apu_gen[1] < 0.5)
     B747DR_apu_n2_display = out.n2
     B747DR_apu_oil_display = out.oil
     B747DR_CAS_advisory_status[ADV_APU] = flag(out.adv_apu)

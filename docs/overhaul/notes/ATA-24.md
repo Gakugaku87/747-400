@@ -578,3 +578,18 @@
 - 試験：`tests/elec/elec_model_test.lua`（APU 2 台で始動しエンジン 4・3 が入った後 5 秒、EXT 1 と IDG 3・4 で 5 秒：ギャレー 4 つと utility が通電、`load_shed` なし。空中の 2 台（EXT・APU なし）の負荷制限の試験は前のまま通る）。直す前のコードでは 2 件が落ちる。
 - X-Plane の確かめ：新しい `tests/flight/scenarios/s372_elec_galley_ext_two_idgs.json`（成田 34L・エンジン運転中、GROUND SERVICES で地上電源、EXT PWR 1 だけを入れる。`laminar/B747/electrical/bus/galley[0..3]` が 1、`load_shed` が 0）。APU で始動する形は作っていない（始動に時間がかかる。模型の試験で見た）。
 
+## 16. 故障の窓に足した品目（N19-FAIL-01、2026-12-04）
+
+MMEL（p.85–86、24-3・24-4）の品目から、BTB と DC 絶縁リレー（DCIR）の「閉のまま」と、APU の発電機を故障の窓に足した（役 FB1）。
+
+- BTB・DCIR が閉のまま（`laminar/B747/electrical/fail/btb_closed[4]`・`fail/dcir_closed[4]`、窓の「BUS TIE BREAKER n (CLOSED)」「DC ISOLATION RELAY n (CLOSED)」）
+  - 資料：MMEL p.85（22-1・22-2）、p.86（32-1・32-2）：1 つは閉のままで出発できる。1〜3 のときは triple channel autoland ができない。ATA22 p.196（22-10）：BCU 2 は BCU 1 の分離を見て、分離できていれば BUS ISOLATED を FCC に送る。LH24 p.244：分離が済んだら BCU 2 が確認を送る。
+  - 作り（`B747.03.elec_model.lua`）：故障した BTB・DCIR は、開の指令（BUS TIE OFF、autoland の分離、負荷母線の故障）でも閉のまま。故障のときに開いていたものは、閉の指令で閉じる。BUS ISOLATED は、構成（A〜E）で開けるはずの BTB・DCIR が実際に全部開いたときだけ出す。出なければ、今の AFDS が 4 秒で NO LAND 3 を出す（ELEC-18・AFDS-13。自動飛行のファイルは変えていない）。
+  - 推定：BCU 1 は構成をそのまま持つ（資料に、あきらめるとは書いてない）。そのため synoptic の抑止と ISLN 1〜3 の消灯は残る。乗員向けのメッセージは資料に無いので出さない。BTB 4・DCIR 4 はどの構成でも開かないので、autoland には効かない（MMEL の 4 番に autoland の注が無いのと合う）。
+  - 簡略化：BTB が閉のままで、同じ母線に負荷母線の故障（`fail/bus`）が重なったとき、故障が同期母線に及ぶことは作っていない。
+- APU の発電機（`laminar/B747/electrical/fail/apu_gen[2]`、窓の「APU GENERATOR 1・2」）
+  - 資料：MMEL p.85（21-2）：APB を開けたままにすれば出発できる。LH24 p.144：AGCU の GCR は保護回路でトリップする。p.146：power ready は 95 % 超・104〜130 V・GCR のトリップなし。AVAIL 灯はそれで点く。p.148：AGCU は GCR のトリップで、BCU は power ready が無くなると、APB を開ける。FCOM p.783（6.10.5）：AVAIL は電力の質が良いとき。p.797（6.20.3）：片方が切れるか故障すると SSB が閉じ、残りが全体に給電する。p.799：地上ハンドリング母線は APU の発電機 1 か EXT 1 から。
+  - 作り：故障した発電機は power ready が無い。そのため AVAIL 灯が消え、閉の指令を受けず、閉じていれば APB がトリップしてスイッチの要求が消える。SSB の判断も、もう片方の発電機の power ready で行う。地上ハンドリング母線は APU の発電機 1 の power ready で決める。APU のつなぎ（`B747.03.xt.apu.lua`）は、故障した方の `apu_pwr1_avail`・`apu_pwr2_avail` を 0 にする（スイッチの操作の受け付け）。
+  - 出さないもの：EICAS のメッセージ（FCOM に APU の発電機のメッセージが無い）。整備パネルの APU の FIELD OFF 灯（照明は APU の界磁をまだ点けない。§14）。
+- 試験：`tests/elec/elec_fail_test.lua`（BTB 2・4、DCIR 3・1、APU の発電機 1・2。故障と、戻したとき）、`tests/elec/elec_module_test.lua`（dataref を通して、APU の発電機の AVAIL・APB・要求の消去、BTB 2・DCIR 3 と BUS ISOLATED、ISLN 2）。
+

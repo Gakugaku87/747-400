@@ -124,11 +124,17 @@ function M.inputs()
         -- notes/ATA-29.md §11): while a pump runs, the case drain fluid
         -- goes to OVHT_FAIL_C
         overheat = {false, false, false, false},
+        -- (2026-12-04, N19-FAIL-01; notes/ATA-29.md §18) an engine pump's
+        -- pressure switch that no longer sees low pressure (MMEL p.178
+        -- 34-1 2: the demand pump's AUTO taken as inoperative), and a
+        -- reservoir's pressurization lost (its module or line: ATA29_32 p.38)
+        edp_ps_failed = {false, false, false, false},
+        rsvr_failed = {false, false, false, false},
     }
 end
 
 function M.new()
-    local s = {t = 0, first = true, acc_psi = M.ACC_PRECHARGE_PSI, rsvr_psi = 0, sys = {}}
+    local s = {t = 0, first = true, acc_psi = M.ACC_PRECHARGE_PSI, sys = {}}
     local out = {sys = {}, aux_psi = 0, aux_running = false, brake_source = 0, brake_psi = 0,
         acc_psi = M.ACC_PRECHARGE_PSI, brake_source_alert = false, normal_brakes = false,
         syn_aux = M.SYN_AUX_OFF, syn_inop_set = {}}
@@ -143,6 +149,7 @@ function M.new()
             flaps_t = M.ADP_FLAPS_HOLD_S,         -- ADP: time since the flaps came up in the air
             edp_low_t = 0, sys_low_t = 0, dem_low_t = 0,
             dem_low_any_t = 0,                    -- demand pump output low, commanded or not
+            rsvr_psi = 0,                         -- (2026-12-04) each reservoir's head pressure
         }
         out.sys[n] = {
             psi = 0, edp_psi = 0, dem_psi = 0, qty = 1.0, temp = 15,
@@ -206,14 +213,22 @@ function M.update(s, inp, dt)
     local out = s.out
 
     -- reservoirs: bleed air regulated to 45 psi (p.38); held a while
-    -- without bleed (estimate)
+    -- without bleed (estimate). (2026-12-04, N19-FAIL-01) each reservoir has
+    -- its own pressurization module and low pressure switch in its strut
+    -- (ATA29_32 p.38), so each its own pressure: a failed one gets no air
+    -- and decays as without bleed (estimate: the sources give no rate). The
+    -- common source (the higher duct) is the earlier estimate (HYD-18)
     local duct = math.max(inp.duct_psi[1], inp.duct_psi[2])
-    local rsvr = math.min(M.RSVR_PSI, duct)
-    if rsvr >= s.rsvr_psi or s.first then s.rsvr_psi = rsvr
-    else s.rsvr_psi = lag(s.rsvr_psi, rsvr, M.RSVR_DECAY_S, dt) end
+    local rsvr_supply = math.min(M.RSVR_PSI, duct)
 
     for n = 1, 4 do
         local ss, o = s.sys[n], out.sys[n]
+        local rsvr = inp.rsvr_failed[n] and 0 or rsvr_supply
+        if rsvr >= ss.rsvr_psi or s.first then ss.rsvr_psi = rsvr
+        else ss.rsvr_psi = lag(ss.rsvr_psi, rsvr, M.RSVR_DECAY_S, dt) end
+        -- (2026-12-04) what HYDIM sees of the engine pump's pressure switch:
+        -- failed, never low (estimate from MMEL p.178 34-1 2)
+        local edp_ps_low = ss.edp_low and not inp.edp_ps_failed[n]
         local sel = inp.demand_sel[n]
         local auto, on, aux = sel == 1, sel == 2, sel == -1 and n == 4
         local hydim = inp.dc[M.HYDIM_BUS[n]]
@@ -247,7 +262,7 @@ function M.update(s, inp, dt)
                 if fcu and inp.flaps_down then ss.flaps_t = 0 else ss.flaps_t = ss.flaps_t + dt end
                 flaps = ss.flaps_t < M.ADP_FLAPS_HOLD_S
             end
-            local demand = run_on_demand(ss, auto and ss.edp_low, dt)
+            local demand = run_on_demand(ss, auto and edp_ps_low, dt)
             local auto_run = hydim and auto and (flaps or inp.fuel_cutoff[n] or demand)
             commanded = control and (on or auto_run)
             if commanded and not inp.dem_failed[n] and supply then
@@ -258,7 +273,7 @@ function M.update(s, inp, dt)
         else
             if sel == 0 then ss.ready_t = 0 else ss.ready_t = ss.ready_t + dt end
             local ready = ss.ready_t >= M.ACMP_DELAY_S[n]
-            local demand = run_on_demand(ss, auto and ready and ss.edp_low, dt)
+            local demand = run_on_demand(ss, auto and ready and edp_ps_low, dt)
             local auto_run = hydim and auto and ready and (inp.fuel_cutoff[n] or demand)
             commanded = control and ((on and ready) or auto_run)   -- the ELCU closes
             if commanded and inp.ac[n] and not inp.dem_failed[n] and supply then dem_gpm = M.ACMP_GPM end
@@ -272,7 +287,7 @@ function M.update(s, inp, dt)
         -- (ATA29_32 p.86-89)
         local aux_gpm = 0
         if n == 4 then
-            out.aux_running = aux and inp.on_ground and inp.gh_ac and inp.gh_dc and ss.edp_low and ss.dem_low
+            out.aux_running = aux and inp.on_ground and inp.gh_ac and inp.gh_dc and edp_ps_low and ss.dem_low
             if out.aux_running and supply then aux_gpm = M.AUX_GPM end
         end
 
@@ -322,10 +337,11 @@ function M.update(s, inp, dt)
         if s.first then ss.temp = target
         else ss.temp = lag(ss.temp, target, tau, dt) end
         o.temp = ss.temp
-        o.rsvr_low = s.rsvr_psi < M.RSVR_LOW_PSI
+        o.rsvr_low = ss.rsvr_psi < M.RSVR_LOW_PSI
 
-        -- HYDIM outputs (notes §4.6; ATA29_32 p.141, p.143)
-        if ss.edp_low then ss.edp_low_t = ss.edp_low_t + dt else ss.edp_low_t = 0 end
+        -- HYDIM outputs (notes §4.6; ATA29_32 p.141, p.143), from the engine
+        -- pump's switch as HYDIM sees it (2026-12-04: failed, never low)
+        if ss.edp_low and not inp.edp_ps_failed[n] then ss.edp_low_t = ss.edp_low_t + dt else ss.edp_low_t = 0 end
         if ss.psi < M.SYS_LOW_PSI then ss.sys_low_t = ss.sys_low_t + dt else ss.sys_low_t = 0 end
         if commanded and ss.dem_low then ss.dem_low_t = ss.dem_low_t + dt else ss.dem_low_t = 0 end
         local edp_low2 = ss.edp_low_t >= M.ALERT_DELAY_S

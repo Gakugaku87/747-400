@@ -474,4 +474,104 @@ do
     T.check(out.extinguish[1], "repaired: its squib fires again into engine 1")
 end
 
+-- (2026-12-04, N19-FAIL-01; notes/ATA-26.md §14) a squib failed open: the
+-- squib test's light through it stays dark (ATA26_28 p.82, p.134, p.198),
+-- and it does not fire (estimate): the bottle stays full, no BTL DISCH, no
+-- agent; the other bottle's squib still works. The order (M.SQUIBS)
+do
+    T.equal(M.squib_index(1, 1), 1, "squib order: engine 1 bottle L A = 1")
+    T.equal(M.squib_index(2, 1), 2, "engine 1 bottle L B = 2")
+    T.equal(M.squib_index(1, 2), 3, "engine 2 bottle L A = 3")
+    T.equal(M.squib_index(4, 4), 8, "engine 4 bottle R B = 8")
+    T.equal(M.squib_index(M.APU_BTL, M.OUT_APU), 9, "APU = 9")
+    T.equal(M.squib_index(M.CGO_A, M.OUT_FWD), 10, "cargo A FWD = 10")
+    T.equal(M.squib_index(M.CGO_A + 3, M.OUT_AFT), 17, "cargo D AFT = 17")
+
+    local s, inp = M.new(), M.inputs()
+    inp.squib_failed[3] = true          -- engine 2's squib on bottle L A
+    inp.squib_test[1] = true
+    local out = run(s, inp, 0.1)
+    T.check(not out.squib_light[2] and out.squib_light[1] and out.squib_light[3], "TEST 1: light 2 dark (L A for engine 2 open)")
+    inp.squib_test[1], inp.squib_test[2] = false, true
+    out = run(s, inp, 0.1)
+    T.check(out.squib_light[2], "TEST 2: engine 2's bottle B squib lit")
+    inp.squib_test[2] = false
+    inp.eng_fire_heat[2] = true
+    inp.eng_toggle[2] = true
+    run(s, inp, 0.1)
+    inp.eng_rotate[2] = 1               -- engine 2: clockwise to A
+    out = run(s, inp, 0.1)
+    T.check(not out.extinguish[2] and out.btl_psi[1] == 600, "rotated to A: the open squib does not fire, L A full")
+    out = run(s, inp, 2)
+    T.check(not out.btl_low[1], "no BTL DISCH L A")
+    inp.eng_rotate[2] = -1
+    run(s, inp, 0.1)
+    inp.eng_rotate[2] = -1              -- to B
+    out = run(s, inp, 0.1)
+    T.check(out.extinguish[2], "to B: bottle L B into engine 2")
+    -- engine 1's squib on the same bottle L A still fires
+    inp.eng_fire_heat[1] = true
+    inp.eng_toggle[1] = true
+    run(s, inp, 0.1)
+    inp.eng_rotate[1] = -1
+    out = run(s, inp, 0.1)
+    T.check(out.extinguish[1], "engine 1 to A: its own squib on L A fires")
+end
+-- the APU squib open: no discharge from the switch nor the ground auto
+-- discharge; the light dark
+do
+    local s, inp = M.new(), M.inputs()
+    inp.squib_failed[9] = true
+    inp.squib_test[1] = true
+    local out = run(s, inp, 0.1)
+    T.check(not out.squib_light[5] and out.squib_light[1], "APU squib open: APU light dark on TEST 1")
+    inp.squib_test[1] = false
+    inp.apu_fire_heat = true
+    out = run(s, inp, M.APU_DISCH_S + 1)
+    T.check(not out.apu_extinguish and out.btl_psi[M.APU_BTL] == 600, "APU fire on the ground: no auto discharge")
+    inp.apu_toggle = true
+    run(s, inp, 0.1)
+    inp.apu_rotate = 1
+    out = run(s, inp, 0.1)
+    T.check(not out.apu_extinguish and out.btl_psi[M.APU_BTL] == 600, "APU switch rotated: no discharge")
+    inp.squib_failed[9] = false
+    inp.apu_rotate = -1
+    run(s, inp, 0.1)
+    inp.apu_rotate = -1
+    out = run(s, inp, 0.1)
+    T.check(out.apu_extinguish, "cleared: rotated the other way, the APU bottle discharges")
+end
+-- cargo: bottle A's and B's forward squibs open, ARM FWD and DISCH: no
+-- agent into the forward compartment, A and B stay full; the forward
+-- squib test lights of A and B dark, the aft ones lit
+do
+    local s, inp = M.new(), M.inputs()
+    inp.on_ground = false
+    inp.squib_failed[10] = true         -- A FWD
+    inp.squib_failed[12] = true         -- B FWD
+    inp.squib_test[1] = true
+    local out = run(s, inp, 0.1)
+    T.check(not out.squib_light[6] and not out.squib_light[7] and out.squib_light[8], "TEST 1: cargo A, B dark, C lit")
+    inp.squib_test[1], inp.squib_test[2] = false, true
+    out = run(s, inp, 0.1)
+    T.check(out.squib_light[6] and out.squib_light[7], "TEST 2: cargo A, B aft squibs lit")
+    inp.squib_test[2] = false
+    inp.cargo_arm[1], inp.cargo_disch = true, true
+    out = run(s, inp, 0.1)
+    T.check(not out.cargo_agent[1], "FWD squibs open: no agent into the forward compartment")
+    inp.cargo_disch = false
+    out = run(s, inp, 2)
+    T.check(out.btl_psi[M.CGO_A] == 360 and out.btl_psi[M.CGO_A + 1] == 360, "A and B stay full")
+    T.check(not out.cargo_disch_light, "no CARGO FIRE DISCH light")
+    -- only A's forward squib open: B still gives agent
+    local s2, inp2 = M.new(), M.inputs()
+    inp2.on_ground = false
+    inp2.squib_failed[10] = true
+    inp2.cargo_arm[1], inp2.cargo_disch = true, true
+    out = run(s2, inp2, 0.1)
+    T.check(out.cargo_agent[1], "A FWD open only: agent from B")
+    out = run(s2, inp2, 2)
+    T.check(out.btl_psi[M.CGO_A] == 360 and out.btl_low[M.CGO_A + 1], "A full, B discharged")
+end
+
 T.done()

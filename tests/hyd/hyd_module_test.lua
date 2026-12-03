@@ -245,6 +245,43 @@ rt:set(SW, 31, 1)
 frames(4)
 T.equal(get(STATUS, 1), 0, "STATUS: HYD PRESS ENG 2 gone with its pump ON")
 
+-- (2026-12-04, N19-FAIL-01; notes/ATA-29.md §18) engine pump 2's pressure
+-- switch failed (fail/edp_press_switch[1]), then its pump OFF: no ENGINE
+-- PRESS 2, no HYD PRESS ENG 2, no STATUS, DEMAND 2 AUTO does not start;
+-- system 2 lost (HYD PRESS SYS 2). Cleared: ACMP 2 runs
+frames(12)                     -- ACMP 2 stops 14 s after the pump went ON
+T.equal(get(HYD .. "dem_pressure_2"), 0, "(ACMP 2 stopped)")
+rt:set(FAIL .. "edp_press_switch", 1, 1)
+rt:set(SW, 31, 0)
+frames(8)
+T.equal(get(HYD .. "light/eng_press", 1), 0, "switch 2 failed, EDP 2 OFF: no ENGINE PRESS 2")
+T.equal(get(ADVISORY, 211), 0, "no HYD PRESS ENG 2")
+T.equal(get(STATUS, 1), 0, "no STATUS HYD PRESS ENG 2")
+T.equal(get(HYD .. "dem_pressure_2"), 0, "DEMAND 2 AUTO does not start (MMEL p.178)")
+T.equal(get(CAUTION, 41), 1, "system 2 lost: HYD PRESS SYS 2")
+T.equal(get(SYN .. "edp", 1), 4, "the synoptic EDP 2 OFF (its switch)")
+rt:set(FAIL .. "edp_press_switch", 1, 0)
+frames(4)
+T.check(get(HYD .. "dem_pressure_2") > 2900 and get(HYD .. "pressure_2") > 2800, "cleared: ACMP 2 runs, system 2 back")
+T.equal(get(HYD .. "light/eng_press", 1), 1, "cleared: ENGINE PRESS 2")
+rt:set(SW, 31, 1)
+frames(16)
+T.equal(get(HYD .. "dem_pressure_2"), 0, "EDP 2 ON: ACMP 2 stops 14 s later")
+-- reservoir 3's pressurization lost (fail/rsvr_press[2]): its RSVR PRESS
+-- (STATUS slot 14, the synoptic) about 10 min on, the others not (ATA29_32
+-- p.38; the decay an estimate); cleared, back
+rt:set(FAIL .. "rsvr_press", 2, 1)
+frames(300)
+T.equal(get(STATUS, 14), 0, "reservoir 3 failed, 5 min: still above 6.3 psig")
+frames(330)
+T.equal(get(STATUS, 14), 1, "10 min: STATUS HYD RSVR PRESS 3")
+T.equal(get(SYN .. "rsvr_press", 2), 1, "the synoptic RSVR PRESS 3")
+T.equal(get(STATUS, 12) + get(STATUS, 13) + get(STATUS, 15), 0, "no RSVR PRESS 1, 2, 4")
+rt:set(FAIL .. "rsvr_press", 2, 0)
+frames(0.2)
+T.equal(get(STATUS, 14), 0, "cleared: no HYD RSVR PRESS 3")
+T.equal(get(SYN .. "rsvr_press", 2), 0, "cleared: no RSVR PRESS 3 on the synoptic")
+
 -- fire switch 3: the synoptic's SOV 3 closes; EDP 3 shows ON amber
 rt:set("laminar/B747/fire/engine03/ext_switch/pos_arm", 1)
 frames(4)
