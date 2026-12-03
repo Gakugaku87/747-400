@@ -226,6 +226,17 @@ M.REDLINE = {GE = {n1 = 117.5, n2 = 112.5}, PW = {n1 = 111.4, n2 = 104}}
 -- (the rebuild's first version) 111.5 % on the upstream's 3,600 rpm scale,
 -- which a takeoff at FAOR on a 30 C day nearly reached (111.0 %, s432)
 M.REDLINE.RR = {n1 = 110.5, n2 = 1000}
+-- (2026-12-04, GAP_ANALYSIS.md N19-ENG-12) the P&W's FMU overspeed
+-- solenoid, behind the limit loops: N1 past 117 % (4,215 rpm) or N2 past
+-- 110.4 % (10,922 rpm) for 0.5 s, in the normal and the alternate modes,
+-- and the fuel flow goes to the minimum flow stop (PW_PPM p.206-207;
+-- out.fmu_overspeed). Estimates: X-Plane's throttle at idle for the
+-- minimum flow stop, and the solenoid let go once both rotors are back
+-- under their trip points (the source gives no release). The ground
+-- shutdown test of the solenoids (p.206) is not modelled. Not the RR's (no
+-- source) nor the GE's. In the sim the P&W's N1 is the display's (capped
+-- at 111.5 %) and its N2 the display's from it or X-Plane's: a backstop
+M.FMU_OVERSPEED = {n1 = 117, n2 = 110.4, s = 0.5}
 M.RPM_MARGIN = 0.5                          -- %
 M.RPM_BAND = 2                              -- %
 -- (N19-ENG-05) PWN1: the P&W in its N1 mode, controlling N1 as the GE (its
@@ -1134,7 +1145,23 @@ function M.new()
         soft_top = {},      -- (2026-11-04) the schedule an automatic reversion keeps
         soft_clb = {},      -- (2026-11-13, B2) and the CF6's line's CLIMB point
         n1_mode = {},       -- (N19-ENG-05) the P&W's N1 mode: nil, "lock" or "hard"
-        n1_delta = {}}      -- and its delta N1 (%)
+        n1_delta = {},      -- and its delta N1 (%)
+        os_t = {0, 0, 0, 0}}    -- (N19-ENG-12) seconds a rotor has been past its FMU trip point
+end
+
+-- (N19-ENG-12) the P&W's FMU overspeed solenoid (M.FMU_OVERSPEED)
+local function fmu_overspeed(s, inp, dt, out)
+    out.fmu_overspeed = {}
+    local pw = inp.type ~= "GE" and not inp.rr
+    local trip = M.FMU_OVERSPEED
+    for n = 1, 4 do
+        if pw and (inp.n1[n] > trip.n1 or inp.n2[n] > trip.n2) then
+            s.os_t[n] = s.os_t[n] + dt
+        else
+            s.os_t[n] = 0
+        end
+        out.fmu_overspeed[n] = s.os_t[n] >= trip.s
+    end
 end
 
 -- the gains for the pressure ratio delta (nil: KI_DELTA_REF's)
@@ -1453,6 +1480,7 @@ function M.update(s, inp, dt)
     -- flight (FCOM p.899)
     out.controls_alert = degraded >= 3 and not inp.air
     overspeed(inp, out)
+    fmu_overspeed(s, inp, dt, out)
     idle_selection(s, inp, dt, out)
     return out
 end

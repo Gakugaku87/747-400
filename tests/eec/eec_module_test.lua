@@ -439,6 +439,32 @@ rt:set("sim/cockpit2/engine/actuators/prop_mode", 1, 3)       -- engine 2 in rev
 frames(0.2)
 T.equal(get(THRO, 1), 0, "thrust control: reverser not deployed: no thrust")
 rt:set("sim/cockpit2/engine/actuators/prop_mode", 1, 1)
+-- (2026-12-04, N19-ENG-12) the P&W's FMU overspeed solenoid (PW_PPM
+-- p.206-207): engine 1's N2 past 110.4 % for 0.5 s (given every frame, the
+-- display gives it again) takes X-Plane's throttle to idle at full forward
+-- (the N2 limit loop cuts it too on this stand-in, which gives no thrust);
+-- under it the control takes the throttle up again
+for i = 0, 3 do rt:set(USER, i, 1.0) end
+frames(6)
+T.near(get(THRO, 0), 1, 1e-6, "FMU overspeed: before, full forward: full throttle")
+for _ = 1, 12 do
+    ns.B747_eec_set_n2(0, 111)
+    rt:frame(1 / 30)
+end
+T.check(not ns.B747_eec_fmu_overspeed(0), "FMU overspeed: not at 0.4 s")
+for _ = 1, 6 do
+    ns.B747_eec_set_n2(0, 111)
+    rt:frame(1 / 30)
+end
+T.check(ns.B747_eec_fmu_overspeed(0) and not ns.B747_eec_fmu_overspeed(1), "FMU overspeed: N2 111 % for 0.6 s: engine 1's solenoid")
+T.equal(ns.B747_eec_throttle(0), 0, "FMU overspeed: engine 1's throttle at idle")
+T.equal(get(THRO, 0), 0, "FMU overspeed: X-Plane's throttle 1 at idle")
+T.near(get(THRO, 1), 1, 1e-6, "FMU overspeed: engine 2 not")
+frames(6)
+T.check(not ns.B747_eec_fmu_overspeed(0), "FMU overspeed: let go with N2 back under 110.4 %")
+T.near(get(THRO, 0), 1, 1e-6, "FMU overspeed: N2 back under 110.4 %: the control opens the throttle again")
+for i = 0, 3 do rt:set(USER, i, 0.0) end
+frames(3)
 
 -- (2026-11-10) the open-loop test (laminar/B747/engines/eec/test_open and
 -- test_step_pm; tests/flight/measure/eec_steps_*.json): the throttle held at

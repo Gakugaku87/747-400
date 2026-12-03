@@ -398,6 +398,13 @@ function B747_eec_throttle(engine)
     if test ~= nil then return test end
     local key = eec_inputs.type
     local n = engine + 1
+    -- (2026-12-04, N19-ENG-12) the P&W's FMU overspeed solenoid: the
+    -- minimum flow stop (X-Plane's idle, estimate); the thrust control
+    -- starts again from there when it lets go
+    if eec_out.fmu_overspeed[n] then
+        E.reset_thrust_control(eec_state, n)
+        return 0
+    end
     local actual = B747DR_display_EPR[engine]
     -- (2026-11-25) the RB211's on the P&W's scale (rr_actual)
     if B747DR_engineType == 2 then actual = B747_eec_rr_actual(engine) end
@@ -416,6 +423,11 @@ end
 
 function B747_eec_reset_throttle(engine)
     E.reset_thrust_control(eec_state, engine + 1)
+end
+
+-- (N19-ENG-12) engine 0-3: the P&W's FMU overspeed solenoid holds it (for the tests)
+function B747_eec_fmu_overspeed(engine)
+    return eec_out ~= nil and eec_out.fmu_overspeed[engine + 1]
 end
 
 -- (ENG-31) GE in reverse with both cowls deployed: X-Plane's reverse

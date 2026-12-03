@@ -563,6 +563,38 @@ do
     T.check(all(o.rpm_lim, false), "P&W: no RPM LIM at idle")
 end
 
+-- (2026-12-04, N19-ENG-12) the P&W's FMU overspeed solenoid (PW_PPM
+-- p.206-207): N1 past 117 % or N2 past 110.4 % for 0.5 s; let go back
+-- under them (estimate); not the GE's nor the RR's
+do
+    local st, i = E.new(), E.inputs()
+    i.type, i.idle, i.air = "PW", {0.95, 0.95, 0.95, 0.95}, true
+    i.lever = {1, 1, 1, 1}
+    i.n1, i.n2 = {117, 117.1, 100, 100}, {100, 100, 110.4, 110.5}
+    local o = run(st, i, 0.4)
+    T.check(all(o.fmu_overspeed, false), "FMU overspeed: not before 0.5 s")
+    o = run(st, i, 0.2)
+    T.check(not o.fmu_overspeed[1] and o.fmu_overspeed[2], "FMU overspeed: N1 past 117 % for 0.5 s (117.0 not past)")
+    T.check(not o.fmu_overspeed[3] and o.fmu_overspeed[4], "FMU overspeed: N2 past 110.4 % for 0.5 s (110.4 not past)")
+    i.n1[2], i.n2[4] = 116.9, 110.3
+    o = E.update(st, i, DT)
+    T.check(all(o.fmu_overspeed, false), "FMU overspeed: let go under the trip points")
+    i.n1[2] = 118
+    o = run(st, i, 0.3)
+    i.n1[2] = 110
+    o = E.update(st, i, DT)
+    i.n1[2] = 118
+    o = run(st, i, 0.3)
+    T.check(not o.fmu_overspeed[2], "FMU overspeed: the 0.5 s starts again after a drop")
+    for _, ty in ipairs({"GE", "RR"}) do
+        local s2, i2 = E.new(), E.inputs()
+        if ty == "RR" then i2.type, i2.rr = "PW", true else i2.type = "GE" end
+        i2.n1, i2.n2 = {118, 118, 118, 118}, {112, 112, 112, 112}
+        o = run(s2, i2, 1)
+        T.check(all(o.fmu_overspeed, false), ty .. ": no P&W FMU overspeed solenoid")
+    end
+end
+
 -- the thrust control (FCOM p.875-876): X-Plane's throttle that brings the
 -- controlled value to the target. Tried here on a stand-in engine: the
 -- displayed value follows the throttle through the X-Plane maps (the slope
