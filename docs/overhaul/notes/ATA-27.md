@@ -591,3 +591,19 @@ STAB TRIM UNSCHD = (autotrim/speed trim/default mode で有効な指令なしに
   - 測っていない所：揚力係数 0.63 より上は直線の延長（172 kt・270 t で 7.67 units：上限の 7.7 の手前）。M.85 より上は 0.5 のまま。
 - 試験：`tests/fltctrls/fltctrls_module_test.lua` の空中開始を新しい式に（測った 3 点を足した：241 件）。
 - X-Plane（2026-11-24 04:57〜06:01、カスタム acf、新しい式で）：`s58_pfd_fpv` 15/0、`s99_afds_engage` 36/0、`s261_mcp_mach_limit` 9/0（空中の荷重 0.994〜0.997 g）。220 kt・3,000 ft・270 t の開始（`s411`・`v04`・`s102`）：式は 5.24 units、A/P が落ち着けた値は 5.20。FL370・M.85・238 t の GE の `s280` は 8/0（落ち着いた値 4.06）。`s217`・`s292`・`s328` など、ほかの空中開始のシナリオは回していない（親の回で）。
+
+## 29. 故障の窓に足した品目（N19-FAIL-01、2026-12-04）
+
+故障の窓（`plugins/b747_fms_bridge/failures.txt`）の 27 章の終わりに二つの群を足した（前の行はずれない）。
+
+- **STICK SHAKER L・R**（群 STALL WARNING。`laminar/B747/warning/fail/stick_shaker[0]` 機長、`[1]` 副操縦士の操縦桿のシェーカーのモーター）。
+  - 操縦桿ごとにモーターがあり、失速警報の計算機はどちらも両方のシェーカーを動かす（ATA27 p.694、p.701）。片方の故障では、もう片方が揺れる。
+  - 音の旗（`laminar/B747/warning/stick_shaker`、`.snd` の条件）は両方の故障でだけ下りる。一つの音で二つのシェーカーを表すのは模擬の単純化（片方の故障でも音は同じ）。
+  - X-Plane の stall warning（計算機の警報。`sim/flightmodel/failures/stallwarning`）は変えない。
+  - MMEL p.138 (27-32-1)：一つは使えなくてよい。
+  - 書く所：`B747.60.xt.speedtape.lua`。試験：`tests/displays/stick_shaker_fail_test.lua`。X-Plane：s486。
+- **FLT CONTROL VALVE WING 1〜4・TAIL 1〜4**（群 FLT CONTROL HYD VALVES (FAIL CLOSED)。`laminar/B747/flt_ctrls/fail/fcsov_wing[0..3]`・`fcsov_tail[0..3]`、系統 1〜4）。
+  - 故障で弁はスイッチによらずすぐ閉じる（閉じる速さは資料に無い：推定）。VALVE CLOSED（照明のモジュールが同じ弁の位置を読む）と >FLT CONT VLVS が出て（FCOM p.940、p.957）、その系統の舵面は SHUT OFF と同じく圧が来ない（翼の弁は補助翼とスポイラー、尾の弁は昇降舵・方向舵・ヨー・ダンパー：ATA27 p.10-14）。
+  - 直すと、弁の 28V DC のモーターがスイッチの位置へ 2 秒で戻す（スイッチと同じ：推定）。DC バスが無ければ閉じたまま。
+  - MMEL p.138 (27-23-2)：弁は開いたままでだけ使えなくてよい。閉じた故障はそのまま飛ぶ故障。
+  - 書く所：`B747.19.xt.hydraulics_override.lua` の弁の所（`fcsov_move`、`B747_fcsov`）だけ。試験：`tests/hyd/fcsov_fail_test.lua`。X-Plane：s487。
