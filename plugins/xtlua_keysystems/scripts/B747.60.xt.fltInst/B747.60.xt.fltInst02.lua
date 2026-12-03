@@ -2427,8 +2427,14 @@ function B747_Vspeeds()
         flapSpeed = B747_rescale(25.0, B747DR_airspeed_Vfe25, 30.0, B747DR_airspeed_Vfe30, flap_pos)
     end
 
-    local gearSpeed = B747DR_airspeed_Vmo
-    gearSpeed = B747_rescale(0.0, B747DR_airspeed_Vmo, 1.0, B747DR_airspeed_Vle, simDR_gear_deploy_ratio[0])
+    -- (2026-12-04, N19-DSP-01) the gear placard: 320 kt or M.82's CAS at the
+    -- altitude, the lower (FCOM p.429 (1.22.3), the gear lever's placard
+    -- EXTENDED 320K-.82M; FCOM p.969 (10.10.7): the maximum speed is the
+    -- lowest of Vmo/Mmo, the gear and the flap placards). M.82 is the lower
+    -- above about 28,900 ft. Before, 320 kt at any altitude (40 kt over M.82
+    -- at FL350)
+    local gearPlacard = math.min(B747DR_airspeed_Vle, B747_mach_cas(B747DR_airspeed_Mle, adc_alt))
+    local gearSpeed = B747_rescale(0.0, B747DR_airspeed_Vmo, 1.0, gearPlacard, simDR_gear_deploy_ratio[0])
 
     B747DR_airspeed_Vmax = math.min(B747DR_airspeed_Vmo, flapSpeed, gearSpeed)
 
