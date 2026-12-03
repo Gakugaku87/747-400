@@ -36,8 +36,18 @@ M.START_LIMIT = {GE = 750, PW = 535}   -- EGT start limit, °C (CF6: ATA70_80 p.
 M.TAKEOFF_LIMIT = {GE = 960, PW = 654} -- EGT takeoff limit (CF6: ATA70_80 p.395; PW: the previous code)
 M.HUNG_RATE = 0.15                  -- %N2/s: below this for HUNG_S the start hangs (CF6 windmill: ATA70_80 p.568)
 M.HUNG_S = 15
-M.STARTER_CUTOUT_N2, M.STARTER_CUTOUT_S = 54, 5   -- valve still open (ATA70_80 p.558-559)
-M.START_VLV_S = 8                   -- start valve disagreement (ATA70_80 p.558-559)
+-- STARTER CUTOUT: the start valve still open above this N2 for 5 s; ENG
+-- START VLV: the valve and the switch disagree this long; on the ground a
+-- STARTER CUTOUT keeps ENG START VLV off for its first 20 s (CF6: ATA70_80
+-- p.558-559). (2026-12-04, GAP_ANALYSIS.md N19-ENG-18) P&W (109; RR as P&W,
+-- no source): 52 %, also the start relay still closed (the START switch
+-- still in), and 5 s for ENG START VLV (PW_PPM p.523); before, the CF6's 54 %
+-- and 8 s, and no inhibit. The 20 s inhibit of the other cautions and
+-- advisories (p.523; ATA70_80 p.558) is the warning table's, not here
+M.STARTER_CUTOUT_N2 = {GE = 54, PW = 52}
+M.STARTER_CUTOUT_S = 5
+M.START_VLV_S = {GE = 8, PW = 5}
+M.CUTOUT_INHIBIT_S = 20
 M.FUEL_VLV_S = 5                    -- engine fuel or spar valve disagreement (ATA70_80 p.168-169)
 M.FAIL_N2 = 52                      -- ENG FAIL below this in the air with fuel on (ATA70_80 p.230)
 -- estimates (no values in the sources)
@@ -294,9 +304,12 @@ function M.update(s, inp, dt)
         -- ======== messages
         local sv_open = inp.start_valve[n]
         if o.start_cmd ~= sv_open then e.sv_t = e.sv_t + dt else e.sv_t = 0 end
-        msg.start_vlv[n] = e.sv_t >= M.START_VLV_S
-        if sv_open and n2 > M.STARTER_CUTOUT_N2 then e.cut_t = e.cut_t + dt else e.cut_t = 0 end
+        local held = sv_open or (not ge and inp.start_sw[n])
+        if held and n2 > M.STARTER_CUTOUT_N2[kind] then e.cut_t = e.cut_t + dt else e.cut_t = 0 end
         msg.starter_cutout[n] = e.cut_t >= M.STARTER_CUTOUT_S
+        local inhibit = inp.on_ground and msg.starter_cutout[n]
+            and e.cut_t < M.STARTER_CUTOUT_S + M.CUTOUT_INHIBIT_S
+        msg.start_vlv[n] = e.sv_t >= M.START_VLV_S[kind] and not inhibit
         local fv_wrong = (e.hpsov > 0.5) ~= run or (inp.spar_valve[n] > 0.5) ~= run
         if fv_wrong then e.fv_t = e.fv_t + dt else e.fv_t = 0 end
         msg.fuel_vlv[n] = e.fv_t >= M.FUEL_VLV_S

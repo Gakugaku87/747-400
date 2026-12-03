@@ -262,22 +262,92 @@ do
     T.equal(out.eng[1].fuel_valve, 0, "fire switch: fuel valve closed")
 end
 
--- start valve messages (FCOM p.902, ATA70_80 p.558-559)
+-- start valve messages (FCOM p.902; CF6: ATA70_80 p.558-559; (2026-12-04,
+-- N19-ENG-18) P&W: PW_PPM p.523)
 do
+    -- the valve not opening: P&W 5 s, GE 8 s
     local s, inp = setup("PW")
     inp.autostart = false
     local e = engine()
     inp.start_sw[1] = true
-    local out = run(s, inp, e, 9, false)          -- no air: the valve stays closed
-    T.check(out.msg.start_vlv[1], "start valve not opening: ENG 1 START VLV after 8 s")
-    local s2, inp2 = setup("PW")
-    inp2.autostart = false
-    local e2 = engine()
-    e2.n2, e2.burning = 60, true
-    inp2.fuel_control[1] = true
-    inp2.n2[1], inp2.burning[1] = 60, true
-    out = run(s2, inp2, e2, 6, true)              -- the valve stuck open above 54 %
-    T.check(out.msg.starter_cutout[1], "start valve stuck open: STARTER CUTOUT 1 after 5 s")
+    local out = run(s, inp, e, 4.8, false)        -- no air: the valve stays closed
+    T.check(not out.msg.start_vlv[1], "P&W, start valve not opening: no ENG 1 START VLV at 4.8 s")
+    out = run(s, inp, e, 0.4, false)
+    T.check(out.msg.start_vlv[1], "P&W: ENG 1 START VLV after 5 s")
+    local sg, inpg = setup("GE")
+    inpg.autostart = false
+    local eg = engine()
+    inpg.start_sw[1] = true
+    out = run(sg, inpg, eg, 7.8, false)
+    T.check(not out.msg.start_vlv[1], "GE: no ENG 1 START VLV at 7.8 s")
+    out = run(sg, inpg, eg, 0.4, false)
+    T.check(out.msg.start_vlv[1], "GE: ENG 1 START VLV after 8 s")
+
+    -- the valve stuck open above the cutout speed: STARTER CUTOUT after 5 s;
+    -- on the ground it keeps ENG START VLV off for 20 s
+    local function stuck_open(kind, n2, on_ground)
+        local s2, inp2 = setup(kind)
+        inp2.autostart = false
+        inp2.on_ground = on_ground
+        local e2 = engine()
+        e2.n2, e2.burning = n2, true
+        inp2.fuel_control[1] = true
+        inp2.n2[1], inp2.burning[1] = n2, true
+        return s2, inp2, e2
+    end
+    local s2, inp2, e2 = stuck_open("PW", 60, true)
+    out = run(s2, inp2, e2, 4.8, true)
+    T.check(not out.msg.starter_cutout[1], "P&W, valve stuck open: no STARTER CUTOUT at 4.8 s")
+    out = run(s2, inp2, e2, 0.4, true)
+    T.check(out.msg.starter_cutout[1], "P&W, valve stuck open: STARTER CUTOUT 1 after 5 s")
+    T.check(not out.msg.start_vlv[1], "on the ground: ENG 1 START VLV inhibited by STARTER CUTOUT")
+    out = run(s2, inp2, e2, 19.6, true)
+    T.check(not out.msg.start_vlv[1], "still inhibited 19.8 s after STARTER CUTOUT")
+    out = run(s2, inp2, e2, 0.4, true)
+    T.check(out.msg.start_vlv[1] and out.msg.starter_cutout[1], "20 s after STARTER CUTOUT: ENG 1 START VLV too")
+    s2, inp2, e2 = stuck_open("PW", 60, false)
+    out = run(s2, inp2, e2, 5.2, true)
+    T.check(out.msg.starter_cutout[1] and out.msg.start_vlv[1], "in the air: both at once (the inhibit is on the ground only)")
+    -- 53 % N2: above the P&W's 52 %, under the CF6's 54 %
+    s2, inp2, e2 = stuck_open("PW", 53, true)
+    out = run(s2, inp2, e2, 5.2, true)
+    T.check(out.msg.starter_cutout[1], "P&W, stuck open at 53 % N2: STARTER CUTOUT (52 %)")
+    s2, inp2, e2 = stuck_open("RR", 53, true)
+    out = run(s2, inp2, e2, 5.2, true)
+    T.check(out.msg.starter_cutout[1], "RR as P&W: STARTER CUTOUT at 53 % N2")
+    s2, inp2, e2 = stuck_open("GE", 53, true)
+    out = run(s2, inp2, e2, 6, true)
+    T.check(not out.msg.starter_cutout[1], "GE, stuck open at 53 % N2: no STARTER CUTOUT (54 %)")
+    s2, inp2, e2 = stuck_open("GE", 60, true)
+    out = run(s2, inp2, e2, 5.2, true)
+    T.check(out.msg.starter_cutout[1], "GE, stuck open at 60 % N2: STARTER CUTOUT after 5 s")
+    -- P&W: the start relay still closed (the START switch still in) above
+    -- 52 %, the valve closed (PW_PPM p.523); the GE's message is the valve's only
+    for _, kind in ipairs({"PW", "GE"}) do
+        local s3, inp3 = setup(kind)
+        inp3.autostart = false
+        inp3.fuel_control[1] = true
+        inp3.n2[1], inp3.burning[1] = 60, true
+        for _ = 1, 52 do
+            inp3.start_sw[1] = true             -- held in: the switch does not drop
+            out = S.update(s3, inp3, DT)
+        end
+        if kind == "PW" then
+            T.check(out.msg.starter_cutout[1], "P&W: START switch held in above 52 %: STARTER CUTOUT after 5 s")
+        else
+            T.check(not out.msg.starter_cutout[1], "GE: START switch held in, valve closed: no STARTER CUTOUT")
+        end
+    end
+    -- a normal start: neither message
+    local s4, inp4 = setup("PW")
+    inp4.autostart = false
+    local e4 = engine()
+    inp4.start_sw[1] = true
+    run(s4, inp4, e4, 24)
+    inp4.fuel_control[1] = true
+    out = run(s4, inp4, e4, 60)
+    T.check(e4.n2 > 60 and not out.msg.starter_cutout[1] and not out.msg.start_vlv[1],
+        "P&W normal start: no STARTER CUTOUT or ENG START VLV")
 end
 
 -- the START switch hold-in solenoid needs the APU battery bus (ATA70_80 p.554)
