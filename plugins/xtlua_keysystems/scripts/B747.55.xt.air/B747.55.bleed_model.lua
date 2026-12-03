@@ -140,7 +140,11 @@ function M.inputs()
             prv_open = {false, false, false, false},
             -- (2026-11-04) a start valve failed open or closed (STARTER
             -- CUTOUT, ENG n START VLV: notes/ATA-36.md §12)
-            start_open = {false, false, false, false}, start_closed = {false, false, false, false}},
+            start_open = {false, false, false, false}, start_closed = {false, false, false, false},
+            -- (2026-12-04, N19-FAIL-01) the L and R isolation valves and
+            -- the APU bleed isolation valve stuck where they are
+            -- (notes/ATA-36.md §14)
+            isln = {false, false}, apu_isln = false},
         leak = {false, false, false},              -- (2026-11-04) a duct leak in section L, C, R
     }
 end
@@ -214,9 +218,14 @@ function M.update(s, inp, dt)
     local start_need = math.max(0, M.START_SL_PSI - M.START_PER_KFT * inp.altitude / 1000)
 
     -- isolation valves: the switch drives the motor (L on AC bus 1, R on AC
-    -- bus 3); without power the valve stays where it is (LH36 p.86-87)
-    s.isln[1] = travel(s.isln[1], inp.isln_on[1] and 1 or 0, M.ISLN_TRAVEL_S, dt, inp.ac[1])
-    s.isln[2] = travel(s.isln[2], inp.isln_on[2] and 1 or 0, M.ISLN_TRAVEL_S, dt, inp.ac[3])
+    -- bus 3); without power the valve stays where it is (LH36 p.86-87).
+    -- (2026-12-04, N19-FAIL-01) the failure window's stuck valve (its
+    -- actuator: MMEL p.229, 36-11-4) stays where it is too; the VALVE light
+    -- and after 10 s BLEED ISLN L/R and their STATUS show the disagreement
+    -- (below; LH36 p.86 (page 84); ATA30_32_35_36 p.24)
+    local f = inp.fail
+    s.isln[1] = travel(s.isln[1], inp.isln_on[1] and 1 or 0, M.ISLN_TRAVEL_S, dt, inp.ac[1] and not f.isln[1])
+    s.isln[2] = travel(s.isln[2], inp.isln_on[2] and 1 or 0, M.ISLN_TRAVEL_S, dt, inp.ac[3] and not f.isln[2])
 
     -- APU bleed valve: switch ON with APU RUNNING (selector ON or START, N1
     -- 95 % for 2 s), no APU fire; motor on AC bus 2, control on DC bus 2
@@ -228,7 +237,11 @@ function M.update(s, inp, dt)
     end
     local apu_cmd = inp.apu_bleed_on and s.apu_ready_t >= M.APU_DELAY_S and not inp.apu_fire_out and inp.dc[2]
     out.apu_valve_cmd = apu_cmd
-    s.apu_pos = travel(s.apu_pos, apu_cmd and 1 or 0, M.APU_TRAVEL_S, dt, inp.ac[2])
+    -- (2026-12-04, N19-FAIL-01) the failure window's stuck APU bleed
+    -- isolation valve (MMEL p.230, 36-11-7) stays where it is: the APU
+    -- VALVE light and after 10 s >BLEED ISLN APU and its STATUS (below;
+    -- FCOM p.576, p.619; ATA30_32_35_36 p.24)
+    s.apu_pos = travel(s.apu_pos, apu_cmd and 1 or 0, M.APU_TRAVEL_S, dt, inp.ac[2] and not f.apu_isln)
 
     -- the start commands: START pulled (with AUTOSTART, once the FUEL CONTROL
     -- is RUN); the PRSOV opens backwards to let duct air to the start valve

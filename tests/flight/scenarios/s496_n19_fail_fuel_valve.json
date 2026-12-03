@@ -1,0 +1,76 @@
+{
+  "name": "s496_n19_fail_fuel_valve",
+  "description": "故障の窓の ENGINE n FUEL VALVE（N19-FAIL-01、notes/ATA-70-80.md §44）の X-Plane での確認。RJAA 34L の地上、P&W の旅客機（Northwest N663US：autostart あり）、4 発運転中で始める。エンジン 4 の燃料弁を開のまま固着させて FUEL CONTROL 4 を CUTOFF：計量弁とスパー弁が閉じるのでエンジンは止まり（FCOM p.886）、5 秒で ENG 4 FUEL VLV（FCOM p.900、ATA70_80 p.168）。直すと消える。次に閉のまま固着させて AUTOSTART で START 4・RUN：燃料が来ず点火しない、ENG 4 FUEL VLV、autostart は 2 回試して止める（ENG 4 AUTOSTART：FCOM p.880-881、p.899）。CUTOFF にして直し、もう一度始動して運転に入る",
+  "reload": true,
+  "livery": "Northwest N663US",
+  "flight": {
+    "runway_start": { "airport_id": "RJAA", "runway": "34L" },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weight": {
+      "payload_weight_in_kilograms": [ 0, 0, 0, 0, 0, 0, 0, 0, 0 ],
+      "fueltank_weight_in_kilograms": [ 0, 13499.4, 29767.9, 29767.9, 13499.4, 0, 0, 0, 0 ]
+    },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "record_start" },
+    { "do": "sleep", "seconds": 10, "note": "読み込みの後" },
+    { "do": "set", "note": "パーキング・ブレーキ", "dref": "laminar/B747/flt_ctrls/parking_brake_ratio", "value": 1 },
+    { "do": "check", "note": "P&W", "dref": "laminar/B747/engines/type", "op": "==", "value": 0, "stop": true },
+    { "do": "check", "note": "旅客機（autostart あり：FCOM p.861）", "dref": "laminar/B747/freighter", "op": "==", "value": 0, "stop": true },
+    { "do": "switch", "note": "PACK 1 OFF", "dref": "laminar/B747/air/pack_ctrl/sel_dial_pos[0]", "value": 0, "cmd": "laminar/B747/air/pack_ctrl_01/sel_dial_up", "cmd_down": "laminar/B747/air/pack_ctrl_01/sel_dial_dn" },
+    { "do": "switch", "note": "PACK 2 OFF", "dref": "laminar/B747/air/pack_ctrl/sel_dial_pos[1]", "value": 0, "cmd": "laminar/B747/air/pack_ctrl_02/sel_dial_up", "cmd_down": "laminar/B747/air/pack_ctrl_02/sel_dial_dn" },
+    { "do": "switch", "note": "PACK 3 OFF", "dref": "laminar/B747/air/pack_ctrl/sel_dial_pos[2]", "value": 0, "cmd": "laminar/B747/air/pack_ctrl_03/sel_dial_up", "cmd_down": "laminar/B747/air/pack_ctrl_03/sel_dial_dn" },
+    { "do": "switch", "note": "AUTOSTART ON", "dref": "laminar/B747/button_switch/position[45]", "value": 1, "cmd": "laminar/B747/button_switch/start_autostart" },
+    { "do": "cas", "note": "開始直後" },
+
+    { "do": "mark", "note": "燃料弁 4 の開固着" },
+    { "do": "check", "note": "開始：ENG 4 FUEL VLV なし（advisory 308）", "dref": "laminar/B747/CAS/advisory_status[308]", "op": "==", "value": 0 },
+    { "do": "set", "note": "故障の窓の ENGINE 4 FUEL VALVE（今は開）", "dref": "laminar/B747/engines/fail/fuel_valve[3]", "value": 1 },
+    { "do": "switch", "note": "FUEL CONTROL 4 CUTOFF", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[3]", "value": 0, "cmd": "laminar/B747/fuel/fuel_control_4/toggle_switch" },
+    { "do": "wait", "note": "エンジン 4 が止まる（燃料弁は開のまま、計量弁とスパー弁が閉じる：FCOM p.886）", "dref": "sim/flightmodel2/engines/engine_is_burning_fuel[3]", "op": "==", "value": 0, "timeout": 10 },
+    { "do": "check", "note": "X-Plane への燃料なし", "dref": "sim/cockpit2/engine/actuators/mixture_ratio[3]", "op": "<", "value": 0.5 },
+    { "do": "wait", "note": "5 秒で ENG 4 FUEL VLV（FCOM p.900、ATA70_80 p.168）", "dref": "laminar/B747/CAS/advisory_status[308]", "op": "==", "value": 1, "timeout": 8 },
+    { "do": "check", "note": "ほかのエンジンは出ない", "dref": "laminar/B747/CAS/advisory_status[307]", "op": "==", "value": 0 },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "cas", "note": "燃料弁 4 の開固着で CUTOFF", "has": [ "ENG 4 FUEL VLV" ] },
+    { "do": "set", "note": "燃料弁 4 を直す（CUTOFF で閉じる）", "dref": "laminar/B747/engines/fail/fuel_valve[3]", "value": 0 },
+    { "do": "wait", "note": "ENG 4 FUEL VLV が消える", "dref": "laminar/B747/CAS/advisory_status[308]", "op": "==", "value": 0, "timeout": 5 },
+    { "do": "wait", "note": "N2 4 が 10 % 未満", "dref": "sim/flightmodel/engine/ENGN_N2_[3]", "op": "<", "value": 10, "timeout": 180, "stop": true },
+
+    { "do": "mark", "note": "燃料弁 4 の閉固着で始動" },
+    { "do": "set", "note": "故障の窓の ENGINE 4 FUEL VALVE（今は閉）", "dref": "laminar/B747/engines/fail/fuel_valve[3]", "value": 1 },
+    { "do": "switch", "note": "START 4（autostart では arm だけ）", "dref": "laminar/B747/toggle_switch/position[19]", "value": 1, "cmd": "laminar/B747/toggle_switch/engine_start4" },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "switch", "note": "FUEL CONTROL 4 RUN（autostart の開始）", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[3]", "value": 1, "cmd": "laminar/B747/fuel/fuel_control_4/toggle_switch" },
+    { "do": "wait", "note": "5 秒で ENG 4 FUEL VLV（RUN なのに弁が閉）", "dref": "laminar/B747/CAS/advisory_status[308]", "op": "==", "value": 1, "timeout": 8 },
+    { "do": "wait", "note": "starter で N2 15 %（燃料を入れる速さ：PW_PPM p.472）", "dref": "sim/flightmodel/engine/ENGN_N2_[3]", "op": ">", "value": 16, "timeout": 60 },
+    { "do": "sleep", "seconds": 10 },
+    { "do": "check", "note": "点火しない（燃料が来ない）", "dref": "sim/flightmodel2/engines/engine_is_burning_fuel[3]", "op": "==", "value": 0 },
+    { "do": "wait", "note": "autostart が 2 回試して止める：ENG 4 AUTOSTART（caution 22：FCOM p.880-881、p.899）", "dref": "laminar/B747/CAS/caution_status[22]", "op": "==", "value": 1, "timeout": 120 },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "cas", "note": "燃料弁 4 の閉固着の始動", "has": [ "ENG 4 FUEL VLV", "ENG 4 AUTOSTART" ] },
+    { "do": "switch", "note": "FUEL CONTROL 4 CUTOFF（中止を解く）", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[3]", "value": 0, "cmd": "laminar/B747/fuel/fuel_control_4/toggle_switch" },
+    { "do": "set", "note": "燃料弁 4 を直す", "dref": "laminar/B747/engines/fail/fuel_valve[3]", "value": 0 },
+    { "do": "wait", "note": "ENG 4 AUTOSTART が消える", "dref": "laminar/B747/CAS/caution_status[22]", "op": "==", "value": 0, "timeout": 5 },
+    { "do": "wait", "note": "ENG 4 FUEL VLV が消える", "dref": "laminar/B747/CAS/advisory_status[308]", "op": "==", "value": 0, "timeout": 5 },
+    { "do": "wait", "note": "N2 4 が 10 % 未満", "dref": "sim/flightmodel/engine/ENGN_N2_[3]", "op": "<", "value": 10, "timeout": 180, "stop": true },
+
+    { "do": "mark", "note": "直した後の始動" },
+    { "do": "switch", "note": "START 4", "dref": "laminar/B747/toggle_switch/position[19]", "value": 1, "cmd": "laminar/B747/toggle_switch/engine_start4" },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "switch", "note": "FUEL CONTROL 4 RUN", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[3]", "value": 1, "cmd": "laminar/B747/fuel/fuel_control_4/toggle_switch" },
+    { "do": "wait", "note": "アイドル（N2 60 %）", "dref": "sim/flightmodel/engine/ENGN_N2_[3]", "op": ">=", "value": 60, "timeout": 120, "stop": true },
+    { "do": "sleep", "seconds": 15 },
+    { "do": "cas", "note": "直した後の始動の後", "lacks": [ "ENG 4 FUEL VLV", "ENG 4 AUTOSTART" ] }
+  ]
+}

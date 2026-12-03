@@ -628,6 +628,10 @@ F laminar/B747/fire/fail/duct_leak[0] on BLEED DUCT LEAK LEFT
 F laminar/B747/fire/fail/duct_leak[1] on BLEED DUCT LEAK CENTER
 F laminar/B747/fire/fail/duct_leak[2] on BLEED DUCT LEAK RIGHT
 F laminar/B747/air/fail/apu_air on APU BLEED AIR (NO AIR)
+G ISOLATION VALVES (STUCK WHERE THEY ARE)
+F laminar/B747/air/fail/isln[0] on ISLN VALVE L
+F laminar/B747/air/fail/isln[1] on ISLN VALVE R
+F laminar/B747/air/fail/apu_isln on APU BLEED ISOLATION VALVE
 
 D
 L 75 90 75 120
@@ -782,3 +786,28 @@ F laminar/B747/engines/fail/egt_high[0] on ENGINE 1 EGT OVERTEMP (P&W, GE)
 F laminar/B747/engines/fail/egt_high[1] on ENGINE 2 EGT OVERTEMP (P&W, GE)
 F laminar/B747/engines/fail/egt_high[2] on ENGINE 3 EGT OVERTEMP (P&W, GE)
 F laminar/B747/engines/fail/egt_high[3] on ENGINE 4 EGT OVERTEMP (P&W, GE)
+G ENGINE FUEL VALVES (STUCK WHERE THEY ARE)
+F laminar/B747/engines/fail/fuel_valve[0] on ENGINE 1 FUEL VALVE
+F laminar/B747/engines/fail/fuel_valve[1] on ENGINE 2 FUEL VALVE
+F laminar/B747/engines/fail/fuel_valve[2] on ENGINE 3 FUEL VALVE
+F laminar/B747/engines/fail/fuel_valve[3] on ENGINE 4 FUEL VALVE
+G START CONTROL
+F laminar/B747/engines/fail/speed_card[0] on ENGINE 1 SPEED CARD (START SW HELD)
+F laminar/B747/engines/fail/speed_card[1] on ENGINE 2 SPEED CARD (START SW HELD)
+F laminar/B747/engines/fail/speed_card[2] on ENGINE 3 SPEED CARD (START SW HELD)
+F laminar/B747/engines/fail/speed_card[3] on ENGINE 4 SPEED CARD (START SW HELD)
+F laminar/B747/engines/fail/autostart[0] on ENGINE 1 AUTOSTART (NOT P&W FREIGHTER)
+F laminar/B747/engines/fail/autostart[1] on ENGINE 2 AUTOSTART (NOT P&W FREIGHTER)
+F laminar/B747/engines/fail/autostart[2] on ENGINE 3 AUTOSTART (NOT P&W FREIGHTER)
+F laminar/B747/engines/fail/autostart[3] on ENGINE 4 AUTOSTART (NOT P&W FREIGHTER)
+G CONTINUOUS IGNITION SELECTION
+F laminar/B747/engines/fail/ign_flaps on BY THE FLAPS (ALL ENGINES)
+F laminar/B747/engines/fail/ign_nai[0] on BY NACELLE ANTI-ICE 1
+F laminar/B747/engines/fail/ign_nai[1] on BY NACELLE ANTI-ICE 2
+F laminar/B747/engines/fail/ign_nai[2] on BY NACELLE ANTI-ICE 3
+F laminar/B747/engines/fail/ign_nai[3] on BY NACELLE ANTI-ICE 4
+G REVERSE LEVER INTERLOCK (NOT RELEASED)
+F laminar/B747/engines/fail/rev_interlock[0] on ENGINE 1 (REVERSE IDLE ONLY)
+F laminar/B747/engines/fail/rev_interlock[1] on ENGINE 2 (REVERSE IDLE ONLY)
+F laminar/B747/engines/fail/rev_interlock[2] on ENGINE 3 (REVERSE IDLE ONLY)
+F laminar/B747/engines/fail/rev_interlock[3] on ENGINE 4 (REVERSE IDLE ONLY)

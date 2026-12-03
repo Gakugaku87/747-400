@@ -169,6 +169,93 @@ rt:set("laminar/B747/button_switch/position", 44, 0)
 seconds(1)
 T.equal(rt:get("sim/cockpit2/engine/actuators/igniter_on", 0), 0, "CON OFF: igniter off")
 
+-- (2026-12-04, N19-FAIL-01) the failure window's engine fuel valve stuck
+-- (engines/fail/fuel_valve) reaches the model: engine 1 at idle, its spar
+-- valve open (the fuel module's, a stand-in here); stuck open, CUTOFF: no
+-- fuel to X-Plane, ENG 1 FUEL VLV (advisory 305) after 5 s; repaired, it goes
+local FV_FAIL, SPAR1, ADV = "laminar/B747/engines/fail/fuel_valve", "laminar/B747/fuel/spar_vlv1_pos",
+    "laminar/B747/CAS/advisory_status"
+rt:set(SPAR1, 1)
+seconds(6)
+T.equal(rt:get(ADV, 305), 0, "engine 1 at RUN, its valves open: no ENG 1 FUEL VLV")
+rt:set(FV_FAIL, 0, 1)
+rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 0, 0)
+rt:set(SPAR1, 0)
+seconds(1)
+T.equal(rt:get("sim/cockpit2/engine/actuators/mixture_ratio", 0), 0, "fuel valve 1 stuck open, CUTOFF: no fuel to X-Plane")
+T.equal(rt:get(ADV, 305), 0, "fuel valve 1 stuck open, CUTOFF: no ENG 1 FUEL VLV at 1 s")
+seconds(4.5)
+T.equal(rt:get(ADV, 305), 1, "fuel valve 1 stuck open, CUTOFF: ENG 1 FUEL VLV after 5 s")
+rt:set(FV_FAIL, 0, 0)
+seconds(0.2)
+T.equal(rt:get(ADV, 305), 0, "fuel valve 1 repaired: no ENG 1 FUEL VLV")
+rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 0, 1)
+rt:set(SPAR1, 1)
+seconds(0.2)
+
+-- (2026-12-04, N19-FAIL-01) the N2 speed card failed (engines/fail/speed_card)
+-- reaches the model: START 1 pulled at idle is not let go, start valve 1
+-- stays open, STARTER CUTOUT 1 after 5 s; repaired, the switch drops
+local CARD_FAIL, CAUT = "laminar/B747/engines/fail/speed_card", "laminar/B747/CAS/caution_status"
+local function count_cmd(name)
+    local c = 0
+    for _, l in ipairs(rt.command_log) do if l.name == name then c = c + 1 end end
+    return c
+end
+rt:set(CARD_FAIL, 0, 1)
+local offs = count_cmd("laminar/B747/toggle_switch/engine_start1_off")
+rt:set("laminar/B747/toggle_switch/position", 16, 1)
+seconds(1)
+T.equal(count_cmd("laminar/B747/toggle_switch/engine_start1_off"), offs, "speed card 1 failed, START 1 at idle: not let go")
+T.equal(rt:get(CMD, 0), 1, "speed card 1 failed, START 1 out: start valve 1 open")
+seconds(4.5)
+T.equal(rt:get(CAUT, 61), 1, "speed card 1 failed, START 1 out: STARTER CUTOUT 1")
+rt:set(CARD_FAIL, 0, 0)
+seconds(0.3)
+T.equal(rt:get("laminar/B747/toggle_switch/position", 16), 0, "speed card 1 repaired: START 1 let go")
+T.equal(rt:get(CMD, 0), 0, "speed card 1 repaired: start valve 1 closed")
+
+-- the continuous ignition's selection (engines/fail/ign_flaps, ign_nai):
+-- engine 1 at idle, flaps out: igniter on; by the flaps failed, off and the
+-- P&W's ENG IGNITION; NAI 1 ON selects it again; by NAI 1 failed, off
+local IGN, FLAPS = "sim/cockpit2/engine/actuators/igniter_on", "laminar/B747/cablecontrols/flap_ratio"
+rt:set(FLAPS, 0.33)
+seconds(1)
+T.equal(rt:get(IGN, 0), 1, "flaps out: X-Plane's igniter 1 on")
+T.equal(rt:get(ADV, 109), 0, "flaps out: no ENG IGNITION")
+rt:set("laminar/B747/engines/fail/ign_flaps", 1)
+seconds(0.2)
+T.equal(rt:get(IGN, 0), 0, "the flaps' selection failed: igniter off")
+T.equal(rt:get(ADV, 109), 1, "the flaps' selection failed: ENG IGNITION (P&W)")
+rt:set("laminar/B747/button_switch/position", 68, 1)      -- NAI 1
+seconds(0.2)
+T.equal(rt:get(IGN, 0), 1, "the flaps' selection failed, NAI 1 ON: igniter on")
+rt:set("laminar/B747/engines/fail/ign_nai", 0, 1)
+seconds(0.2)
+T.equal(rt:get(IGN, 0), 0, "NAI 1's selection failed too: igniter off")
+rt:set("laminar/B747/engines/fail/ign_flaps", 0)
+rt:set("laminar/B747/engines/fail/ign_nai", 0, 0)
+rt:set("laminar/B747/button_switch/position", 68, 0)
+rt:set(FLAPS, 0)
+seconds(0.2)
+T.equal(rt:get(ADV, 109), 0, "repaired, flaps up: no ENG IGNITION")
+
+-- the autostart failed (engines/fail/autostart): START 4 and RUN 4 open no
+-- start valve, ENG 4 AUTOSTART (caution 22), START 4 let go; CUTOFF clears it
+rt:set("laminar/B747/engines/fail/autostart", 3, 1)
+offs = count_cmd("laminar/B747/toggle_switch/engine_start4_off")
+rt:set("laminar/B747/toggle_switch/position", 19, 1)
+rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 3, 1)
+seconds(1)
+T.equal(rt:get(CMD, 3), 0, "autostart 4 failed, START 4 and RUN: no start valve")
+T.equal(rt:get(CAUT, 22), 1, "autostart 4 failed: ENG 4 AUTOSTART")
+T.check(count_cmd("laminar/B747/toggle_switch/engine_start4_off") > offs, "autostart 4 failed: START 4 let go (command logged)")
+rt:set("laminar/B747/toggle_switch/position", 19, 0)
+rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 3, 0)
+seconds(0.2)
+T.equal(rt:get(CAUT, 22), 0, "CUTOFF 4: no ENG 4 AUTOSTART")
+rt:set("laminar/B747/engines/fail/autostart", 3, 0)
+
 -- in the air with FUEL CONTROL 2 CUTOFF: >ENG 2 SHUTDOWN; engine 1 at 40 %: ENG 1 FAIL
 rt:set("laminar/B747/gear/air_ground/pri_gnd", 0)
 rt:set(N2, 0, 40)
