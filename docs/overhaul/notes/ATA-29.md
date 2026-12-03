@@ -479,3 +479,20 @@ HYD OVHT SYS       = TEMP > 104 °C
   - 1 版目（負号を左端の桁だけに置いた形）は、−1 で「- 1」と 1 桁あいた。
 - APU の EGT（STAT、4 桁、`sim/cockpit2/electrical/APU_EGT_c`）にも同じ形を試したが、−21.8 ℃ で負号が出なかった。原因は分からない（作りは作動油と同じで、X-Plane の Log.txt にも何も無い）ので、外した。残る宿題。
 - 試験：`tests/hyd/panel_temp_signs_test.lua`（339 件。17 個の LED の負号の位置・条件・光と母線と、−40〜+5 ℃ を振って出る負号が数字の桁と合うこと。直す前の acf では 115 件のうち 67 件が落ちる）。X-Plane の境は値を含むので、−9.5 ちょうどの 1 点では 2 つの負号が両方出る（LED は 10）。
+
+## 18. 故障の窓に足した品目（N19-FAIL-01、2026-12-04）
+
+MMEL（p.176–178、29-4〜29-6）の品目から、EDP の圧力スイッチと、リザーバの与圧を故障の窓に足した（役 FB1）。
+
+- EDP の圧力スイッチ（`laminar/B747/hydraulics/fail/edp_press_switch[4]`、窓の「ENGINE PUMP n PRESSURE SWITCH」）
+  - 資料：MMEL p.178（34-1 2)）：1 つは不作動でよい。ただし、その系統の demand pump の AUTO を不作動とみなす。ATA29_32 p.61、p.141、p.143：HYDIM は EDP の圧力スイッチ（1,400 psi で低、1,600 psi で戻る）で、demand pump の run on demand、ENGINE PRESS の灯、HYD PRESS ENG、STATUS を出す。p.86–89：AUX ポンプは EDP と demand pump の両方のスイッチが低のときだけ回る。
+  - 作り（`B747.19.hyd_model.lua`）：故障したスイッチは低圧を見ない（推定：MMEL の「AUTO を不作動とみなす」に合う向き。逆の向き、低のまま固まる形は作っていない）。HYDIM から見て EDP の圧が低にならないので、次のことが起きない：
+    - demand pump の AUTO の run on demand。フラップと FUEL CONTROL CUTOFF での運転は残る。
+    - ENGINE PRESS の灯、HYD PRESS ENG、その STATUS、synoptic の EDP の琥珀。
+    - 系統 4 の AUX ポンプ。
+  - 系統の圧（HYD PRESS SYS、SYS FAULT）は自分の発信器から出るので、そのまま出る。HYD-02 の注（MMEL の裏付け）に合う。
+- リザーバの与圧（`laminar/B747/hydraulics/fail/rsvr_press[4]`、窓の「RESERVOIR n PRESSURIZATION」）
+  - 資料：ATA29_32 p.36：どのリザーバも、調圧した空気で与圧する。p.38：与圧のモジュール（45 psi）と低圧のスイッチは、エンジンの strut ごとに 1 つずつ。6.3 psig を下回ると STATUS。MMEL p.176（31-1）：HYD RSVR PRESS のメッセージの品目。
+  - 作り：リザーバの圧を系統ごとに持つようにした（前は 1 つで、4 つ一緒に出た：HYD-18）。故障した系統は空気を受けず、抽気が無いときと同じ速さ（`RSVR_DECAY_S` 300 秒、前からの推定）で下がる。45 psi からなら約 10 分で STATUS HYD RSVR PRESS n と synoptic の RSVR PRESS n が出る。故障を消すと元の圧に戻る。
+  - 推定・作っていないもの：与圧の源は、前と同じく左右のダクトの高い方 1 つ（strut ごとの源の違いは作っていない）。リザーバの圧が下がっても、ポンプには効かせない（資料に効き方が無い）。
+- 試験：`tests/hyd/hyd_model_test.lua`（EDP 2 のスイッチと EDP 2・3 の故障、AUX 4、リザーバ 2。故障と、戻したとき）、`tests/hyd/hyd_module_test.lua`（dataref を通して、ENGINE PUMP 2 OFF で灯・メッセージ・ACMP 2 が出ない、リザーバ 3 の STATUS と synoptic）。

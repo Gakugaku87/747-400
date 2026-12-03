@@ -372,6 +372,10 @@ F laminar/B747/hydraulics/fail/edp[0] on ENGINE PUMP 1
 F laminar/B747/hydraulics/fail/edp[1] on ENGINE PUMP 2
 F laminar/B747/hydraulics/fail/edp[2] on ENGINE PUMP 3
 F laminar/B747/hydraulics/fail/edp[3] on ENGINE PUMP 4
+F laminar/B747/hydraulics/fail/edp_press_switch[0] on ENGINE PUMP 1 PRESSURE SWITCH
+F laminar/B747/hydraulics/fail/edp_press_switch[1] on ENGINE PUMP 2 PRESSURE SWITCH
+F laminar/B747/hydraulics/fail/edp_press_switch[2] on ENGINE PUMP 3 PRESSURE SWITCH
+F laminar/B747/hydraulics/fail/edp_press_switch[3] on ENGINE PUMP 4 PRESSURE SWITCH
 G DEMAND PUMPS
 F laminar/B747/hydraulics/fail/demand_pump[0] on DEMAND PUMP 1 (AIR)
 F laminar/B747/hydraulics/fail/demand_pump[1] on DEMAND PUMP 2 (ELEC)
@@ -387,6 +391,11 @@ F laminar/B747/hydraulics/fail/overheat[0] on SYSTEM 1 FLUID OVERHEAT
 F laminar/B747/hydraulics/fail/overheat[1] on SYSTEM 2 FLUID OVERHEAT
 F laminar/B747/hydraulics/fail/overheat[2] on SYSTEM 3 FLUID OVERHEAT
 F laminar/B747/hydraulics/fail/overheat[3] on SYSTEM 4 FLUID OVERHEAT
+G RESERVOIRS
+F laminar/B747/hydraulics/fail/rsvr_press[0] on RESERVOIR 1 PRESSURIZATION
+F laminar/B747/hydraulics/fail/rsvr_press[1] on RESERVOIR 2 PRESSURIZATION
+F laminar/B747/hydraulics/fail/rsvr_press[2] on RESERVOIR 3 PRESSURIZATION
+F laminar/B747/hydraulics/fail/rsvr_press[3] on RESERVOIR 4 PRESSURIZATION
 
 D
 L 125 100 125 140
