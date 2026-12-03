@@ -148509,7 +148509,7 @@ GROUP Upper EICAS
                     POS 1748.000000 617.000000
                     IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                     DATAREF laminar/B747/engines/oil_temp_degC[3]
-                    SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[3]
+                    SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[3]
                     HIDE
                     LIGHT_MODE GLASS_AUTO
                     LIGHT_RHEOSTAT 9
@@ -148526,7 +148526,7 @@ GROUP Upper EICAS
                     POS 1642.000000 617.000000
                     IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                     DATAREF laminar/B747/engines/oil_temp_degC[2]
-                    SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[2]
+                    SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[2]
                     HIDE
                     LIGHT_MODE GLASS_AUTO
                     LIGHT_RHEOSTAT 9
@@ -148543,7 +148543,7 @@ GROUP Upper EICAS
                     POS 1536.000000 617.000000
                     IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                     DATAREF laminar/B747/engines/oil_temp_degC[1]
-                    SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[1]
+                    SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[1]
                     HIDE
                     LIGHT_MODE GLASS_AUTO
                     LIGHT_RHEOSTAT 9
@@ -148560,7 +148560,7 @@ GROUP Upper EICAS
                     POS 1430.000000 617.000000
                     IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                     DATAREF laminar/B747/engines/oil_temp_degC[0]
-                    SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[0]
+                    SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[0]
                     HIDE
                     LIGHT_MODE GLASS_AUTO
                     LIGHT_RHEOSTAT 9
@@ -148574,14 +148574,13 @@ GROUP Upper EICAS
                     ROUNDING ROUND_ROUND
 
                 END_GROUP
-                GROUP Amber Hi
+                GROUP Amber
                   GROUP Engine 4 1
-                    SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[3]
                     gen_LED Engine 4
                       POS 1748.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                       DATAREF laminar/B747/engines/oil_temp_degC[3]
-                      SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[3]
+                      SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[3]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148596,12 +148595,11 @@ GROUP Upper EICAS
 
                   END_GROUP
                   GROUP Engine 3 1
-                    SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[2]
                     gen_LED Engine 3
                       POS 1642.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                       DATAREF laminar/B747/engines/oil_temp_degC[2]
-                      SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[2]
+                      SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[2]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148616,12 +148614,11 @@ GROUP Upper EICAS
 
                   END_GROUP
                   GROUP Engine 2 1
-                    SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[1]
                     gen_LED Engine 2
                       POS 1536.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                       DATAREF laminar/B747/engines/oil_temp_degC[1]
-                      SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[1]
+                      SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[1]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148636,12 +148633,11 @@ GROUP Upper EICAS
 
                   END_GROUP
                   GROUP Engine 1 1
-                    SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[0]
                     gen_LED Engine 1
                       POS 1430.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                       DATAREF laminar/B747/engines/oil_temp_degC[0]
-                      SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[0]
+                      SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[0]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148658,12 +148654,11 @@ GROUP Upper EICAS
                 END_GROUP
                 GROUP Normal
                   GROUP Engine 4 1
-                    SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[3]
                     gen_LED Engine 4
                       POS 1748.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                       DATAREF laminar/B747/engines/oil_temp_degC[3]
-                      SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[3]
+                      SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[3]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148678,12 +148673,11 @@ GROUP Upper EICAS
 
                   END_GROUP
                   GROUP Engine 3 1
-                    SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[2]
                     gen_LED Engine 3
                       POS 1642.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                       DATAREF laminar/B747/engines/oil_temp_degC[2]
-                      SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[2]
+                      SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[2]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148698,12 +148692,11 @@ GROUP Upper EICAS
 
                   END_GROUP
                   GROUP Engine 2 1
-                    SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[1]
                     gen_LED Engine 2
                       POS 1536.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                       DATAREF laminar/B747/engines/oil_temp_degC[1]
-                      SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[1]
+                      SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[1]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148718,12 +148711,11 @@ GROUP Upper EICAS
 
                   END_GROUP
                   GROUP Engine 1 1
-                    SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[0]
                     gen_LED Engine 1
                       POS 1430.000000 617.000000
                       IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                       DATAREF laminar/B747/engines/oil_temp_degC[0]
-                      SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[0]
+                      SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[0]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
                       LIGHT_RHEOSTAT 9
@@ -148737,76 +148729,6 @@ GROUP Upper EICAS
                       ROUNDING ROUND_ROUND
 
                   END_GROUP
-                END_GROUP
-                GROUP Amber Lo
-                  gen_LED Engine 4
-                    POS 1748.000000 617.000000
-                    IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                    DATAREF laminar/B747/engines/oil_temp_degC[3]
-                    SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[3]
-                    HIDE
-                    LIGHT_MODE GLASS_AUTO
-                    LIGHT_RHEOSTAT 9
-                    BUS_SRC 2
-                    KEY_FRAME 0.000000 0.000000 1.000000
-                    KEY_FRAME 1.000000 1.000000
-                    DIGITS 3
-                    DECIMALS 0
-                    PERIOD_WIDTH 0
-                    LED_ROWS 4
-                    ROUNDING ROUND_ROUND
-
-                  gen_LED Engine 3
-                    POS 1642.000000 617.000000
-                    IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                    DATAREF laminar/B747/engines/oil_temp_degC[2]
-                    SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[2]
-                    HIDE
-                    LIGHT_MODE GLASS_AUTO
-                    LIGHT_RHEOSTAT 9
-                    BUS_SRC 2
-                    KEY_FRAME 0.000000 0.000000 1.000000
-                    KEY_FRAME 1.000000 1.000000
-                    DIGITS 3
-                    DECIMALS 0
-                    PERIOD_WIDTH 0
-                    LED_ROWS 4
-                    ROUNDING ROUND_ROUND
-
-                  gen_LED Engine 2
-                    POS 1536.000000 617.000000
-                    IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                    DATAREF laminar/B747/engines/oil_temp_degC[1]
-                    SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[1]
-                    HIDE
-                    LIGHT_MODE GLASS_AUTO
-                    LIGHT_RHEOSTAT 9
-                    BUS_SRC 2
-                    KEY_FRAME 0.000000 0.000000 1.000000
-                    KEY_FRAME 1.000000 1.000000
-                    DIGITS 3
-                    DECIMALS 0
-                    PERIOD_WIDTH 0
-                    LED_ROWS 4
-                    ROUNDING ROUND_ROUND
-
-                  gen_LED Engine 1
-                    POS 1430.000000 617.000000
-                    IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                    DATAREF laminar/B747/engines/oil_temp_degC[0]
-                    SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[0]
-                    HIDE
-                    LIGHT_MODE GLASS_AUTO
-                    LIGHT_RHEOSTAT 9
-                    BUS_SRC 2
-                    KEY_FRAME 0.000000 0.000000 1.000000
-                    KEY_FRAME 1.000000 1.000000
-                    DIGITS 3
-                    DECIMALS 0
-                    PERIOD_WIDTH 0
-                    LED_ROWS 4
-                    ROUNDING ROUND_ROUND
-
                 END_GROUP
               END_GROUP
               gen_rotary Background
@@ -155415,7 +155337,7 @@ GROUP LOWER EICAS POWER
                     gen_pointer Engine 1
                       POS 1466.500000 75.500000
                       IMAGE CRT Displays/EICAS Lower/ptr_right_red
-                      DATAREF laminar/B747/engines/oil_press_psi[0]
+                      DATAREF laminar/B747/engines/oil_press_tape[0]
                       SHOW_EQUAL 1.000000 laminar/B747/engines/EICAS2_oil_press_status[0]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
@@ -155432,7 +155354,7 @@ GROUP LOWER EICAS POWER
                     gen_pointer Engine 2
                       POS 1502.500000 75.500000
                       IMAGE CRT Displays/EICAS Lower/ptr_left_red
-                      DATAREF laminar/B747/engines/oil_press_psi[1]
+                      DATAREF laminar/B747/engines/oil_press_tape[1]
                       SHOW_EQUAL 1.000000 laminar/B747/engines/EICAS2_oil_press_status[1]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
@@ -155454,7 +155376,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 1
                         POS 1466.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_right
-                        DATAREF laminar/B747/engines/oil_press_psi[0]
+                        DATAREF laminar/B747/engines/oil_press_tape[0]
                         SHOW_EQUAL 0.000000 laminar/B747/engines/oil_press_amber[0]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155474,7 +155396,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 1 Amber
                         POS 1466.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_right_amber
-                        DATAREF laminar/B747/engines/oil_press_psi[0]
+                        DATAREF laminar/B747/engines/oil_press_tape[0]
                         SHOW_EQUAL 1.000000 laminar/B747/engines/oil_press_amber[0]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155494,7 +155416,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 2
                         POS 1502.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_left
-                        DATAREF laminar/B747/engines/oil_press_psi[1]
+                        DATAREF laminar/B747/engines/oil_press_tape[1]
                         SHOW_EQUAL 0.000000 laminar/B747/engines/oil_press_amber[1]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155514,7 +155436,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 2 Amber
                         POS 1502.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_left_amber
-                        DATAREF laminar/B747/engines/oil_press_psi[1]
+                        DATAREF laminar/B747/engines/oil_press_tape[1]
                         SHOW_EQUAL 1.000000 laminar/B747/engines/oil_press_amber[1]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155562,7 +155484,7 @@ GROUP LOWER EICAS POWER
                     gen_pointer Engine 3
                       POS 1676.500000 75.500000
                       IMAGE CRT Displays/EICAS Lower/ptr_right_red
-                      DATAREF laminar/B747/engines/oil_press_psi[2]
+                      DATAREF laminar/B747/engines/oil_press_tape[2]
                       SHOW_EQUAL 1.000000 laminar/B747/engines/EICAS2_oil_press_status[2]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
@@ -155579,7 +155501,7 @@ GROUP LOWER EICAS POWER
                     gen_pointer Engine 4
                       POS 1712.500000 75.500000
                       IMAGE CRT Displays/EICAS Lower/ptr_left_red
-                      DATAREF laminar/B747/engines/oil_press_psi[3]
+                      DATAREF laminar/B747/engines/oil_press_tape[3]
                       SHOW_EQUAL 1.000000 laminar/B747/engines/EICAS2_oil_press_status[3]
                       HIDE
                       LIGHT_MODE GLASS_AUTO
@@ -155601,7 +155523,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 3
                         POS 1676.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_right
-                        DATAREF laminar/B747/engines/oil_press_psi[2]
+                        DATAREF laminar/B747/engines/oil_press_tape[2]
                         SHOW_EQUAL 0.000000 laminar/B747/engines/oil_press_amber[2]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155621,7 +155543,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 3 Amber
                         POS 1676.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_right_amber
-                        DATAREF laminar/B747/engines/oil_press_psi[2]
+                        DATAREF laminar/B747/engines/oil_press_tape[2]
                         SHOW_EQUAL 1.000000 laminar/B747/engines/oil_press_amber[2]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155641,7 +155563,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 4
                         POS 1712.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_left
-                        DATAREF laminar/B747/engines/oil_press_psi[3]
+                        DATAREF laminar/B747/engines/oil_press_tape[3]
                         SHOW_EQUAL 0.000000 laminar/B747/engines/oil_press_amber[3]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155661,7 +155583,7 @@ GROUP LOWER EICAS POWER
                       gen_pointer Engine 4 Amber
                         POS 1712.500000 75.500000
                         IMAGE CRT Displays/EICAS Lower/ptr_left_amber
-                        DATAREF laminar/B747/engines/oil_press_psi[3]
+                        DATAREF laminar/B747/engines/oil_press_tape[3]
                         SHOW_EQUAL 1.000000 laminar/B747/engines/oil_press_amber[3]
                         HIDE
                         LIGHT_MODE GLASS_AUTO
@@ -155712,7 +155634,7 @@ GROUP LOWER EICAS POWER
                   POS 1751.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                   DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[3]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[3]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155729,7 +155651,7 @@ GROUP LOWER EICAS POWER
                   POS 1636.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                   DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[2]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[2]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155746,7 +155668,7 @@ GROUP LOWER EICAS POWER
                   POS 1541.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                   DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[1]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[1]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155763,7 +155685,7 @@ GROUP LOWER EICAS POWER
                   POS 1426.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.red
                   DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[0]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[0]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155777,14 +155699,13 @@ GROUP LOWER EICAS POWER
                   ROUNDING ROUND_ROUND
 
               END_GROUP
-              GROUP Amber Hi
+              GROUP Amber
                 HIDE
                 gen_LED Engine 4
                   POS 1751.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                   DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[3]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[3]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155801,8 +155722,7 @@ GROUP LOWER EICAS POWER
                   POS 1636.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                   DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[2]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[2]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155819,8 +155739,7 @@ GROUP LOWER EICAS POWER
                   POS 1541.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                   DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[1]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[1]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155837,8 +155756,7 @@ GROUP LOWER EICAS POWER
                   POS 1426.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
                   DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[0]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[0]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155858,8 +155776,7 @@ GROUP LOWER EICAS POWER
                   POS 1751.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                   DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[3]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[3]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155876,8 +155793,7 @@ GROUP LOWER EICAS POWER
                   POS 1636.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                   DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[2]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[2]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155894,8 +155810,7 @@ GROUP LOWER EICAS POWER
                   POS 1541.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                   DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[1]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[1]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -155912,79 +155827,7 @@ GROUP LOWER EICAS POWER
                   POS 1426.000000 -22.000000
                   IMAGE CRT Displays/LED/LED_3.26B.xx###0.white
                   DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[0]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 0.000000 1.000000
-                  KEY_FRAME 1.000000 1.000000
-                  DIGITS 3
-                  DECIMALS 0
-                  PERIOD_WIDTH 0
-                  LED_ROWS 4
-                  ROUNDING ROUND_ROUND
-
-              END_GROUP
-              GROUP Amber Lo
-                HIDE
-                gen_LED Engine 4
-                  POS 1751.000000 -22.000000
-                  IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[3]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 0.000000 1.000000
-                  KEY_FRAME 1.000000 1.000000
-                  DIGITS 3
-                  DECIMALS 0
-                  PERIOD_WIDTH 0
-                  LED_ROWS 4
-                  ROUNDING ROUND_ROUND
-
-                gen_LED Engine 3
-                  POS 1636.000000 -22.000000
-                  IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[2]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 0.000000 1.000000
-                  KEY_FRAME 1.000000 1.000000
-                  DIGITS 3
-                  DECIMALS 0
-                  PERIOD_WIDTH 0
-                  LED_ROWS 4
-                  ROUNDING ROUND_ROUND
-
-                gen_LED Engine 2
-                  POS 1541.000000 -22.000000
-                  IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[1]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 0.000000 1.000000
-                  KEY_FRAME 1.000000 1.000000
-                  DIGITS 3
-                  DECIMALS 0
-                  PERIOD_WIDTH 0
-                  LED_ROWS 4
-                  ROUNDING ROUND_ROUND
-
-                gen_LED Engine 1
-                  POS 1426.000000 -22.000000
-                  IMAGE CRT Displays/LED/LED_3.26B.xx###0.amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[0]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[0]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156027,8 +155870,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 4 Red
                   POS 1712.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_left_red
-                  DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[3]
+                  DATAREF laminar/B747/engines/oil_temp_tape[3]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[3]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156042,30 +155885,11 @@ GROUP LOWER EICAS POWER
                   IS_VERTICAL 1
                   OFFSET 0.000000
 
-                gen_pointer Engine 4 Amber Hi
+                gen_pointer Engine 4 Amber
                   POS 1712.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_left_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[3]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 -40.000000 1.000000
-                  KEY_FRAME 50.000000 -16.000000 1.000000
-                  KEY_FRAME 160.000000 26.000000 1.000000
-                  KEY_FRAME 175.000000 38.000000 1.000000
-                  KEY_FRAME 999.000000 38.000000
-                  IS_DRAGGABLE 0
-                  IS_VERTICAL 1
-                  OFFSET 0.000000
-
-                gen_pointer Engine 4 Amber Lo
-                  POS 1712.500000 -21.500000
-                  IMAGE CRT Displays/EICAS Lower/ptr_left_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[3]
+                  DATAREF laminar/B747/engines/oil_temp_tape[3]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[3]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156082,9 +155906,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 4
                   POS 1712.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_left
-                  DATAREF laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[3]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[3]
+                  DATAREF laminar/B747/engines/oil_temp_tape[3]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[3]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156101,8 +155924,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 3 Red
                   POS 1676.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_right_red
-                  DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[2]
+                  DATAREF laminar/B747/engines/oil_temp_tape[2]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[2]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156116,30 +155939,11 @@ GROUP LOWER EICAS POWER
                   IS_VERTICAL 1
                   OFFSET 0.000000
 
-                gen_pointer Engine 3 Amber Hi
+                gen_pointer Engine 3 Amber
                   POS 1676.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_right_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[2]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 -40.000000 1.000000
-                  KEY_FRAME 50.000000 -16.000000 1.000000
-                  KEY_FRAME 160.000000 26.000000 1.000000
-                  KEY_FRAME 175.000000 38.000000 1.000000
-                  KEY_FRAME 999.000000 38.000000
-                  IS_DRAGGABLE 0
-                  IS_VERTICAL 1
-                  OFFSET 0.000000
-
-                gen_pointer Engine 3 Amber Lo
-                  POS 1676.500000 -21.500000
-                  IMAGE CRT Displays/EICAS Lower/ptr_right_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[2]
+                  DATAREF laminar/B747/engines/oil_temp_tape[2]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[2]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156156,9 +155960,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 3
                   POS 1676.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_right
-                  DATAREF laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[2]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[2]
+                  DATAREF laminar/B747/engines/oil_temp_tape[2]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[2]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156199,8 +156002,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 2 Red
                   POS 1502.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_left_red
-                  DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[1]
+                  DATAREF laminar/B747/engines/oil_temp_tape[1]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[1]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156214,30 +156017,11 @@ GROUP LOWER EICAS POWER
                   IS_VERTICAL 1
                   OFFSET 0.000000
 
-                gen_pointer Engine 2 Amber Hi
+                gen_pointer Engine 2 Amber
                   POS 1502.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_left_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[1]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 -40.000000 1.000000
-                  KEY_FRAME 50.000000 -16.000000 1.000000
-                  KEY_FRAME 160.000000 26.000000 1.000000
-                  KEY_FRAME 175.000000 38.000000 1.000000
-                  KEY_FRAME 999.000000 38.000000
-                  IS_DRAGGABLE 0
-                  IS_VERTICAL 1
-                  OFFSET 0.000000
-
-                gen_pointer Engine 2 Amber Lo
-                  POS 1502.500000 -21.500000
-                  IMAGE CRT Displays/EICAS Lower/ptr_left_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[1]
+                  DATAREF laminar/B747/engines/oil_temp_tape[1]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[1]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156254,9 +156038,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 2
                   POS 1502.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_left
-                  DATAREF laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[1]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[1]
+                  DATAREF laminar/B747/engines/oil_temp_tape[1]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[1]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156273,8 +156056,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 1 Red
                   POS 1466.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_right_red
-                  DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_GREATER 175.000000 laminar/B747/engines/oil_temp_degC[0]
+                  DATAREF laminar/B747/engines/oil_temp_tape[0]
+                  SHOW_EQUAL 2.000000 laminar/B747/engines/oil_temp_color[0]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156288,30 +156071,11 @@ GROUP LOWER EICAS POWER
                   IS_VERTICAL 1
                   OFFSET 0.000000
 
-                gen_pointer Engine 1 Amber Hi
+                gen_pointer Engine 1 Amber
                   POS 1466.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_right_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_LESS 174.990005 laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_GREATER 160.009995 laminar/B747/engines/oil_temp_degC[0]
-                  HIDE
-                  LIGHT_MODE GLASS_AUTO
-                  LIGHT_RHEOSTAT 10
-                  BUS_SRC 2
-                  KEY_FRAME 0.000000 -40.000000 1.000000
-                  KEY_FRAME 50.000000 -16.000000 1.000000
-                  KEY_FRAME 160.000000 26.000000 1.000000
-                  KEY_FRAME 175.000000 38.000000 1.000000
-                  KEY_FRAME 999.000000 38.000000
-                  IS_DRAGGABLE 0
-                  IS_VERTICAL 1
-                  OFFSET 0.000000
-
-                gen_pointer Engine 1 Amber Lo
-                  POS 1466.500000 -21.500000
-                  IMAGE CRT Displays/EICAS Lower/ptr_right_amber
-                  DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_LESS 49.990002 laminar/B747/engines/oil_temp_degC[0]
+                  DATAREF laminar/B747/engines/oil_temp_tape[0]
+                  SHOW_EQUAL 1.000000 laminar/B747/engines/oil_temp_color[0]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10
@@ -156328,9 +156092,8 @@ GROUP LOWER EICAS POWER
                 gen_pointer Engine 1
                   POS 1466.500000 -21.500000
                   IMAGE CRT Displays/EICAS Lower/ptr_right
-                  DATAREF laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_LESS 160.000000 laminar/B747/engines/oil_temp_degC[0]
-                  SHOW_GREATER 50.000000 laminar/B747/engines/oil_temp_degC[0]
+                  DATAREF laminar/B747/engines/oil_temp_tape[0]
+                  SHOW_EQUAL 0.000000 laminar/B747/engines/oil_temp_color[0]
                   HIDE
                   LIGHT_MODE GLASS_AUTO
                   LIGHT_RHEOSTAT 10

@@ -4,9 +4,10 @@
 -- P&W EPR tape red at max EPR; the oil pressure, temperature and quantity
 -- with their colours and messages; the vibration and its source; the
 -- secondary engine exceedances (5-2 step 6b, the EICAS formats). Logic and
--- sources: docs/overhaul/notes/ATA-70-80.md §3.2, §3.4, §4.9-§4.11 (FCOM
--- 7.10, 7.11, 7.20 p.833-838, p.843-850, p.872-873, p.879, p.890, p.901;
--- ATA70_80 p.356-357, p.395, p.522, p.524 for the CF6). The red boxes are
+-- sources: docs/overhaul/notes/ATA-70-80.md §3.2, §3.4, §4.9-§4.11, §42
+-- (FCOM 7.10, 7.11, 7.20 p.833-838, p.843-850, p.872-873, p.879, p.890,
+-- p.901; ATA70_80 p.356-357, p.395, p.522, p.524 for the CF6; PW_PPM and
+-- the TCDS for the PW4056 and the RB211). The red boxes are
 -- B747.40.exceedance_model.lua.
 -- B747.40.xt.engine_display.lua feeds it and writes the panel's datarefs.
 --
@@ -40,39 +41,77 @@ M.EGT = {
 M.INHIBIT_S = 300
 M.INHIBIT_ENG_OUT_S = 600
 
--- Oil limits (FCOM p.846-849, p.901). CF6-80C2: ATA70_80 p.395, p.522.
--- PW4056 and RB211: no source; the previous code's red line (70 psi) and the
--- panel's amber band and red line (160 and 175 °C), no low quantity.
---   press_red: the red line, psi, from min idle to 112 % N2; the CF6's rises
---     from 10 psi to 35 psi (ATA70_80 p.395)
+-- Oil limits, each engine type's own (FCOM p.846-849, p.901; 2026-12-04
+-- N19-ENG-15, 16, 22, notes/ATA-70-80.md §42: before, the PW4056 and the
+-- RB211 had the previous code's 70 psi, the CF6's 160/175 °C on the panel and
+-- the same tank as the CF6).
+--   press_red: the red line, psi (ENG n OIL PRESS at it where there is no
+--     switch: FCOM p.901). CF6-80C2: from 10 psi at min idle to 35 psi at
+--     112 % N2 (ATA70_80 p.395). PW4056: 70 psid, the TCDS's minimum
+--     (TCDS_PW4000 p.3; PW_PPM p.484 has the readout red at 77 psi and the
+--     message at 70 psid: not used, the user's call). RB211-524G/H: 25 psi
+--     from ground idle to 70 % HP speed and 35 psi above (TCDS_RB211 p.20):
+--     press_step, the HP (N3) % of the step.
 --   press_amber: the CF6's amber band's top, from 15 psid at low idle to
 --     34 psid at full power (ATA70_80 p.522; full power taken as 112 % N2,
 --     an estimate)
 --   switch: the CF6's low oil pressure switch: closes at 10 psid falling and
 --     opens at 15 psid rising, ENG n OIL PRESS while closed (ATA70_80 p.522);
 --     without it the message is the red line (FCOM p.901)
---   temp_amber: the amber band (ENG n OIL TEMP above it, FCOM p.901), °C
+--   temp_low, temp_amber, temp_red: the oil temperature, °C: amber below
+--     temp_low, amber above temp_amber (the amber band: ENG n OIL TEMP,
+--     FCOM p.901), red at temp_red (the red line). CF6-80C2: normal 50-160,
+--     amber above 160, red above 175 (ATA70_80 p.524; the TCDS's continuous
+--     and 15 min transient limits, TCDS_CF6_EASA p.16). PW4056: amber above
+--     163 or below 50, red above 177 (PW_PPM p.486; the TCDS's continuous and
+--     20 min transient limits, TCDS_PW4000 p.3). RB211-524G/H: 171, its one
+--     maximum (unrestricted, no transient limit: TCDS_RB211 p.17), both the
+--     amber band and the red line (estimate: the others' amber bands are
+--     their continuous limits and their red lines the transient ones; no
+--     source gives the RB211's band); its lower edge 50 (no source: the
+--     panel's previous value).
+--   qty_full: the quantity shown with a full tank and the engine stopped, L
+--     (the usable oil quantity: FCOM p.848). CF6-80C2: 37 L (no source: the
+--     previous code's), shown in US quarts (quarts). PW4056: the tank's
+--     capacity, about 8.6 US gal, 32.6 L (PW_PPM p.374; estimate: no source
+--     gives the usable part). RB211-524G/H: the usable oil, 39.6 Imp pt,
+--     22.5 L (TCDS_RB211 p.21; its tank holds 47.4 Imp pt, 26.9 L).
 --   qty_low, qty_diff: the CF6's magenta quantities, US quarts: low, and in
 --     cruise the lowest engine when it is that far below another (FCOM p.849,
---     p.890)
+--     p.890). The 109's low quantity (FCOM p.849) has no value in the manuals.
+--   filt_status: STATUS ENG n OIL FILT with the message: the CF6 (ATA70_80
+--     p.522); the PW4056's switch goes to the EIUs and the CMC as an
+--     advisory (PW_PPM p.482), no STATUS in the manuals; RB211 none.
 M.OIL = {
     GE = {press_red = {10, 35}, press_amber = {15, 34}, switch = {10, 15},
-        temp_amber = 160, qty_low = 4, qty_diff = 6, quarts = true},
-    PW = {press_red = {70, 70}, temp_amber = 160},
-    RR = {press_red = {70, 70}, temp_amber = 160},
+        temp_low = 50, temp_amber = 160, temp_red = 175,
+        qty_full = 37, qty_low = 4, qty_diff = 6, quarts = true, filt_status = true},
+    PW = {press_red = {70, 70}, temp_low = 50, temp_amber = 163, temp_red = 177, qty_full = 32.6},
+    RR = {press_red = {25, 35}, press_step = 70, temp_low = 50, temp_amber = 171, temp_red = 171,
+        qty_full = 22.5},
 }
 M.OIL_N2_IDLE = 61.6                        -- the CF6's min idle N2, % (ATA70_80 p.206)
 M.OIL_N2_TOP = 112
+-- The panel's oil tapes (the custom acf's secondary EICAS) draw their marks
+-- at fixed places: the temperature tape's lower amber edge, amber band and
+-- red line where its pointer reads 50, 160 and 175 °C, the pressure tape's
+-- red line at 70 psi and its top at 300. The model gives each pointer a
+-- value on that scale (oil_temp_tape, oil_press_tape) that reaches each mark
+-- at the type's own limit, linear between them (2026-12-04).
+M.OIL_TEMP_TAPE = {low = 50, amber = 160, red = 175}
+M.OIL_PRESS_TAPE = {red = 70, top = 300}
 -- Estimates (no source): the indications are X-Plane's oil pressure and
 -- temperature, each engine a little apart (up to 1-6 psi and 1-10 °C at
--- 100 % N2, drawn at load). The tank shows 33-37 L with the engine stopped
--- and 7-11 L less once it turns (the oil in the engine; full at 15 % N1);
--- X-Plane's oil quantity ratio scales it. The CF6 shows US quarts (FCOM
--- p.848).
+-- 100 % N2, drawn at load). Each tank is between OIL_QTY_FILL of the type's
+-- full quantity with the engine stopped and OIL_GULP of it less once the
+-- engine turns (the oil in the engine; full at 15 % N1); X-Plane's oil
+-- quantity ratio scales it. The fractions are the previous code's 33-37 L
+-- and 7-11 L of the CF6's 37 (2026-12-04: before, those litres for every
+-- type, past the PW4056's tank and the RB211's usable oil).
 M.OIL_PRESS_SPREAD = {1, 6}
 M.OIL_TEMP_SPREAD = {1, 10}
-M.OIL_QTY_L = {33, 37}
-M.OIL_GULP_L = {7, 11}
+M.OIL_QTY_FILL = {33 / 37, 1}
+M.OIL_GULP = {7 / 37, 11 / 37}
 M.OIL_GULP_N1 = 15
 M.QUARTS_PER_LITRE = 1 / 0.946353
 M.OIL_FILT_N2 = 10             -- (2026-11-04) the oil flows above it (estimate)
@@ -118,10 +157,38 @@ local function four(v) return {v, v, v, v} end
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 local function draw(range, random) return range[1] + (range[2] - range[1]) * random() end
 
--- a limit that goes from min idle to 112 % N2 (the CF6's oil pressure)
-local function along(lim, n2)
+-- a limit that goes from min idle to 112 % N2 (the CF6's oil pressure), or
+-- (step: the RB211's oil pressure red line) from its first value to its
+-- second above that core speed
+local function along(lim, n2, step)
+    if step then
+        if n2 > step then return lim[2] end
+        return lim[1]
+    end
     local f = clamp((n2 - M.OIL_N2_IDLE) / (M.OIL_N2_TOP - M.OIL_N2_IDLE), 0, 1)
     return lim[1] + (lim[2] - lim[1]) * f
+end
+
+-- the oil temperature on the panel's tape: each of the type's limits on the
+-- tape's mark for it, linear between them (M.OIL_TEMP_TAPE)
+local function temp_tape(lim, t)
+    local tape = M.OIL_TEMP_TAPE
+    if t >= lim.temp_red then return tape.red + (t - lim.temp_red) end
+    if t > lim.temp_amber then
+        return tape.amber + (t - lim.temp_amber) * (tape.red - tape.amber) / (lim.temp_red - lim.temp_amber)
+    end
+    if t >= lim.temp_low then
+        return tape.low + (t - lim.temp_low) * (tape.amber - tape.low) / (lim.temp_amber - lim.temp_low)
+    end
+    return tape.low + (t - lim.temp_low)
+end
+
+-- the oil pressure on the panel's tape: the type's red line on the tape's,
+-- the tape's top where it is (M.OIL_PRESS_TAPE)
+local function press_tape(red, p)
+    local tape = M.OIL_PRESS_TAPE
+    if p < red then return tape.red + (p - red) end
+    return tape.red + (p - red) * (tape.top - tape.red) / (tape.top - red)
 end
 
 function M.inputs()
@@ -138,8 +205,10 @@ function M.inputs()
         epr = four(1),                      -- the displayed EPR and the EEC's max EPR (0: none)
         epr_max = four(0),
         oil_psi = four(0),                  -- X-Plane's oil pressure, psi
-        -- (2026-11-04) failure: the scavenge oil filter clogging, its
-        -- differential pressure switch closed (33 psid: ATA70_80 p.522)
+        -- (2026-11-04) failure: the oil filter clogging, its differential
+        -- pressure switch closed (the CF6's scavenge filter at 33 psid:
+        -- ATA70_80 p.522; the PW4056's main filter at 52 psid, open again
+        -- at 48: PW_PPM p.382)
         oil_filter = four(false),
         oil_hot = four(false),              -- (2026-11-04) failure: the oil overheating
         oil_degc = four(15),                -- X-Plane's oil temperature, °C
@@ -153,7 +222,9 @@ end
 function M.new(random)
     random = random or math.random
     local s = {since_toga = nil}            -- seconds since the last TO/GA push; nil: none yet
-    s.press_spread, s.temp_spread, s.qty_l, s.gulp_l = {}, {}, {}, {}
+    -- qty_f, gulp_f: each tank's fill and the oil in its engine, of the
+    -- type's full quantity
+    s.press_spread, s.temp_spread, s.qty_f, s.gulp_f = {}, {}, {}, {}
     s.vib_units = {}                        -- [n][source name]: level at 100 % of the rotor
     s.switch = four(true)                   -- the CF6's low oil pressure switch closed
     s.epr_red = four(false)
@@ -161,8 +232,8 @@ function M.new(random)
     for n = 1, 4 do
         s.press_spread[n] = draw(M.OIL_PRESS_SPREAD, random)
         s.temp_spread[n] = draw(M.OIL_TEMP_SPREAD, random)
-        s.qty_l[n] = draw(M.OIL_QTY_L, random)
-        s.gulp_l[n] = draw(M.OIL_GULP_L, random)
+        s.qty_f[n] = draw(M.OIL_QTY_FILL, random)
+        s.gulp_f[n] = draw(M.OIL_GULP, random)
         s.vib_units[n] = {}
         for _, name in ipairs({"N1", "N2", "FAN", "LPT"}) do s.vib_units[n][name] = draw(M.VIB_UNITS, random) end
     end
@@ -170,7 +241,11 @@ function M.new(random)
         inhibit = false,
         oil_psi = four(0), oil_red = four(false), oil_amber = four(false), oil_press_msg = four(false),
         oil_degc = four(15), oil_temp_msg = four(false),
+        -- (2026-12-04) the oil temperature's colour (0 white, 1 amber, 2
+        -- red) and the pointers' values on the panel's tapes
+        oil_temp_color = four(0), oil_temp_tape = four(15), oil_press_tape = four(0),
         oil_filt_msg = four(false),         -- (2026-11-04) ENG n OIL FILT
+        oil_filt_status = four(false),      -- (2026-12-04) its STATUS (the CF6's)
         oil_qty = four(0), oil_qty_magenta = four(false),
         vib = four(0), vib_source = four(0),
         n1_red = four(false), n2_red = four(false), n3_red = four(false), epr_red = four(false),
@@ -205,7 +280,8 @@ local function oil(s, inp, out, dt)
         out.oil_psi[n] = p
         -- white while the engine is shut down and during a start (FCOM p.846)
         local shown = not inp.cutoff[n] and not inp.starting[n]
-        out.oil_red[n] = shown and p < along(lim.press_red, n2)
+        local red = along(lim.press_red, n2, lim.press_step)
+        out.oil_red[n] = shown and p < red
         out.oil_amber[n] = shown and not out.oil_red[n] and lim.press_amber ~= nil
             and p < along(lim.press_amber, n2)
         if lim.switch then
@@ -213,20 +289,35 @@ local function oil(s, inp, out, dt)
             elseif p >= lim.switch[2] then s.switch[n] = false end
             out.oil_press_msg[n] = s.switch[n]
         else
-            out.oil_press_msg[n] = p < along(lim.press_red, n2)
+            out.oil_press_msg[n] = p < red
         end
+        out.oil_press_tape[n] = press_tape(red, p)
         -- the oil flowing: the core's speed above (2026-11-25: the RB211's
         -- N3; before its shown N2, the IP's since that day)
-        local hot = (inp.oil_hot[n] and n2 > M.OIL_FILT_N2) and M.OIL_HOT_ADD_C or 0
+        local flowing = n2 > M.OIL_FILT_N2
+        local hot = (inp.oil_hot[n] and flowing) and M.OIL_HOT_ADD_C or 0
         s.oil_hot_c[n] = s.oil_hot_c[n] + (hot - s.oil_hot_c[n]) * clamp((dt or 0) / M.OIL_HOT_S, 0, 1)
         local t = inp.oil_degc[n] + s.temp_spread[n] * f + s.oil_hot_c[n]
         out.oil_degc[n] = t
         out.oil_temp_msg[n] = t > lim.temp_amber
-        -- (2026-11-04) ENG n OIL FILT: the scavenge filter's switch, with the
-        -- oil flowing (the engine turning: estimate); the CF6 only (ATA70_80
-        -- p.522; the FCOM shows it for the 570, p.891)
-        out.oil_filt_msg[n] = inp.type == "GE" and inp.oil_filter[n] and inp.n2[n] > M.OIL_FILT_N2
-        local litres = (s.qty_l[n] - s.gulp_l[n] * clamp(inp.n1[n] / M.OIL_GULP_N1, 0, 1)) * inp.oil_ratio[n]
+        -- (2026-12-04) the readout's and pointer's colour (FCOM p.847-848):
+        -- red at the red line, amber in the amber band or below the lower
+        -- edge (PW_PPM p.486; the panel's lower amber before for all types)
+        if t >= lim.temp_red then out.oil_temp_color[n] = 2
+        elseif out.oil_temp_msg[n] or t < lim.temp_low then out.oil_temp_color[n] = 1
+        else out.oil_temp_color[n] = 0 end
+        out.oil_temp_tape[n] = temp_tape(lim, t)
+        -- ENG n OIL FILT: the filter's switch, with the oil flowing (the
+        -- engine turning: estimate). (2026-11-04) the CF6's scavenge filter
+        -- (ATA70_80 p.522; FCOM p.900, the 570); (2026-12-04, N19-ENG-17)
+        -- the 109's too, the P&W's and the RB211's (FCOM p.901: the primary
+        -- filter; PW_PPM p.382, p.482: the main filter's switch; MMEL p.276:
+        -- filter warnings on all three types; the RB211's has no
+        -- maintenance source). STATUS with it: the CF6's only (filt_status)
+        out.oil_filt_msg[n] = inp.oil_filter[n] and flowing
+        out.oil_filt_status[n] = out.oil_filt_msg[n] and lim.filt_status == true
+        local litres = lim.qty_full * (s.qty_f[n] - s.gulp_f[n] * clamp(inp.n1[n] / M.OIL_GULP_N1, 0, 1))
+            * inp.oil_ratio[n]
         litres = math.max(0, litres)
         if lim.quarts then out.oil_qty[n] = litres * M.QUARTS_PER_LITRE else out.oil_qty[n] = litres end
     end

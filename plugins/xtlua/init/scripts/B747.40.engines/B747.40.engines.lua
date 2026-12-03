@@ -116,6 +116,12 @@ B747DR_EPR_red_on                   = deferred_dataref("laminar/B747/engines/EPR
 -- the secondary EICAS's oil and vibration colours and labels (2-3 step 3)
 B747DR_oil_press_amber              = deferred_dataref("laminar/B747/engines/oil_press_amber", "array[4]")
 B747DR_oil_qty_magenta              = deferred_dataref("laminar/B747/engines/oil_qty_magenta", "array[4]")
+-- (2026-12-04) each engine type's oil limits on the panel (N19-ENG-15, 16):
+-- the oil temperature's colour (0 white, 1 amber, 2 red) and the oil
+-- pointers' values on the panel's fixed tapes (B747.40.engine_display_model.lua)
+B747DR_oil_temp_color               = deferred_dataref("laminar/B747/engines/oil_temp_color", "array[4]")
+B747DR_oil_temp_tape                = deferred_dataref("laminar/B747/engines/oil_temp_tape", "array[4]")
+B747DR_oil_press_tape               = deferred_dataref("laminar/B747/engines/oil_press_tape", "array[4]")
 B747DR_vib_source                   = deferred_dataref("laminar/B747/engines/vib_source", "array[4]")
 -- the secondary engine exceedances of any engine: N2, oil, vibration (5-2
 -- step 6b, the EICAS formats)
