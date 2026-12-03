@@ -896,10 +896,11 @@ function B747_fltCtrols_EICAS_msg()
     -- >CONFIG GEAR (FCOM p.1557-1558, p.1603): in flight (the PSEU), any
     -- gear not down and locked (the PSEU's ALL GR DN: ATA29_32 p.320), and
     -- any thrust lever closed below 800 ft radio altitude, or the flaps in a
-    -- landing position (25 or more: 22 degrees). Shown for a closed thrust
-    -- lever it stays until the thrust levers are advanced or the gear is
-    -- down; shown for the flaps, while the flaps are in the landing range,
-    -- until the gear is down or the GND PROX GEAR OVRD switch is pushed.
+    -- landing position (25 or more: 22 degrees). Neither cause latches: the
+    -- thrust lever's goes when no lever is closed, at 800 ft radio altitude
+    -- or above (the 2026-11-23 review's WARN-3, below) or with the gear
+    -- down; the flaps' when the flaps leave the landing range, with the gear
+    -- down or the GND PROX GEAR OVRD switch pushed.
     -- (2026-11-12 review SF-2, the user's choice of 11-12: ATA31 p.212
     -- (31-51 p.130) makes the flaps in the landing range and the gear not
     -- down and locked the cause, and the light, the siren and the message

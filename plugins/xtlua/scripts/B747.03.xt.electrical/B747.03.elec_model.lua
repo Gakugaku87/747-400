@@ -244,7 +244,8 @@ end
 -- Autoland bus isolation (ELEC-18; LH24 p.242-247, logic figure p.245;
 -- ATA22 p.192, p.196; FCOM p.802): on the FCCs' request BCU 1 sets
 -- configuration A with every generator channel working (`gc`: a generator
--- and its TRU, LH24 p.244; no TRU fails here, so the generators), B to E
+-- and its TRU, LH24 p.244; a TRU fails from the failure window since
+-- 2026-11-04), B to E
 -- with one inoperative, and goes from A to B-E when one fails; with more
 -- than one inoperative it ignores the request. More than one lost while
 -- isolated: above ISO_HOLD_RA ft RA back to before the request, below it

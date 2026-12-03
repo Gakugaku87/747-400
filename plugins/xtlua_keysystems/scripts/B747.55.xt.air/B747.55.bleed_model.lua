@@ -322,7 +322,9 @@ function M.update(s, inp, dt)
     -- EXT AIR on the ECS synoptic: a pack operating or the ducts
     -- pressurized with the APU and the engines off, and for a moment after
     -- (FCOM p.578). Off: the APU not turning, each engine below 50 % N2
-    -- (estimate). Without ground air (no control for it yet) it stays off
+    -- (estimate). (2026-11-04) With the ground air cart connected
+    -- (inp.ground_air_psi) the ducts hold its pressure, so it shows with the
+    -- APU and the engines off
     local air = out.duct[1] >= M.EXT_AIR_PSI or out.duct[2] >= M.EXT_AIR_PSI or out.duct[3] >= M.EXT_AIR_PSI
     for p = 1, 3 do if inp.pack_flow[p] > 0 then air = true end end
     local off = inp.apu_n1 <= 0
