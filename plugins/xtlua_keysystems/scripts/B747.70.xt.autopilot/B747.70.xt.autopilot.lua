@@ -355,6 +355,7 @@ throttlederate = find_dataref("sim/aircraft/engine/acf_throtmax_FWD") -- can use
 B747DR_toggle_switch_position = find_dataref("laminar/B747/toggle_switch/position")
 B747DR_CAS_caution_status = find_dataref("laminar/B747/CAS/caution_status")
 B747DR_CAS_advisory_status = find_dataref("laminar/B747/CAS/advisory_status")
+B747DR_ap_CAS_status = find_dataref("laminar/B747/CAS/status_status")
 B747DR_speedbrake_lever = find_dataref("laminar/B747/flt_ctrls/speedbrake_lever")
 B747DR_ap_autoland = deferred_dataref("laminar/B747/autopilot/autoland", "number")
 B747DR_ap_autoland = 0
@@ -3195,6 +3196,11 @@ function ap_reset()
 end
 
 local B747_ap_AFDS_status_annun = 0
+-- (N19-WARN-05) the STATUS slots (B747.87.xt.warning.lua): G/S ANTENNA L, C,
+-- R 148-150, NO LAND 3 166, NO AUTOLAND 167; the G/S antenna switch watch
+-- below 700 ft RA (ATA22 p.216)
+local AP_STATUS_GS_ANTENNA, AP_STATUS_NO_LAND3, AP_STATUS_NO_AUTOLAND = 148, 166, 167
+local AP_GS_SWITCH_RA = 700
 function set_afds_status(value)
 	if value ~= B747_ap_AFDS_status_annun then
 		print("Set AFDS=" .. value .. " @ " .. simDR_radarAlt1 .. "feet")
@@ -3242,6 +3248,21 @@ function B747_ap_afds()
 	put(B747DR_CAS_caution_status, 50, a == "NO_LAND3" and lv == "caution")
 	put(B747DR_CAS_advisory_status, 246, a == "NO_AUTOLAND" and lv == "advisory")
 	put(B747DR_CAS_advisory_status, 248, a == "NO_LAND3" and lv == "advisory")
+	-- (N19-WARN-05) STATUS NO LAND 3 [166] and NO AUTOLAND [167]: the FCCs'
+	-- watch on the G/S antenna switch, active with multi-channel engaged
+	-- below 700 ft RA: one switch failed NO LAND 3, two or more NO AUTOLAND
+	-- (ATA22 p.216). The switches failed as the EIUs' STATUS G/S ANTENNA L,
+	-- C, R [148-150] show them (the nav module's ILS antenna model: the
+	-- FCCs' watch on the same relays, estimate); shown while the watch is
+	-- active (how long it stays: no source, estimate)
+	local gs_fail = 0
+	if B747_afds_model.engaged(afds) >= 2 and simDR_radarAlt1 < AP_GS_SWITCH_RA then
+		for i = 0, 2 do
+			if B747DR_ap_CAS_status[AP_STATUS_GS_ANTENNA + i] > 0.5 then gs_fail = gs_fail + 1 end
+		end
+	end
+	put(B747DR_ap_CAS_status, AP_STATUS_NO_LAND3, gs_fail == 1)
+	put(B747DR_ap_CAS_status, AP_STATUS_NO_AUTOLAND, gs_fail >= 2)
 end
 
 ----- FLIGHT MODE ANNUNCIATORS MODE CHANGE BOX ------------------------------------------

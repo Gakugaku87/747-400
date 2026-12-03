@@ -73,6 +73,7 @@ local CMC_LATCHABLE = {
   {8, "HYD OVHT SYS 1"}, {9, "HYD OVHT SYS 2"}, {10, "HYD OVHT SYS 3"}, {11, "HYD OVHT SYS 4"},
   {25, "DRIVE DISC 1"}, {26, "DRIVE DISC 2"}, {27, "DRIVE DISC 3"}, {28, "DRIVE DISC 4"},
   {95, "BODY GR STRG SYS"},
+  {159, "ELEC IDG 1 VALVE"}, {160, "ELEC IDG 2 VALVE"}, {161, "ELEC IDG 3 VALVE"}, {162, "ELEC IDG 4 VALVE"},
 }
 local CMC_PER_PAGE = 4
 local CMC_BLANK = "                        "

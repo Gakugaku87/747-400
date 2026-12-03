@@ -42,7 +42,7 @@ do
     local have = {}
     for _, m in ipairs(plf.latchable) do have[#have + 1] = m[1] .. " " .. m[2] end
     T.equal(table.concat(have, ","), table.concat(want, ","), "the CMC's latchable messages are the warning system's")
-    T.equal(#have, 9, "nine latchable messages")
+    T.equal(#have, 13, "thirteen latchable messages (N19-WARN-05: ELEC IDG 1-4 VALVE)")
 end
 
 -- nothing latched: the title and <RETURN only (no development pages)

@@ -960,6 +960,25 @@ T.equal(rt:get(CAUTION, 50), 1, "not isolated for 4 s: NO LAND 3, the caution [5
 rt:set(BUS_ISO, 1)
 frames()
 T.check(rt:get(STATUS_P) == 4 and rt:get(CAUTION, 50) == 0, "isolated again: LAND 3, NO LAND 3 gone")
+-- (N19-WARN-05) STATUS NO LAND 3 [166] and NO AUTOLAND [167]: the G/S
+-- antenna switches failed (the EIUs' STATUS G/S ANTENNA L, C, R [148-150]),
+-- the FCCs' watch with multi-channel engaged below 700 ft RA (ATA22 p.216)
+local ST = "laminar/B747/CAS/status_status"
+rt:set(ST, 148, 1)
+frames()
+T.check(rt:get(ST, 166) == 0 and rt:get(ST, 167) == 0, "WARN-05: G/S ANTENNA L at 1,400 ft: the watch not yet active")
+rt:set(RA, 650)
+frames()
+T.check(rt:get(ST, 166) == 1 and rt:get(ST, 167) == 0, "WARN-05: below 700 ft, one G/S antenna switch failed: STATUS NO LAND 3")
+rt:set(ST, 149, 1)
+frames()
+T.check(rt:get(ST, 166) == 0 and rt:get(ST, 167) == 1, "WARN-05: two failed: STATUS NO AUTOLAND")
+rt:set(ST, 148, 0)
+rt:set(ST, 149, 0)
+frames()
+T.check(rt:get(ST, 166) == 0 and rt:get(ST, 167) == 0, "WARN-05: the switches back: neither")
+rt:set(RA, 1400)
+frames()
 -- 4d: runway align with LAND 3 in LOC (FCOM p.670): the wings held level
 -- with the rudder, LOC asking for a right bank (the track 2 degrees left of
 -- the course, as a left engine out yaws it) asking for right rudder; none

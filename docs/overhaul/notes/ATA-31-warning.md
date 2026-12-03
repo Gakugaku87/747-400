@@ -580,3 +580,21 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - ERASE の数を最初に読むのは、いつも `B747_alerts_off` の側。EIU は電源が来てから 4 秒後に動き出し（`B747.87.xt.warning.lua` の `powered` は false から始まる）、その間に読んで覚える。
   - そのため、EIU が動いているときの読みには、いつも前の値がある。
 - 壊し方の一覧は `tests/tools/mutations/status_nvm_wiring.lua`（14 個：レビューの 15 個から同値の 1 個を除いたもの）。14 個とも捕まる。
+
+## 20. 資料に名前のある STATUS（N19-WARN-04・05・06、2026-12-04、worktree `D:/b747_n19_warn`）
+
+- N19-WARN-04：ALT ALERT SYS は STATUS（ATA34_1 p.194：crew alerting card の ALT ALERT INOP が signal consolidation card を通って EIU に行き、補助 EICAS に STATUS。LH_MAN p.49 の PLF の例でも STATUS、故障コード 34 16 02 00）。FCOM には advisory の >ALT ALERT SYS が無い。
+  - advisory の枠 4（>ALT ALERT SYS）は、配列の大きさが表の数で決まるので消さず、「立てない」と注を付けた（init と xt の両方）。STATUS の枠 154 を足した。
+  - 条件：card の interface monitor は全部のデータバス入力・discrete・電源・ソフトとハードを見る（ATA34_1 p.196）。シムにあるのは ADC のバスだけなので、左右の ADC バス（機長側と副操縦士側の source relay の先：p.186）のどちらかの ADC が無効（電源なし・故障）のとき（推定）。ADC C を source に選べば、その側は C で有効になり消える。card 自体の故障・discrete・電源は作らない。
+  - airdata のグルー（`B747.34.xt.airdata.lua`）が `status_status[154]` に書く。
+- N19-WARN-05：資料に名前のある STATUS を足した（枠 155–171）。
+  - ELEC GEN SYS 1–4（155–158。LH_MAN p.76 の FIM の表：3 と 4 は 24 11 25 00・27 00、原因は IDG・feeder・GCU・GCU の 28 V backup・BCU への ARINC バス・GCB のどれか。1 と 2 は名前を 3・4 から）。条件は発電機の故障（`laminar/B747/electrical/fail/gen`：シムの発電機の故障が 6 つの原因を代表する：推定）。電気のグルーが書く。
+  - ELEC IDG 1–4 VALVE（159–162、ラッチ NVM-A。LH_MAN p.76：IDG の oil cooler valve が GCU の指示と違う位置、24 11 29 00–32 00。p.82：IDG 2 の分が NVM-A、ほかもそれに合わせた）。弁は電気のモデルに無いので、新しい故障 `laminar/B747/electrical/fail/idg_valve[4]`（電気の init）を食い違いとして、その間 STATUS（推定）。CMC の PRESENT LEG FAULTS の ERASE> の一覧（`B744.fms.pages.cmc.lua` の `CMC_LATCHABLE`）にも足した。故障の窓（`failures.txt`）への行は ENGC の担当なので、報告で頼む。
+  - RADIO ALT LEFT・CENTER・RIGHT（163–165。LH_MAN p.57 の fault code index：LEFT 34 33 02 00、CENTER 34 33 01 00 とも STATUS。RIGHT は名前を 2 つから：推定）。条件は電波高度計の故障か電源なし（関連する CMCS メッセージは送受信機の故障と bus 出力なし：p.61・p.80。電源なしを含めたのは推定）。電波高度計のグルー（`B747.34.xt.ra.lua`）が書く。
+    - LH_MAN p.61 の EXISTING FAULTS の例では RADIO ALT LEFT の FDE の種類が「ADVISORY」と出ていて、p.57 の index（STATUS）と食い違う。FIM の index を採った。
+  - NO LAND 3・NO AUTOLAND の STATUS（166・167。ATA22 p.216：G/S アンテナ切替の監視は multi-channel engaged で 700 ft RA 未満のとき動き、切替の故障 1 つで NO LAND 3 status、2 つ以上で NO AUTOLAND status。LH_MAN p.53 の例に NO LAND 3 の STATUS、22 10 82 00）。切替の故障は、航法の ILS アンテナのモデルの EIU の STATUS G/S ANTENNA L・C・R（148–150）を FCC の見るものと同じとした（推定）。監視の動いている間だけ出す（どれだけ残るかは資料に無い：推定）。オートパイロットのグルーが書く。
+    - 気付いたこと（担当外）：ATA22 p.214 の LOC アンテナ切替の故障（地上か multi-channel で監視、1 つで NO LAND 3、2 つ以上で NO AUTOLAND の annunciation）と p.216 の G/S の分は、オートランドの能力（`B747.70.afds_model.lua` の `capability`、ATA22 p.384 の数え方）に入っていない。
+  - ENG 1–4 REVERSER（168–171。PW_PPM p.614：食い違いが 15 秒続くと ENG REVERSER の status）。枠だけ用意した。立てるのはエンジンの担当（N19-ENG-19）。
+  - 作らなかったもの：GROUND PROX SYS・>TCAS SYS・>WNSHR ALERT SY などの STATUS（名前は古い CMC の資料にだけあり、条件が無い）。
+- N19-WARN-06：STATUS BRAKE SOURCE は作らない。名前は EICAS_WS p.7 にだけあり、条件はどの資料にも無い（ATA29_32 p.386・p.390・p.392 と FCOM p.1504 は BRAKE SOURCE の灯と caution だけ。p.392 は brake source の低圧が BSCU の BITE にも入るとだけ書く）。推定が多すぎるので作らない。
+- 試験：`tests/nav/airdata_module_test.lua`（ADC L・R の故障で ALT ALERT SYS、C は関係しない、advisory の枠 4 は立たない）、`tests/elec/elec_module_test.lua`（ELEC GEN SYS 4、ELEC IDG 2 VALVE）、`tests/nav/ra_status_module_test.lua`（新規。RADIO ALT の 3 つ、故障と電源）、`tests/autopilot/afds_glue_test.lua`（NO LAND 3・NO AUTOLAND の STATUS：700 ft の上と下、1 つと 2 つ）、`tests/warning/cmc_erase_page_test.lua`（ラッチできるものが 13）。
