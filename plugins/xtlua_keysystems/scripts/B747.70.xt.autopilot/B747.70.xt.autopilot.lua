@@ -872,8 +872,14 @@ B747DR_afds_wheel = find_dataref("laminar/B747/cablecontrols/wheel")
 -- out, afds_sync)
 B747DR_afds_bus_isolated = find_dataref("laminar/B747/electrical/bus_isolated")
 B747DR_ap_bus_isolate_req = find_dataref("laminar/B747/autopilot/bus_isolate_req")
+-- (N19-FAIL-01) the failure window's FCC L, C, R and FCC SERVO L, C, R
+-- (init B747.70.autopilot): each makes its channel invalid (the AFDS model)
+B747DR_afds_fail_fcc = find_dataref("laminar/B747/autopilot/fail/fcc")
+B747DR_afds_fail_servo = find_dataref("laminar/B747/autopilot/fail/servo")
 local AFDS_FCC_BUS = {2, 0, 1}
 local afdsFcc = {L = false, C = false, R = false}
+local afdsFccFail = {L = false, C = false, R = false}
+local afdsServoFail = {L = false, C = false, R = false}
 local afdsTrim = {L = false, R = false}
 -- the FCCs powered (L, C, R as AFDS_FCC_BUS): how many
 local function afds_power()
@@ -887,6 +893,11 @@ local function afds_power()
 end
 local function afds_interlocks(inp)
 	inp.fcc = afdsFcc
+	for k, ch in ipairs(B747_afds_model.CHANNELS) do
+		afdsFccFail[ch] = B747DR_afds_fail_fcc[k - 1] > 0.5
+		afdsServoFail[ch] = B747DR_afds_fail_servo[k - 1] > 0.5
+	end
+	inp.fcc_fail, inp.servo_fail = afdsFccFail, afdsServoFail
 	inp.mcp = B747DR_afds_bus_dc[2] > 0.5 or B747DR_afds_bus_dc[1] > 0.5
 	inp.stby = B747DR_afds_bus_bat > 0.5
 	local iru, adc = 0, 0

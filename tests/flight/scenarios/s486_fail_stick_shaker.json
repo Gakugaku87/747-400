@@ -1,0 +1,60 @@
+{
+  "name": "s486_fail_stick_shaker",
+  "description": "N19-FAIL-01（2026-12-04）：故障の窓の 27 章 STICK SHAKER L・R の X-Plane での確認、空中。s52 と同じ始め方（銚子沖の海上 10,000 ft・200 kt、270 t、フラップ 20、A/P ALT HOLD・HDG SEL、A/T SPD）。機長の操縦桿のシェーカーの故障のまま、A/T OFF・アイドルで帯の上端を切る：副操縦士の側が揺れるので音の旗（warning/stick_shaker）は立つ（ATA27 p.694、p.701）。副操縦士の側も故障にすると、警報（X-Plane の stall warning）は立ったまま音の旗が下りる。推力で回復し、直す。音は耳で（一つの音で二つのシェーカー：模擬の単純化）",
+  "reload": true,
+  "flight": {
+    "lle_air_start": { "latitude": 35.40, "longitude": 141.30, "elevation_in_meters": 3048.0, "heading_true": 0, "speed_in_meters_per_second": 102.9 },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weight": {
+      "payload_weight_in_kilograms": [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "fueltank_weight_in_kilograms": [0, 13499.4, 29767.9, 29767.9, 13499.4, 0, 0, 0, 0]
+    },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "sleep", "seconds": 5, "note": "空中開始の揺れ" },
+    { "do": "check", "note": "重さは約 270 t", "dref": "sim/flightmodel/weight/m_total", "op": "between", "value": [268000, 272000] },
+    { "do": "remember", "dref": "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "as": "alt0" },
+    { "do": "set", "note": "MCP 高度は今の高度", "dref": "laminar/B747/autopilot/heading/altitude_dial_ft", "value": 0, "rel": "alt0", "round": 100 },
+    { "do": "set", "note": "MCP 方位 007", "dref": "laminar/B747/autopilot/heading/degrees", "value": 7 },
+    { "do": "set", "note": "MCP 速度 200 kt", "dref": "laminar/B747/autopilot/ias_dial_value", "value": 200 },
+    { "do": "cmd", "note": "A/T ARM", "name": "laminar/B747/authrottle_arm" },
+    { "do": "cmd", "note": "A/P CMD L", "name": "laminar/B747/autopilot/button_switch/cmd_L" },
+    { "do": "wait", "note": "A/P のサーボ", "dref": "laminar/B747/autopilot/servos_on", "op": "==", "value": 1, "timeout": 10 },
+    { "do": "cmd", "note": "ALT HOLD", "name": "laminar/B747/autopilot/button_switch/alt_hold_mode" },
+    { "do": "cmd", "note": "HDG SEL", "name": "laminar/B747/autopilot/button_switch/heading_select" },
+    { "do": "cmd", "note": "SPD", "name": "laminar/B747/autopilot/button_switch/speed_mode" },
+    { "do": "set", "note": "レバー 20", "dref": "sim/cockpit2/controls/flap_ratio", "value": 0.6667 },
+    { "do": "wait", "note": "フラップ 20", "dref": "laminar/B747/flt_ctrls/fcu/flap_pos", "op": ">", "value": 19.5, "timeout": 90 },
+    { "do": "wait", "note": "水平飛行", "dref": "sim/cockpit2/gauges/indicators/vvi_fpm_pilot", "op": "between", "value": [-300, 300], "timeout": 60 },
+    { "do": "sleep", "seconds": 25, "note": "フラップを出した後の A/P の機首下げが収まるのを待つ（s52）" },
+    { "do": "check", "note": "シェーカーなし", "dref": "sim/flightmodel/failures/stallwarning", "op": "==", "value": 0 },
+    { "do": "check", "note": "音の旗なし", "dref": "laminar/B747/warning/stick_shaker", "op": "==", "value": 0 },
+
+    { "do": "mark", "note": "STICK SHAKER L の故障のまま帯の上端を切る" },
+    { "do": "set", "note": "STICK SHAKER L（機長の操縦桿）の故障", "dref": "laminar/B747/warning/fail/stick_shaker[0]", "value": 1 },
+    { "do": "cmd", "note": "A/T OFF", "name": "laminar/B747/authrottle_disarm" },
+    { "do": "set", "note": "アイドル", "dref": "sim/cockpit2/engine/actuators/throttle_ratio_all", "value": 0 },
+    { "do": "wait", "note": "帯の上端を切る：警報", "dref": "sim/flightmodel/failures/stallwarning", "op": "==", "value": 1, "timeout": 120 },
+    { "do": "sleep", "seconds": 0.3 },
+    { "do": "check", "note": "副操縦士の側は揺れる：音の旗が立つ（ATA27 p.694）", "dref": "laminar/B747/warning/stick_shaker", "op": "==", "value": 1 },
+    { "do": "set", "note": "STICK SHAKER R（副操縦士の操縦桿）も故障", "dref": "laminar/B747/warning/fail/stick_shaker[1]", "value": 1 },
+    { "do": "sleep", "seconds": 0.3 },
+    { "do": "check", "note": "警報は立ったまま", "dref": "sim/flightmodel/failures/stallwarning", "op": "==", "value": 1 },
+    { "do": "check", "note": "両方の故障：音の旗が下りる", "dref": "laminar/B747/warning/stick_shaker", "op": "==", "value": 0 },
+    { "do": "set", "note": "回復：推力", "dref": "sim/cockpit2/engine/actuators/throttle_ratio_all", "value": 1 },
+    { "do": "wait", "note": "警報が止まる", "dref": "sim/flightmodel/failures/stallwarning", "op": "==", "value": 0, "timeout": 30 },
+    { "do": "set", "note": "STICK SHAKER L を直す", "dref": "laminar/B747/warning/fail/stick_shaker[0]", "value": 0 },
+    { "do": "set", "note": "STICK SHAKER R を直す", "dref": "laminar/B747/warning/fail/stick_shaker[1]", "value": 0 },
+    { "do": "check", "note": "音の旗なし", "dref": "laminar/B747/warning/stick_shaker", "op": "==", "value": 0 }
+  ]
+}

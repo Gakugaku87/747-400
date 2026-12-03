@@ -47,8 +47,19 @@ local fmcMsgs = C.fmc_new()
 B747DR_cdu_display_power = find_dataref("laminar/B747/electrical/display_has_power")
 local CDU_POWER = {fmsL = 8, fmsC = 6, fmsR = 7}
 local cduWasPowered = {}
+-- (N19-FAIL-01, the failure window) a CDU failed (laminar/B747/fms/cdu_fail,
+-- [0] L, [1] C, [2] R): its screen blank (ATA34_2 p.696: a CDU's test
+-- failure blanks it); otherwise as without power (estimate): no keys, its
+-- EXEC light out, the FMC's link as an unpowered CDU's, the MENU page when
+-- repaired. MMEL p.224 (34-61-2): the centre CDU may be inoperative
+B747DR_cdu_fail = find_dataref("laminar/B747/fms/cdu_fail")
+local CDU_FAIL = {fmsL = 0, fmsC = 1, fmsR = 2}
+local cduBlanked = {}
+function cduFailed(fmsModule)
+  return (B747DR_cdu_fail[CDU_FAIL[fmsModule]] or 0) > 0.5
+end
 function cduPowered(fmsModule)
-  return (B747DR_cdu_display_power[CDU_POWER[fmsModule]] or 0) > 0
+  return (B747DR_cdu_display_power[CDU_POWER[fmsModule]] or 0) > 0 and not cduFailed(fmsModule)
 end
 -- the FMC's messages from laminar/B747/fms/notification's flags
 -- (B744.notifications.lua + 1): the systems set a flag while its condition
@@ -794,6 +805,19 @@ function fms:B747_fms_display()
       switchNow(self)
     end
     cduWasPowered[thisID]=powered
+    -- (N19-FAIL-01) failed: blank once (the panel shows the lines while
+    -- powered)
+    if cduFailed(thisID) then
+      if not cduBlanked[thisID] then
+        cduBlanked[thisID]=true
+        for i=1,14,1 do
+          B747DR_fms[thisID][i]=BLANK
+          B747DR_fms_s[thisID][i]=BLANK
+        end
+      end
+    else
+      cduBlanked[thisID]=nil
+    end
     if not powered then keysAfterDrawing(thisID, true) return end
     -- (6-1/6-2 step 11d3) its FMC being resynchronized: the display frozen
     -- (FCOM p.1277: a failed condition; ATA34_2 p.633)

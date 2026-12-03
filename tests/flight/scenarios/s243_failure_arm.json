@@ -23,7 +23,7 @@
     { "do": "sleep", "seconds": 1 },
     { "do": "check", "note": "窓が開いた", "dref": "laminar/B747/failures/window_open", "op": "==", "value": 1 },
     { "do": "check", "note": "arm なし", "dref": "laminar/B747/failures/armed", "op": "==", "value": 0 },
-    { "do": "set", "note": "章 29 HYDRAULICS", "dref": "laminar/B747/failures/test_click", "value": 1005 },
+    { "do": "set", "note": "章 29 HYDRAULICS", "dref": "laminar/B747/failures/test_click", "value": 1006 },
     { "do": "sleep", "seconds": 1 },
 
     { "do": "mark", "note": "IN TIME 1 分" },
@@ -124,7 +124,7 @@
     { "do": "check", "note": "故障にはならない", "dref": "laminar/B747/hydraulics/fail/edp[3]", "op": "==", "value": 0 },
 
     { "do": "mark", "note": "AT SPEED 40 kt（離陸滑走、X-Plane の故障）" },
-    { "do": "set", "note": "章 30 ICE AND RAIN", "dref": "laminar/B747/failures/test_click", "value": 1006 },
+    { "do": "set", "note": "章 30 ICE AND RAIN", "dref": "laminar/B747/failures/test_click", "value": 1007 },
     { "do": "sleep", "seconds": 1 },
     { "do": "set", "note": "ICE DETECTORS の ARM", "dref": "laminar/B747/failures/test_click", "value": 4007 },
     { "do": "sleep", "seconds": 1 },

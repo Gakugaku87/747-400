@@ -313,6 +313,13 @@ B747DR_ap_fd_shown_fo = deferred_dataref("laminar/B747/autopilot/fd/fo/shown", "
 -- the TO/GA switches' pushes (6-3 step 1e): counted by the engines module
 -- (its TO/GA command handler, which creates it too), read by the AFDS
 B747DR_ap_toga_pushes = deferred_dataref("laminar/B747/autopilot/toga_pushes", "number")
+-- (N19-FAIL-01) the failure window's (plugins/b747_fms_bridge/failures.txt,
+-- chapter 22), 1 failed: FCC L, C, R and FCC SERVO L, C, R (their channel
+-- invalid: B747.70.afds_model.lua; ATA22 p.382, p.384; MMEL p.58), both
+-- TO/GA switches (the engines module counts no push: MMEL p.62)
+B747DR_ap_fail_fcc = deferred_dataref("laminar/B747/autopilot/fail/fcc", "array[3]")
+B747DR_ap_fail_servo = deferred_dataref("laminar/B747/autopilot/fail/servo", "array[3]")
+B747DR_ap_fail_toga = deferred_dataref("laminar/B747/autopilot/fail/toga_switches", "number")
 -- the roll laws (6-3 step 2a): the command (degrees of bank, right
 -- positive) the A/P flies and the F/Ds show, whether a law of the new model
 -- gives it (0: the old law) and whether it is valid (0: NCD); ROLLOUT's

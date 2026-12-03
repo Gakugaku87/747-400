@@ -496,6 +496,10 @@ B747DR_airspeed_Vminm                           = deferred_dataref("laminar/B747
 -- (fmod/747-400*.snd) condition. X-Plane's own stall warning goes by the
 -- acf's angle of attack and fought the plugin's (2026-11-04, notes/ATA-31.md §44)
 B747DR_stick_shaker                             = deferred_dataref("laminar/B747/warning/stick_shaker", "number")
+-- (N19-FAIL-01, the failure window) the column shakers' motors failed, 1:
+-- [0] the captain's, [1] the first officer's (ATA27 p.694: each column has
+-- its own; MMEL p.138 (27-32-1): one may be inoperative)
+B747DR_stick_shaker_fail                        = deferred_dataref("laminar/B747/warning/fail/stick_shaker", "array[2]")
 -- the speed tape's bands minus each PFD's airspeed, kt (5-2 step 3b): [0]
 -- the minimum speed, [1] the minimum maneuvering speed, [2] the maximum
 -- maneuvering speed, [3] the maximum speed; the panel's band groups stay put

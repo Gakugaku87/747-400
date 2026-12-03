@@ -58,6 +58,13 @@ B747DR_spd_fms_vref25           = find_dataref("laminar/B747/fms/vref25")
 -- X-Plane's own stall warning (sim/cockpit2/annunciators/stall_warning, by
 -- the acf's 15 degrees of angle of attack) fought the plugin's write
 B747DR_spd_stick_shaker         = find_dataref("laminar/B747/warning/stick_shaker")
+-- (N19-FAIL-01) the column shakers' motors failed ([0] the captain's, [1]
+-- the first officer's): each column has its own motor and each stall
+-- warning computer drives both (ATA27 p.694, p.701), so one failed leaves
+-- the other shaking; the sound (one for the flight deck) stops only with
+-- both. X-Plane's stall warning stays the computers' (sim simplification:
+-- one sound for two shakers)
+B747DR_spd_shaker_fail          = find_dataref("laminar/B747/warning/fail/stick_shaker")
 -- VR shows "R" within 4 kt of V1 (FCOM p.972)
 local VR_R_KT = 4
 
@@ -145,6 +152,7 @@ function B747_speedtape()
     tape_put(B747DR_spd_tape_fo, B747DR_spd_ias_fo, ms.vss, ms.vmin_man, ms.vmax_man, B747DR_airspeed_Vmax)
     v = flag(ms.shaker)
     if simDR_stall_warning ~= v then simDR_stall_warning = v end
+    if B747DR_spd_shaker_fail[0] > 0.5 and B747DR_spd_shaker_fail[1] > 0.5 then v = 0 end
     if B747DR_spd_stick_shaker ~= v then B747DR_spd_stick_shaker = v end
     v = flag(ms.airspeed_low)
     if B747DR_CAS_caution_status[0] ~= v then B747DR_CAS_caution_status[0] = v end

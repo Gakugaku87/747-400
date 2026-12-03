@@ -145,7 +145,15 @@ B747DR_autopilot_TOGA_status     	= deferred_dataref("laminar/B747/autopilot/TOG
 -- the TO/GA switches' pushes, for the AFDS (6-3 step 1e: G/A's conditions
 -- and the old autoland's go-around are the autopilot module's)
 B747DR_ap_toga_pushes = deferred_dataref("laminar/B747/autopilot/toga_pushes", "number")
-simCMD_autopilot_TOGA_mode          = find_command("sim/autopilot/take_off_go_around")
+-- (N19-FAIL-01) the failure window's TO/GA SWITCHES (BOTH) (init
+-- B747.70.autopilot): no go-around discrete from either switch (ATA22
+-- p.220: the two on thrust levers 2 and 3 give the FCCs it), so no push
+-- counted for the AFDS, the A/T and the FMC's thrust limit, nor the EGT's
+-- amber inhibit (FCOM p.872: after the switch is pushed). MMEL p.62: the
+-- F/D's go-around and windshear guidance lost, the thrust levers by hand.
+-- One switch alone is not offered: X-Plane's TO/GA command is either switch
+B747DR_ap_fail_toga = find_dataref("laminar/B747/autopilot/fail/toga_switches")
+simCMD_autopilot_TOGA_mode         = find_command("sim/autopilot/take_off_go_around")
 simDRTime					= find_dataref("sim/time/total_running_time_sec")
 B747DR_ap_lastCommand              		= deferred_dataref("laminar/B747/autopilot/lastCommand", "number")
 simDR_hydraulic_sys_press_01    = find_dataref("sim/operation/failures/hydraulic_pressure_ratio")
@@ -573,7 +581,8 @@ function B747_engine_TOGA_power_CMDhandler(phase, duration)
     simDR_prop_mode[1] = 1
     simDR_prop_mode[2] = 1
     simDR_prop_mode[3] = 1
-	if phase == 0 then
+	-- (N19-FAIL-01) both switches failed: nothing goes out
+	if phase == 0 and B747DR_ap_fail_toga < 0.5 then
         B747_engine_display_toga()  -- the EGT amber inhibit (FCOM p.872)
         -- the AFDS takes the push from the count (6-3 step 1e)
         -- (the A/T's TO and G/A too: the A/T model's, the FMC's step 9f1;
