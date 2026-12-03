@@ -100,6 +100,16 @@ B747DR_engine_fail_oil_temp         = deferred_dataref("laminar/B747/engines/fai
 -- inputs): 0-3 igniter 1 of engines 1-4, 4-7 igniter 2 (X-Plane's
 -- rel_ignitr fails both of an engine's)
 B747DR_engine_fail_igniter          = deferred_dataref("laminar/B747/engines/fail/igniter", "array[8]")
+-- (2026-12-04, N19-FAIL-01) the failure window's (1 failed; the engine start
+-- model's inputs, docs/overhaul/notes/ATA-70-80.md §44): the engine fuel
+-- valve stuck where it is; the N2 speed card (the START switch not let go
+-- at 50 % N2); the EEC's autostart; the continuous ignition's selection by
+-- the TE flaps (all engines) and by each engine's nacelle anti-ice
+B747DR_engine_fail_fuel_valve       = deferred_dataref("laminar/B747/engines/fail/fuel_valve", "array[4]")
+B747DR_engine_fail_speed_card       = deferred_dataref("laminar/B747/engines/fail/speed_card", "array[4]")
+B747DR_engine_fail_autostart        = deferred_dataref("laminar/B747/engines/fail/autostart", "array[4]")
+B747DR_engine_fail_ign_flaps        = deferred_dataref("laminar/B747/engines/fail/ign_flaps", "number")
+B747DR_engine_fail_ign_nai          = deferred_dataref("laminar/B747/engines/fail/ign_nai", "array[4]")
 B747DR_EGT_amber_on                 = deferred_dataref("laminar/B747/engines/EGT/amber_on", "array[4)")
 B747DR_EGT_white_on                 = deferred_dataref("laminar/B747/engines/EGT/white_on", "array[4)")
 B747DR_EGT_red_on                   = deferred_dataref("laminar/B747/engines/EGT/red_on", "array[4]")
