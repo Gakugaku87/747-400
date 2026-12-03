@@ -77,6 +77,10 @@ F laminar/B747/electrical/fail/drive[0] on IDG DRIVE 1
 F laminar/B747/electrical/fail/drive[1] on IDG DRIVE 2
 F laminar/B747/electrical/fail/drive[2] on IDG DRIVE 3
 F laminar/B747/electrical/fail/drive[3] on IDG DRIVE 4
+F laminar/B747/electrical/fail/idg_valve[0] on IDG 1 COOLER VALVE
+F laminar/B747/electrical/fail/idg_valve[1] on IDG 2 COOLER VALVE
+F laminar/B747/electrical/fail/idg_valve[2] on IDG 3 COOLER VALVE
+F laminar/B747/electrical/fail/idg_valve[3] on IDG 4 COOLER VALVE
 G AC BUSES
 F laminar/B747/electrical/fail/bus[0] on AC BUS 1 FAULT
 F laminar/B747/electrical/fail/bus[1] on AC BUS 2 FAULT
