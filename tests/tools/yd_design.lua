@@ -78,6 +78,9 @@ local function lsq(X, y)
             for k = 1, m do A[i][k] = A[i][k] + X[r][i] * X[r][k] end
         end
     end
+    -- (2026-12-04) an input that never moves (the A/P's aileron with the
+    -- A/P off) gets 0 instead of a division by zero
+    for i = 1, m do A[i][i] = A[i][i] + 1e-9 end
     for i = 1, m do
         local p = i
         for r = i + 1, m do if math.abs(A[r][i]) > math.abs(A[p][i]) then p = r end end
