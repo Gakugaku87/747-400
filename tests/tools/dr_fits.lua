@@ -27,10 +27,14 @@ end
 local runs = {}
 for i = 2, #arg do runs[#runs + 1] = arg[i] end
 if #runs == 0 then
+    -- (2026-12-04) io.popen runs cmd.exe on Windows, where "2>/dev/null"
+    -- is a path that does not exist and the whole line fails: no redirect
+    -- (a missing scenario's "ls: cannot access" goes to the console)
     for _, n in ipairs(ORDER) do
-        local r = sh(("ls -d tests/flight/runs/*_%s_747-400_custom 2>/dev/null | tail -1"):format(n)):gsub("%s+$", "")
+        local r = sh(("ls -d tests/flight/runs/*_%s_747-400_custom | tail -1"):format(n)):gsub("%s+$", "")
         if r ~= "" then runs[#runs + 1] = r end
     end
+    assert(#runs > 0, "no aero_dr_* run found under tests/flight/runs")
 end
 
 local result = {}
@@ -38,6 +42,7 @@ for _, run in ipairs(runs) do
     local key
     for k in pairs(COND) do if run:find("_" .. k .. "_747", 1, true) then key = k end end
     assert(key, "not an aero_dr run: " .. run)
+    run = run:gsub("\\", "/")
     local res = assert(io.open(run .. "/result.md", "rb")):read("*a")
     local h = tonumber(res:match("altitude_ft_pilot=([%d%.%-]+)"))
     local m = tonumber(res:match("m_total=([%d%.]+)"))
