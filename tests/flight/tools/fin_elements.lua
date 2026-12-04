@@ -1,5 +1,5 @@
 -- Run from the repository root with LuaJIT:
---   luajit tests/flight/tools/fin_elements.lua <session.csv> <t0> <t1> [t0 t1 ...] [rud=8,16,24] [crat=r1,t1,r2,t2] [coef=1]
+--   luajit tests/flight/tools/fin_elements.lua <session.csv> <t0> <t1> [t0 t1 ...] [rud=8,16,24] [acf=file] [fin=croot,ctip,semilen] [crat=r1,t1,r2,t2] [coef=1]
 -- The fin's ten elements as X-Plane's flight model has them (the recorder's
 -- v16 columns fin_a0..9 and fin_cl0..9: sim/flightmodel/parts/alpha_el and
 -- cl_el_raw of part 19, the vertical stabilizer 2, root to tip; 2026-12-04,
@@ -10,9 +10,9 @@
 -- elements 0-3, xrud_upr on 4-8, none on 9: the acf's _wing/11/_rudd1 and
 -- _rudd2). It prints the lift slope (a degree), the rudder's part (a degree
 -- of rudder), their ratio (the angle of attack a degree of rudder is worth)
--- beside the element's chord ratio (acf/_rudd1_cratR.._cratT, _rudd2_...:
--- pass crat=r1,t1,r2,t2 when the acf's differ from the 0.28, 0.30, 0.30,
--- 0.10 of 2026-12-04) and the thin airfoil's value for it, then the fin's
+-- beside the element's chord ratio (acf/_rudd1_cratR.._cratT, _rudd2_...,
+-- read from the custom acf with the fin's shape: acf=, fin= and crat= for a
+-- record flown with another fin) and the thin airfoil's value for it, then the fin's
 -- sums on the airplane's reference (S 5,500 ft2): the side force a radian of
 -- the fin's angle of attack and a radian of rudder, as the elements' lift
 -- coefficients on the free stream's dynamic pressure would give them (to set
@@ -41,19 +41,41 @@ end
 local knots = {}
 for k in (opt.rud or ""):gmatch("[^,]+") do knots[#knots + 1] = assert(tonumber(k)) end
 table.sort(knots)
+-- the fin's shape and the rudders' chord ratios as the custom acf has them
+-- now (_wing/11: ten elements along _semilen_SEG at _sweep_design, the
+-- chords _Croot to _Ctip; acf/_rudd1_cratR, _cratT, _rudd2_cratR, _cratT).
+-- For a record flown with another fin pass acf=<that acf's file>, or
+-- fin=croot,ctip,semilen (feet) and crat=r1,t1,r2,t2: the fin until
+-- 2026-12-04 was fin=39.8,12.2,46.82 crat=0.28,0.30,0.30,0.10
+local fin = {39.8, 12.2, 46.82, 45}
 local crat = {0.28, 0.30, 0.30, 0.10}
-if opt.crat then
-    local i = 0
-    for k in opt.crat:gmatch("[^,]+") do i = i + 1; crat[i] = assert(tonumber(k)) end
+do
+    local f = io.open(opt.acf or "747-400_custom.acf", "rb")
+    assert(f or not opt.acf, "no acf file " .. tostring(opt.acf))
+    if f then
+        local shape = {["_wing/11/_Croot"] = 1, ["_wing/11/_Ctip"] = 2, ["_wing/11/_semilen_SEG"] = 3, ["_wing/11/_sweep_design"] = 4}
+        local ratio = {["acf/_rudd1_cratR"] = 1, ["acf/_rudd1_cratT"] = 2, ["acf/_rudd2_cratR"] = 3, ["acf/_rudd2_cratT"] = 4}
+        for l in f:lines() do
+            local k, v = l:match("^P (%S+) (%S+)")
+            if k and shape[k] then fin[shape[k]] = assert(tonumber(v)) end
+            if k and ratio[k] then crat[ratio[k]] = assert(tonumber(v)) end
+        end
+        f:close()
+    end
 end
--- the fin's shape (the acf's _wing/11: ten elements along 46.82 ft at 45
--- degrees of sweep, so 33.1 ft of height; the chords at the eleven ribs 39.8
--- to 12.2 ft): the elements' areas in m2
+local function numbers(text, into)
+    local i = 0
+    for k in text:gmatch("[^,]+") do i = i + 1; into[i] = assert(tonumber(k), "not a number: " .. k) end
+end
+if opt.fin then numbers(opt.fin, fin) end
+if opt.crat then numbers(opt.crat, crat) end
+-- the elements' areas in m2 (the height is the length along the sweep times
+-- its cosine)
 local S = 5500 * 0.09290304
 local AREA, CR = {}, {}
 for e = 0, 9 do
-    local c0, c1 = 39.8 - 2.76 * e, 39.8 - 2.76 * (e + 1)
-    AREA[e] = (c0 + c1) / 2 * (46.82 * math.cos(45 * RAD) / 10) * 0.09290304
+    local c0, c1 = fin[1] + (fin[2] - fin[1]) * e / 10, fin[1] + (fin[2] - fin[1]) * (e + 1) / 10
+    AREA[e] = (c0 + c1) / 2 * (fin[3] * math.cos(fin[4] * RAD) / 10) * 0.09290304
     -- the chord ratio at the element's middle, along its rudder's span
     if e <= 3 then CR[e] = crat[1] + (crat[2] - crat[1]) * (e + 0.5) / 4
     elseif e <= 8 then CR[e] = crat[3] + (crat[4] - crat[3]) * (e - 4 + 0.5) / 5 end
@@ -124,6 +146,12 @@ for _, c in ipairs(rows) do
     beta_lo, beta_hi, tas = math.min(beta_lo, c[h.beta]), math.max(beta_hi, c[h.beta]), tas + c[h.tas]
 end
 print(string.format("%d rows in %d range(s); TAS %.1f m/s, sideslip %.2f..%.2f deg", #rows, #ranges, tas / #rows, beta_lo, beta_hi))
+do
+    local height, area = fin[3] * math.cos(fin[4] * RAD) * 0.3048, 0
+    for e = 0, 9 do area = area + AREA[e] end
+    print(string.format("the fin taken: chords %.2f to %.2f ft, %.2f ft along %.0f deg (height %.2f m, area %.1f m2, aspect ratio as a mirrored pair %.3f); rudder chord ratios %.3f to %.3f and %.3f to %.3f",
+        fin[1], fin[2], fin[3], fin[4], height, area, 2 * height * height / area, crat[1], crat[2], crat[3], crat[4]))
+end
 print(" el  area   alpha range      rudder range    R2      slope/deg  rudder/deg  ratio   chord  thin" .. (#knots > 0 and "   the rudder's lift at the corners (of the first slope)" or ""))
 local sum_s, sum_d, sum_a, sum_sz, sum_dz = 0, 0, 0, 0, 0
 for e = 0, 9 do
