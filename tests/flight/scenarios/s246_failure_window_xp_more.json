@@ -24,7 +24,7 @@
     { "do": "check", "note": "故障なし", "dref": "laminar/B747/failures/active", "op": "==", "value": 0 },
 
     { "do": "mark", "note": "章 35 OXYGEN" },
-    { "do": "set", "note": "章 35 OXYGEN（11 番目：1010）", "dref": "laminar/B747/failures/test_click", "value": 1010 },
+    { "do": "set", "note": "章 35 OXYGEN（12 番目：1011）", "dref": "laminar/B747/failures/test_click", "value": 1011 },
     { "do": "sleep", "seconds": 1 },
     { "do": "set", "note": "行 1：PASSENGER OXYGEN ON BY ITSELF", "dref": "laminar/B747/failures/test_click", "value": 2001 },
     { "do": "sleep", "seconds": 1 },
@@ -48,7 +48,7 @@
     { "do": "set", "note": "ENGINE 4 FAILURE", "dref": "sim/operation/failures/rel_engfai3", "value": 6 },
     { "do": "sleep", "seconds": 1 },
     { "do": "check", "note": "3 つ", "dref": "laminar/B747/failures/active", "op": "==", "value": 3 },
-    { "do": "set", "note": "章 70-80（14 番目：1013）", "dref": "laminar/B747/failures/test_click", "value": 1013 },
+    { "do": "set", "note": "章 70-80（15 番目：1014）", "dref": "laminar/B747/failures/test_click", "value": 1014 },
     { "do": "sleep", "seconds": 1 },
     { "do": "shot", "name": "window_engines" },
     { "do": "set", "note": "REPAIR ALL", "dref": "laminar/B747/failures/test_click", "value": 3000 },

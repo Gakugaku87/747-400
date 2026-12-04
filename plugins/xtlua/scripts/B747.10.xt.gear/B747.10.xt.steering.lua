@@ -28,6 +28,9 @@ B747DR_strg_pedal_tiller        = find_dataref("laminar/B747/gear/steering/pedal
 B747DR_strg_body_unlocked       = find_dataref("laminar/B747/gear/steering/body_unlocked")
 B747DR_strg_fail_pedal          = find_dataref("laminar/B747/gear/fail/pedal_steering")
 B747DR_strg_fail_body           = find_dataref("laminar/B747/gear/fail/body_steering")
+-- (N19-FAIL-01, the failure window) the rudder pedal steering inoperative
+-- (both interconnect actuators: the steering model)
+B747DR_strg_fail_pedal_inop     = find_dataref("laminar/B747/gear/fail/pedal_steering_inop")
 B747DR_strg_status              = find_dataref("laminar/B747/CAS/status_status")
 
 -- X-Plane's joystick axis function "Nosewheel tiller": the assignment
@@ -157,6 +160,7 @@ function B747_steering()
     inp.wheel_kt = inp.iru_kt
     inp.fail_pedal = B747DR_strg_fail_pedal > 0.5
     inp.fail_body = B747DR_strg_fail_body > 0.5
+    inp.fail_pedal_inop = B747DR_strg_fail_pedal_inop > 0.5
     local out = S.update(strg_state, inp, SIM_PERIOD)
 
     if simDR_strg_override ~= 1 then simDR_strg_override = 1 end

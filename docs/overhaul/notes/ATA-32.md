@@ -493,3 +493,15 @@ X-Plane の `sim/flightmodel/failures/onground_any`（どれか 1 輪が接地�
   - 作るには X-Plane のブレーキを空中で掛けるしかなく、ペダルの絵が動くか、駐機ブレーキの使い方を変えることになる。減圧の値も資料に無い（推定になる）。
   - 作るなら、故障の窓の「飛行中の車輪の制動」（MMEL p.191）と一緒に、ブレーキのモデル（`B747.10.brake_model.lua`）に de-spin の出力（レバー UP、系統 4 の圧、系統 1 の圧）を足し、X-Plane には駐機ブレーキの比で渡す形（ペダルを動かさない）。X-Plane で、車輪が止まるか、ブレーキの温度が上がりすぎないか、駐機ブレーキの見た目と PARK BRAKE SET に出ないかを見る。
 - 利用者の判断（2026-12-04「そこら辺はやらなくていいや」）：見た目だけの de-spin（外の 3D の車輪の回転だけを止めるもの）も作らない。
+
+## 23. 故障の窓に足した品目（N19-FAIL-01、2026-12-04）
+
+故障の窓（`plugins/b747_fms_bridge/failures.txt`）の 32 章の終わりに、群 GEAR LEVER AND PEDAL STEERING を足した（前の行はずれない）。
+
+- **GEAR LEVER LOCK (STAYS LOCKED)**（`laminar/B747/gear/fail/lever_lock`）。脚レバーのロックのソレノイドがラッチのまま：空中でトラックが傾き胴体脚が中立でも、レバーは OFF で止まる（FCOM p.1512、ATA29_32 p.224）。LOCK OVRD を押している間は外れる（MMEL p.188 (32-31-1)：ソレノイドがラッチの位置で、override が効けば使えなくてよい）。
+  - 書く所：`B747.10.xt.gear.lua` の `B747_set_gear_handle_lock()`。試験：`tests/gear/gear_lever_lock_fail_test.lua`。X-Plane：s488。
+- **RUDDER PEDAL STEERING (INOPERATIVE)**（`laminar/B747/gear/fail/pedal_steering_inop`）。どちらの interconnect actuator もペダルのステアリングの機構をつながない：ペダルで前輪は曲がらず、tiller は効く（ATA29_32 p.578、p.580：どちらか一つでつながる。MMEL p.194 (32-51-1)）。STATUS PEDAL STEERING も出す（p.600：actuator がつなげない故障）。
+  - 前からある `gear/fail/pedal_steering` は actuator 一つの故障（もう一つでつながるのでペダルは効き、STATUS だけ）。窓の名前を「RUDDER PEDAL STEERING」から「PEDAL STRG ACTUATOR (ONE)」に変えた。
+  - ペダルを tiller の代わりにする手当て（実機ではない）は、故障のとき tiller の分だけ残す（止まって 70°、30 kt で 0：推定）。
+  - autoland の rollout で A/P の方向舵の指令も前輪に効かなくなる（`flt_ctrls/rudder_input` を通るため）。
+  - 書く所：`B747.10.steering_model.lua`、`B747.10.xt.steering.lua`。試験：`tests/gear/pedal_steering_fail_test.lua`。X-Plane：s487。

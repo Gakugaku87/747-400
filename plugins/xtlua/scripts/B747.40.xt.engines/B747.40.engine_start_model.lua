@@ -100,6 +100,15 @@ function M.inputs()
         -- (2026-11-10) the failure window's igniter failures
         -- (laminar/B747/engines/fail/igniter): igniter 1 and igniter 2 failed
         ign_fail1 = four(false), ign_fail2 = four(false),
+        -- (2026-12-04, N19-FAIL-01) the failure window's engine fuel valve
+        -- stuck where it is (laminar/B747/engines/fail/fuel_valve)
+        fuel_valve_fail = four(false),
+        -- the N2 speed card failed: the START switch not let go at 50 % N2
+        -- (fail/speed_card); the EEC's autostart failed (fail/autostart)
+        speed_card_fail = four(false), autostart_fail = four(false),
+        -- the continuous ignition's selection by the TE flaps (all engines,
+        -- fail/ign_flaps) and by each engine's nacelle anti-ice (fail/ign_nai)
+        ign_flaps_fail = false, ign_nai_fail = four(false),
     }
 end
 
@@ -185,7 +194,20 @@ function M.update(s, inp, dt)
             end
         end
         if e.phase ~= M.OFF and e.phase ~= M.ABORTED then
-            if auto then
+            if auto and inp.autostart_fail[n] then
+                -- (2026-12-04, N19-FAIL-01) the failure window's AUTOSTART n:
+                -- the EEC's autostart (ATA70_80 p.561: part of the EEC) does
+                -- not start the engine: on the ground ENG n AUTOSTART, "autostart
+                -- did not start the engine" (FCOM p.899), and the QRH's CUTOFF
+                -- and dry motoring (QRH_CA p.120 (7.2)); a manual start
+                -- (AUTOSTART OFF) still works (MMEL p.278, 80-11-3). Estimate:
+                -- the sources do not say how the EEC shows the failure; it is
+                -- taken as an abort at once, without fuel, ignition or start
+                -- air, the START switch let go (as at the end of an abort), in
+                -- the air too (no message there: FCOM p.899 is a ground start's)
+                e.aborted = true
+                go(M.ABORTED)
+            elseif auto then
                 -- the EEC autostart (FCOM p.879-881, ATA70_80 p.561-569)
                 local hot
                 if ge then hot = egt >= M.hot_egt(kind)
@@ -255,22 +277,43 @@ function M.update(s, inp, dt)
 
         -- ======== start valve command, START switch and X-Plane's starter
         local starting = e.phase == M.MOTOR or e.phase == M.LIGHT or e.phase == M.ACCEL or e.phase == M.DRY
+        -- the starter cutout at 50 % N2: the N2 speed card's contact stops
+        -- grounding the START switch's hold-in solenoid, the switch drops,
+        -- the start valve closes (ATA70_80 p.554, p.556; the P&W's cards:
+        -- PW_PPM p.472). (2026-12-04, N19-FAIL-01) the failure window's
+        -- failed card does not let it go: the switch stays out past 50 % until
+        -- the crew pushes it in (MMEL p.273, 77-12-2: "manually canceled when
+        -- N2 reaches 50%"; ATA70_80 p.570), the start valve stays open
+        -- (STARTER CUTOUT n, below: FCOM p.902) and so does the start's
+        -- ignition (the START switch out selects it: FCOM p.882-883). The
+        -- EEC's autostart checks keep their own N2 (before_cutout)
+        local card_failed = inp.speed_card_fail[n]
+        local past = n2 >= M.CUTOUT_N2
+        local cut = past and not card_failed
+        local held_out = card_failed and inp.start_sw[n] and past and e.phase ~= M.ABORTED
         if auto then
             -- the START switch arms; the EEC opens the valve once RUN (FCOM p.862, p.879)
-            o.start_cmd = inp.start_sw[n] and run and starting and n2 < M.CUTOUT_N2
+            o.start_cmd = inp.start_sw[n] and run and ((starting and not past) or held_out)
         else
-            o.start_cmd = inp.start_sw[n] and n2 < M.CUTOUT_N2
+            o.start_cmd = inp.start_sw[n] and not cut
         end
         -- the hold-in solenoid lets the switch go at 50 % N2, without its
         -- power, and at the end of an autostart abort (ATA70_80 p.554, FCOM p.880)
-        o.release_start_sw = inp.start_sw[n] and (n2 >= M.CUTOUT_N2 or not inp.apu_bat
+        o.release_start_sw = inp.start_sw[n] and (cut or not inp.apu_bat
             or (auto and e.phase == M.ABORTED))
         o.starter = inp.start_valve[n] and n2 < M.STARTER_MAX_N2
 
         -- ======== engine fuel valve: the HPSOV with RUN and the fire switch in
         -- (main battery bus; latching, holds without power), the fuel metering
-        -- by the EEC in an autostart (FCOM p.860, p.886; ATA70_80 p.165-169)
-        if inp.main_bat then e.hpsov = run and 1 or 0 end
+        -- by the EEC in an autostart (FCOM p.860, p.886; ATA70_80 p.165-169).
+        -- (2026-12-04, N19-FAIL-01) the failure window's stuck valve stays
+        -- where it is. The fuel still needs the metering valve and the spar
+        -- valve, which RUN opens and CUTOFF or the fire switch close (FCOM
+        -- p.886): stuck closed, RUN gives no fuel (no light-off); stuck
+        -- open, CUTOFF still stops the engine. Either way ENG n FUEL VLV
+        -- after 5 s (below; FCOM p.900, ATA70_80 p.168; the QRH: no start
+        -- on the ground, QRH_CA p.136 (7.18))
+        if inp.main_bat and not inp.fuel_valve_fail[n] then e.hpsov = run and 1 or 0 end
         if auto and starting then
             e.metering = e.phase == M.LIGHT or e.phase == M.ACCEL
         elseif auto and e.phase == M.ABORTED then
@@ -288,11 +331,21 @@ function M.update(s, inp, dt)
         local want, both = false, false
         if starting then
             -- the start ignition ends at the cutout, with the START switch (FCOM p.879)
-            if auto then want = (e.phase == M.LIGHT or e.phase == M.ACCEL) and n2 < M.CUTOUT_N2
-            else want = n2 < M.CUTOUT_N2 end
+            if auto then want = (e.phase == M.LIGHT or e.phase == M.ACCEL) and not past
+            else want = not past end
             both = e.air_start or (auto and e.attempt > 1)
         end
-        if inp.con or inp.flaps_out or inp.nai[n] then want = true end
+        if held_out then want = true end         -- (N19-FAIL-01) the START switch held out by a failed card
+        -- the continuous ignition: CON ON, TE flaps out of UP, the engine's
+        -- nacelle anti-ice ON (FCOM p.863-864, p.882-883). (2026-12-04,
+        -- N19-FAIL-01) the failure window's selection by the flaps (one for
+        -- all engines) or by an engine's NAI failed: that one no longer
+        -- selects ("continuous ignition manually selected ON when required":
+        -- MMEL p.270, 74-00-2). The P&W's ENG IGNITION below still sees the
+        -- flaps out (estimate: FCOM p.900 does not say where it takes them)
+        local flaps_sel = inp.flaps_out and not inp.ign_flaps_fail
+        local nai_sel = inp.nai[n] and not inp.ign_nai_fail[n]
+        if inp.con or flaps_sel or nai_sel then want = true end
         if flameout and (ge or auto) then want, both = true, true end   -- auto-relight (109: autostart ON)
         local w1, w2 = false, false
         if want then w1, w2 = pick(inp, e, both) end

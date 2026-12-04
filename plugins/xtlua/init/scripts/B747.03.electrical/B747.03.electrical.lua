@@ -135,6 +135,11 @@ B747DR_elec_fail_ssb            = deferred_dataref("laminar/B747/electrical/fail
 -- (N19-WARN-05) the IDG oil cooler valve not where the GCU directs it (1-4;
 -- LH_MAN p.76, p.82): STATUS ELEC IDG n VALVE (notes/ATA-31-warning.md §20)
 B747DR_elec_fail_idg_valve      = deferred_dataref("laminar/B747/electrical/fail/idg_valve", "array[4]")
+-- (2026-12-04, N19-FAIL-01) a bus tie breaker or DC isolation relay failed
+-- closed (1-4; MMEL p.85-86), an APU generator (1-2; MMEL p.85; notes/ATA-24.md §16)
+B747DR_elec_fail_btb_closed     = deferred_dataref("laminar/B747/electrical/fail/btb_closed", "array[4]")
+B747DR_elec_fail_dcir_closed    = deferred_dataref("laminar/B747/electrical/fail/dcir_closed", "array[4]")
+B747DR_elec_fail_apu_gen        = deferred_dataref("laminar/B747/electrical/fail/apu_gen", "array[2]")
 -- breakers, 1 closed
 B747DR_elec_breaker_gcb         = deferred_dataref("laminar/B747/electrical/breaker/gcb", "array[4]")
 B747DR_elec_breaker_btb         = deferred_dataref("laminar/B747/electrical/breaker/btb", "array[4]")

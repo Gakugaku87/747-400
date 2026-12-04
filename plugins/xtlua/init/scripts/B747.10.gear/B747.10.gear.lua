@@ -123,6 +123,9 @@ B747DR_gear_fail_actuator      = deferred_dataref("laminar/B747/gear/fail/actuat
 B747DR_gear_fail_door          = deferred_dataref("laminar/B747/gear/fail/door", "array[5]")
 B747DR_gear_fail_indication    = deferred_dataref("laminar/B747/gear/fail/indication", "array[5]")
 B747DR_gear_fail_truck_tilt    = deferred_dataref("laminar/B747/gear/fail/truck_tilt", "array[5]")
+-- (N19-FAIL-01, the failure window) the lever lock's solenoid stays
+-- latched, 1: the lever locked at OFF until LOCK OVRD (MMEL p.188 (32-31-1))
+B747DR_gear_fail_lever_lock    = deferred_dataref("laminar/B747/gear/fail/lever_lock", "number")
 -- (2026-11-04) failures for the failure window (notes/ATA-32.md §17): the
 -- primary [0] and alternate [1] landing gear subsystem failed to the air
 -- position (AIR/GND SYSTEM, A/G DISAGREE); one subsystem's position sensing
@@ -150,6 +153,10 @@ B747DR_gear_pedal_tiller       = deferred_dataref("laminar/B747/gear/steering/pe
 B747DR_gear_body_unlocked      = deferred_dataref("laminar/B747/gear/steering/body_unlocked", "number")
 B747DR_gear_fail_pedal_strg    = deferred_dataref("laminar/B747/gear/fail/pedal_steering", "number")
 B747DR_gear_fail_body_strg     = deferred_dataref("laminar/B747/gear/fail/body_steering", "number")
+-- (N19-FAIL-01, the failure window) the rudder pedal steering inoperative,
+-- 1: neither interconnect actuator engages it (pedal_steering above is one
+-- of them: the other engages it)
+B747DR_gear_fail_pedal_inop    = deferred_dataref("laminar/B747/gear/fail/pedal_steering_inop", "number")
 -- the brake temperature monitoring and the tire pressure indication (4-2
 -- step 5): failed (no X-Plane equivalents)
 B747DR_gear_fail_btms          = deferred_dataref("laminar/B747/gear/fail/btms", "number")

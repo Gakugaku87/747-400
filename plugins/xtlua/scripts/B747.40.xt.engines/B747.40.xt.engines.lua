@@ -145,7 +145,20 @@ B747DR_autopilot_TOGA_status     	= deferred_dataref("laminar/B747/autopilot/TOG
 -- the TO/GA switches' pushes, for the AFDS (6-3 step 1e: G/A's conditions
 -- and the old autoland's go-around are the autopilot module's)
 B747DR_ap_toga_pushes = deferred_dataref("laminar/B747/autopilot/toga_pushes", "number")
-simCMD_autopilot_TOGA_mode          = find_command("sim/autopilot/take_off_go_around")
+-- (N19-FAIL-01) the failure window's TO/GA SWITCHES (BOTH) (init
+-- B747.70.autopilot): no go-around discrete from either switch (ATA22
+-- p.220: the two on thrust levers 2 and 3 give the FCCs it), so no push
+-- counted for the AFDS, the A/T and the FMC's thrust limit, nor the EGT's
+-- amber inhibit (FCOM p.872: after the switch is pushed). MMEL p.62: the
+-- F/D's go-around and windshear guidance lost, the thrust levers by hand.
+-- One switch alone is not offered: X-Plane's TO/GA command is either switch
+B747DR_ap_fail_toga = find_dataref("laminar/B747/autopilot/fail/toga_switches")
+-- (2026-12-04, X-Plane s485) read every frame (after_physics), not in the
+-- command: xtlua_keysystems owns the dataref, and XTLua's read of another
+-- plugin's dataref returns the value fetched at its previous read, so the
+-- command's own read let the first push through and stopped the second
+local toga_switches_failed = false
+simCMD_autopilot_TOGA_mode         = find_command("sim/autopilot/take_off_go_around")
 simDRTime					= find_dataref("sim/time/total_running_time_sec")
 B747DR_ap_lastCommand              		= deferred_dataref("laminar/B747/autopilot/lastCommand", "number")
 simDR_hydraulic_sys_press_01    = find_dataref("sim/operation/failures/hydraulic_pressure_ratio")
@@ -359,7 +372,7 @@ function B747_thrust_rev_hold_max_1_CMDhandler(phase, duration)
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[0] < 0.05 or fwd_closed[0]) then											-- AIRCRAFT IS ON THE GRUOND
 
 				if B747_reverser_can_deploy(0) then simDR_prop_mode[0] = 3 end  -- power and ground (B747.40.xt.reverser.lua)
-				if B747_reverser_can_deploy(0) then simDR_engine_throttle_jet[0] = B747_animate_value(simDR_engine_throttle_jet[0],-1,-1,1,1) end
+				if B747_reverser_can_deploy(0) then simDR_engine_throttle_jet[0] = B747_animate_value(simDR_engine_throttle_jet[0],B747_reverser_full(0),-1,1,1) end
 				B747_hold_rev_on_engine[0] = 1
 		else 
             simDR_engine_throttle_jet[0]=B747_animate_value(simDR_engine_throttle_jet[0],0,0,1,1)	
@@ -390,7 +403,7 @@ function B747_thrust_rev_hold_max_2_CMDhandler(phase, duration)
 
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[1] < 0.05 or fwd_closed[1]) then											-- AIRCRAFT IS ON THE GRUOND
 				if B747_reverser_can_deploy(1) then simDR_prop_mode[1] = 3 end
-				if B747_reverser_can_deploy(1) then simDR_engine_throttle_jet[1] = B747_animate_value(simDR_engine_throttle_jet[1],-1,-1,1,1) end
+				if B747_reverser_can_deploy(1) then simDR_engine_throttle_jet[1] = B747_animate_value(simDR_engine_throttle_jet[1],B747_reverser_full(1),-1,1,1) end
 				B747_hold_rev_on_engine[1] = 1
 		else 
             simDR_engine_throttle_jet[1]=B747_animate_value(simDR_engine_throttle_jet[1],0,0,1,1)	
@@ -420,7 +433,7 @@ function B747_thrust_rev_hold_max_3_CMDhandler(phase, duration)
 
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[2] < 0.05 or fwd_closed[2]) then											-- AIRCRAFT IS ON THE GRUOND
 				if B747_reverser_can_deploy(2) then simDR_prop_mode[2] = 3 end
-				if B747_reverser_can_deploy(2) then simDR_engine_throttle_jet[2] = B747_animate_value(simDR_engine_throttle_jet[2],-1,-1,1,1) end
+				if B747_reverser_can_deploy(2) then simDR_engine_throttle_jet[2] = B747_animate_value(simDR_engine_throttle_jet[2],B747_reverser_full(2),-1,1,1) end
 				B747_hold_rev_on_engine[2] = 1
 		else 
             simDR_engine_throttle_jet[2]=B747_animate_value(simDR_engine_throttle_jet[2],0,0,1,1)		
@@ -452,7 +465,7 @@ function B747_thrust_rev_hold_max_4_CMDhandler(phase, duration)
 
 		if B747DR_reverser_lockout == 0 and (simDR_engine_throttle_jet[3] < 0.05 or fwd_closed[3]) then											-- AIRCRAFT IS ON THE GRUOND
 				if B747_reverser_can_deploy(3) then simDR_prop_mode[3] = 3 end
-				if B747_reverser_can_deploy(3) then simDR_engine_throttle_jet[3] = B747_animate_value(simDR_engine_throttle_jet[3],-1,-1,1,1) end
+				if B747_reverser_can_deploy(3) then simDR_engine_throttle_jet[3] = B747_animate_value(simDR_engine_throttle_jet[3],B747_reverser_full(3),-1,1,1) end
 				B747_hold_rev_on_engine[3] = 1
 		else 
             simDR_engine_throttle_jet[3]=B747_animate_value(simDR_engine_throttle_jet[3],0,0,1,1)		
@@ -523,7 +536,7 @@ function B747_thrust_rev_hold_max_all_CMDhandler(phase, duration)
 					local closed = fwd_closed[e] or simDR_engine_throttle_jet[e] <= 0.0
 					if closed and B747_reverser_can_deploy(e) then  -- power and ground (B747.40.xt.reverser.lua)
 						simDR_prop_mode[e] = 3
-						simDR_engine_throttle_jet[e] = -1
+						simDR_engine_throttle_jet[e] = B747_reverser_full(e)   -- full reverse, or reverse idle with the interlock failed (N19-FAIL-01)
 					end
 				end
 				B747_hold_rev_on_all = 1
@@ -573,7 +586,8 @@ function B747_engine_TOGA_power_CMDhandler(phase, duration)
     simDR_prop_mode[1] = 1
     simDR_prop_mode[2] = 1
     simDR_prop_mode[3] = 1
-	if phase == 0 then
+	-- (N19-FAIL-01) both switches failed: nothing goes out
+	if phase == 0 and not toga_switches_failed then
         B747_engine_display_toga()  -- the EGT amber inhibit (FCOM p.872)
         -- the AFDS takes the push from the count (6-3 step 1e)
         -- (the A/T's TO and G/A too: the A/T model's, the FMC's step 9f1;
@@ -1169,6 +1183,7 @@ function hasSimConfig()
 	return setSimConfig
 end
 function after_physics()
+    toga_switches_failed = B747DR_ap_fail_toga > 0.5     -- (s485) for the TO/GA command
     if hasSimConfig()==false then return end
     if debug_engines>0 then return end
     local apModeRefresh=B747DR_ap_approach_mode

@@ -68,7 +68,7 @@
     - 例：エンジン火災、タイヤ、防氷のヒーター、ピトー・静圧の詰まり、AOA、受信機、油ポンプ、点火、逆推力、急減圧。
   - 同じものに両方があるときは、モデルの方だけを載せる。
     - 例：ADC、IRU、GPS、トランスポンダ、電波高度計、発電機、脚の作動、油圧の漏れ、安定板トリム。
-- 一覧は 14 章（21・24・26・27・28・29・30・31・32・34・35・36・49・70-80）、399 項目（F1 は 13 章 336 項目。2026-11-04 夜に 35 OXYGEN と、エンジンの flameout・故障・燃料フィルタを s245 で確かめて足し（349）、原因を作っていなかった故障 50 を足した：§8）。2026-11-10 に EGT と点火器の 16 項目を足して 415（§9）。
+- 一覧は 14 章（21・24・26・27・28・29・30・31・32・34・35・36・49・70-80）、399 項目（F1 は 13 章 336 項目。2026-11-04 夜に 35 OXYGEN と、エンジンの flameout・故障・燃料フィルタを s245 で確かめて足し（349）、原因を作っていなかった故障 50 を足した：§8）。2026-11-10 に EGT と点火器の 16 項目を足して 415（§9）。その後の足しで 431。2026-12-04 に MMEL の候補（GAP N19-FAIL-01）で 22 AUTO FLIGHT の章と 83 項目を足して、15 章・514 項目（群 77、図の品目は 188 のまま）。窓の上限は行（群と項目）640、章 24、図の品目 480（`failures_window.c`）で、今は行 591（§10）。
 - X-Plane の故障で載せたのは、モデルが読んでいる、または X-Plane の試験で効き方を確かめたものだけ。
   - 試験：s08（点火）、s75・s76（油ポンプ）、s22（火災）、防氷・航法の各シナリオ。
 - まだ載せていないもの。どう効くかを X-Plane で確かめてから足す。
@@ -202,3 +202,23 @@
   - 点火器：壊れた点火器は火花を出さない（X-Plane の点火は、選ばれて給電されているまともな点火器からだけ）。ENG IGNITION の論理（どれが選ばれ給電されるか）は前のまま。オートスタートは着火しなければ空回しのあと 2 本でやり直し、2 本とも壊れていれば中止して ENG n AUTOSTART（FCOM p.880–881）。
 - 値はどれも推定（どの資料にも、故障のときの EGT の量は無い）。
 - X-Plane（カスタム acf、2026-11-10）：`s278_egt_start_failures`（地上：HOT START のやり直しと中止、点火器 2 本・1 本）48/48、`s279_egt_cruise_overtemp`（FL370：EGT OVERTEMP）は ATA-70-80.md §13。
+
+## 10. MMEL の候補（2026-12-04：GAP N19-FAIL-01）
+
+- 新しい資料の GAP の段「低」の残り（PC のセッション「段1-3実装」）。MMEL の品目から、故障の窓に無かったものを 3 つの役（Opus xhigh のエージェント、別の worktree）で作り、親がマージした（ブランチ n19-fa・n19-fb1・n19-fb2）。役ごとの報告は `D:\b747_review\n19_fail\REPORT_FA.md`・`REPORT_FB1.md`・`REPORT_FB2.md`（作業ツリーの外）。どれもこの機体のモデルの故障（`on`：1 が故障）。EICAS の新しい枠は無い（出るのは前からあるメッセージだけ）。
+- 新しい章 22 AUTO FLIGHT を 21 と 24 の間に入れたので、後ろの章のクリックの番号（`test_click` の 1000 + 章）が 1 つずれた。`s242`・`s243`・`s244`・`s246`・`s247` は直した。行を番号で押す所（2000 + 行、arm の 4000 + 行）は、どれも新しい行より前なので変わらない。
+- 役 FA（自動操縦・操縦系統・脚・CDU。notes/ATA-22.md §75、ATA-27.md §29、ATA-32.md §23、ATA-34-61-FMC.md §199）：
+  - 22：FCC L・C・R（`autopilot/fail/fcc[0..2]`）と FCC SERVO L・C・R（`fail/servo[0..2]`）。その系統の CMD は入らず、入っていれば外れ、最後の一つで AUTOPILOT DISC。一つで NO LAND 3、二つで NO AUTOLAND。F/D は残る（ATA22 p.382、p.384、MMEL p.58 22-10-1）。TO/GA SWITCHES (BOTH)（`fail/toga_switches`）：押した数を数えない（G/A、A/T の TO/GA、EGT の琥珀の抑止が無い：MMEL p.62 22-31-3、FCOM p.872）。
+  - 27：STICK SHAKER L・R（`warning/fail/stick_shaker[0..1]`）：両方のときだけ振動の音が止まる（ATA27 p.694、p.701、MMEL p.138 27-32-1）。FLT CONTROL VALVE WING・TAIL 1〜4（`flt_ctrls/fail/fcsov_wing[0..3]`・`fcsov_tail[0..3]`）：スイッチによらず閉じ、VALVE CLOSED と >FLT CONT VLVS、その系統の舵面は SHUT OFF と同じ（FCOM p.940、p.957、MMEL p.138 27-23-2。閉じる速さは推定）。舵面の速さ（ATA-27.md §30）は、2 系統の舵面の一方が弁で切れると遅い方になる。
+  - 32：GEAR LEVER LOCK (STAYS LOCKED)（`gear/fail/lever_lock`）：空中でもレバーが OFF で止まり、LOCK OVRD で外れる（FCOM p.1512、MMEL p.188 32-31-1）。RUDDER PEDAL STEERING (INOPERATIVE)（`gear/fail/pedal_steering_inop`）：ペダルの前輪は 0°、STATUS PEDAL STEERING、tiller は効く（ATA29_32 p.578、p.580、MMEL p.194 32-51-1）。前からの `gear/fail/pedal_steering` は名前を PEDAL STRG ACTUATOR (ONE) にした。
+  - 34：CDU L・C・R（`fms/cdu_fail[0..2]`）：画面が消え、ほかは電源の無い CDU と同じ（推定）。直すと MENU（ATA34_2 p.696、FMSPG p.53）。
+- 役 FB1（電源・防火・油圧・燃料。notes/ATA-24.md §16、ATA-26.md §14、ATA-28.md §18、ATA-29.md §18）：
+  - 24：BUS TIE BREAKER 1〜4 (CLOSED)・DC ISOLATION RELAY 1〜4 (CLOSED)（`electrical/fail/btb_closed[0..3]`・`dcir_closed[0..3]`）：開の指令でも閉のまま。BUS ISOLATED は実際に全部開いたときだけなので、自動着陸の分離で AFDS の 4 秒の確かめが >NO LAND 3 を出す（MMEL p.85-86、ATA22 p.196、LH24 p.244。BCU 1 が構成を保つのは推定）。APU GENERATOR 1・2（`electrical/fail/apu_gen[0..1]`）：AVAIL が消え、APB は閉じない（閉じていればトリップ）。もう一方か SSB が受け持つ（FCOM p.783、p.796-799、LH24 p.144-148、MMEL p.85 21-2）。
+  - 26：SQUIBS (OPEN) 17 個（`fire/fail/squib[0..16]`：エンジンのボトル A・B、APU、貨物室のボトル A〜D の前・後ろ）：その squib の試験の灯が点かない。発火もしない（推定）（ATA26_28 p.80-198、MMEL p.123-124）。
+  - 28：FUEL SYSTEM MANAGEMENT CARD A・B（`fuel/fail/fsmc[0..1]`）：2 枚とも故障のときだけ、クロスフィード 2・3、override/jettison 2・3、予備の移送、安定板のポンプ（推定）が変わる（ATA26_28 p.342、p.456-535、MMEL p.161-162）。
+  - 29：ENGINE PUMP 1〜4 PRESSURE SWITCH（`hydraulics/fail/edp_press_switch[0..3]`）：低圧を見ない（demand pump の AUTO、ENGINE PRESS の灯、HYD PRESS ENG、AUX ポンプ。MMEL p.178、ATA29_32 p.86-89、p.141-143。「低を見ない」向きだけ：推定）。RESERVOIR 1〜4 PRESSURIZATION（`hydraulics/fail/rsvr_press[0..3]`）：リザーバの圧を系統ごとにし、故障した系統は約 10 分で STATUS HYD RSVR PRESS n（ATA29_32 p.36-61、MMEL p.176。下がる速さ 300 秒は推定）。
+- 役 FB2（エンジン・抽気。notes/ATA-70-80.md §44、ATA-36.md §14）：
+  - 70-80：ENGINE 1〜4 FUEL VALVE（`engines/fail/fuel_valve[0..3]`）：その時の位置のまま。閉なら点火しない、開でも CUTOFF で止まる。5 秒で ENG n FUEL VLV（FCOM p.886、p.900、ATA70_80 p.168）。SPEED CARD (START SW HELD)（`engines/fail/speed_card[0..3]`）：N2 50 % で START スイッチが戻らない（ATA70_80 p.554、p.570、PW_PPM p.472、MMEL p.273）。AUTOSTART（`engines/fail/autostart[0..3]`）：すぐ中止し、地上で ENG n AUTOSTART（FCOM p.880、p.899。すぐ中止と空中で出さないのは推定）。連続点火の選択（`engines/fail/ign_flaps`・`ign_nai[0..3]`）：フラップと NAI では選ばれない、CON は効く（FCOM p.863、p.882-883、MMEL p.270）。REVERSE IDLE ONLY（`engines/fail/rev_interlock[0..3]`）：逆推力のレバーが reverse idle で止まる（ATA70_80 p.444-456、PW_PPM p.580、MMEL p.274）。
+  - 36：ISLN VALVE L・R（`air/fail/isln[0..1]`）と APU BLEED ISOLATION VALVE（`air/fail/apu_isln`）：その時の位置のまま、VALVE の灯と 10 秒で BLEED ISLN L・R か >BLEED ISLN APU（LH36 p.86-87、FCOM p.576、p.619、MMEL p.229-230）。
+- 作らなかったもの（理由は各 notes）：FCC ごとの F/D と MCP の出所の切替、AUTOPILOT の一瞬の caution、TO/GA スイッチの片方だけ、CDU の灯と代替航法、EDP の圧力スイッチの「低のまま」、リザーバの与圧の源の違い、APU の FIELD OFF の灯、燃料弁を火災スイッチで止める案、インターロックの「released」、speed card のほかの働き、CON スイッチの故障、CMC の ISOLATION VALVE FAIL、図の箱。
+- 試験：役ごとの LuaJIT の試験（新しい 9 本と、前からの試験への足し）。全 355 本・24,673 件が合格（X-Plane の前）。X-Plane のシナリオ：FA の `s484`〜`s489`、FB1 の `s490`〜`s494`、FB2 の `s496`〜`s501`（結果は GAP_ANALYSIS.md §7.3 の「低の段の残り」）。X-Plane で見つけて直したもの：TO/GA スイッチの故障の読み方（s485：notes/ATA-22.md §77）、逆推力のインターロックの止め（s500：notes/ATA-70-80.md §44）。シナリオの誤りの直し：s489、s493、s500、s501。

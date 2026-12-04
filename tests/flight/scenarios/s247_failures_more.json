@@ -25,7 +25,7 @@
     { "do": "check", "note": "故障なし", "dref": "laminar/B747/failures/active", "op": "==", "value": 0 },
 
     { "do": "mark", "note": "窓の新しい行：章 35 CYLINDERS" },
-    { "do": "set", "note": "章 35 OXYGEN（1010）", "dref": "laminar/B747/failures/test_click", "value": 1010 },
+    { "do": "set", "note": "章 35 OXYGEN（1011）", "dref": "laminar/B747/failures/test_click", "value": 1011 },
     { "do": "sleep", "seconds": 1 },
     { "do": "set", "note": "行 3：CREW OXYGEN CYLINDER LEAK", "dref": "laminar/B747/failures/test_click", "value": 2003 },
     { "do": "sleep", "seconds": 1 },
@@ -34,7 +34,7 @@
     { "do": "shot", "name": "window_oxygen_cylinders" },
 
     { "do": "mark", "note": "章 49 APU INLET DOOR JAMMED" },
-    { "do": "set", "note": "章 49 APU（1012）", "dref": "laminar/B747/failures/test_click", "value": 1012 },
+    { "do": "set", "note": "章 49 APU（1013）", "dref": "laminar/B747/failures/test_click", "value": 1013 },
     { "do": "sleep", "seconds": 1 },
     { "do": "set", "note": "行 3：APU INLET DOOR JAMMED", "dref": "laminar/B747/failures/test_click", "value": 2003 },
     { "do": "sleep", "seconds": 1 },
@@ -77,7 +77,7 @@
     { "do": "cmd", "note": "窓をまた開く", "name": "laminar/B747/failures/window_toggle" },
     { "do": "sleep", "seconds": 1 },
     { "do": "check", "note": "窓が 10 件を数える", "dref": "laminar/B747/failures/active", "op": "==", "value": 10 },
-    { "do": "set", "note": "章 29 HYDRAULICS（1005）", "dref": "laminar/B747/failures/test_click", "value": 1005 },
+    { "do": "set", "note": "章 29 HYDRAULICS（1006）", "dref": "laminar/B747/failures/test_click", "value": 1006 },
     { "do": "sleep", "seconds": 1 },
     { "do": "set", "note": "一覧（LIST）", "dref": "laminar/B747/failures/test_click", "value": 8000 },
     { "do": "sleep", "seconds": 1 },

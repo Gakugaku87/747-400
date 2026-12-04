@@ -299,6 +299,9 @@ B747DR_fuel_fail_pump                   = deferred_dataref("laminar/B747/fuel/fa
 B747DR_fuel_fail_valve                  = deferred_dataref("laminar/B747/fuel/fail/valve", "array[21]")
 B747DR_fuel_fail_temp                   = deferred_dataref("laminar/B747/fuel/fail/temp", "number")
 B747DR_fuel_fail_fjcc                   = deferred_dataref("laminar/B747/fuel/fail/fjcc", "array[2]")
+-- (2026-12-04, N19-FAIL-01) FSMC A and B; both failed, no fuel management
+-- command (MMEL p.161 22-2; notes/ATA-28.md §18)
+B747DR_fuel_fail_fsmc                   = deferred_dataref("laminar/B747/fuel/fail/fsmc", "array[2]")
 
 -- overhead panel lights from the fuel model (1 on), read by the lighting
 -- module: PRESS in the order of B747_fuel_model.PUMPS (MAIN 1 FWD, 1 AFT,

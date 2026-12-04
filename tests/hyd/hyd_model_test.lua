@@ -489,4 +489,70 @@ do
     out = run(s, inp, 1)
     T.check(math.abs(out.sys[4].spare_gpm - 2.25) < 1e-6, "the flight controls taking 1 gpm: 2.25 left for the gear")
 end
+
+-- (2026-12-04, N19-FAIL-01; notes/ATA-29.md §18) an engine pump's pressure
+-- switch failed (never low; MMEL p.178 34-1 2): its engine pump lost, the
+-- demand pump's AUTO does not start it (run on demand: ATA29_32 p.141,
+-- p.143), no ENGINE PRESS light, no HYD PRESS ENG, no STATUS, the synoptic
+-- EDP not amber; the system pressure is lost (HYD PRESS SYS from its own
+-- transmitter). System 3 with the engine pump lost alone: the demand pump
+-- runs. Cleared: the demand pump starts
+do
+    local s, inp = parked()
+    engines_running(inp)
+    local out = run(s, inp, 20)
+    T.check(not out.sys[2].dem_running and not out.sys[3].dem_running, "(normal: the demand pumps on AUTO not running)")
+    inp.edp_ps_failed[2] = true
+    out = run(s, inp, 1)
+    T.check(not out.sys[2].light_eng_press and out.sys[2].psi > 2800, "switch 2 failed, pump fine: nothing seen")
+    inp.edp_failed[2], inp.edp_failed[3] = true, true
+    out = run(s, inp, 10)
+    T.check(not out.sys[2].dem_running and not out.sys[2].dem_commanded, "EDP 2 lost, its switch failed: DEMAND 2 AUTO does not start")
+    T.check(not out.sys[2].light_eng_press and not out.sys[2].press_eng and not out.sys[2].status_eng,
+        "no ENGINE PRESS 2 light, no HYD PRESS ENG 2, no STATUS")
+    T.equal(out.sys[2].syn_edp, H.SYN_ON, "the synoptic EDP 2 not amber")
+    T.check(out.sys[2].psi < 1200 and out.sys[2].press_sys and out.sys[2].light_sys_fault, "system 2 lost: HYD PRESS SYS 2, SYS FAULT 2")
+    T.check(out.sys[3].dem_running and out.sys[3].psi > 2800, "EDP 3 lost alone: DEMAND 3 AUTO runs, system 3 kept")
+    T.check(out.sys[3].light_eng_press and out.sys[3].press_eng, "ENGINE PRESS 3 light, HYD PRESS ENG 3")
+    inp.edp_ps_failed[2] = false
+    out = run(s, inp, 5)
+    T.check(out.sys[2].dem_running and out.sys[2].psi > 2800, "the switch cleared: DEMAND 2 runs, system 2 back")
+    T.check(out.sys[2].light_eng_press and out.sys[2].press_eng, "ENGINE PRESS 2 light, HYD PRESS ENG 2")
+end
+-- system 4's AUX pump runs only when both pressure switches are low (ATA29_32
+-- p.86-89): with the engine pump's switch failed it does not
+do
+    local s, inp = parked()
+    power(inp)
+    inp.demand_sel[4] = -1
+    local out = run(s, inp, 3)
+    T.check(out.aux_running and out.sys[4].psi > 2800, "(AUX 4 running before start)")
+    inp.edp_ps_failed[4] = true
+    out = run(s, inp, 5)
+    T.check(not out.aux_running and out.sys[4].psi < 1200, "switch 4 failed: the AUX pump stops, system 4 lost")
+    inp.edp_ps_failed[4] = false
+    out = run(s, inp, 3)
+    T.check(out.aux_running, "cleared: the AUX pump runs again")
+end
+
+-- a reservoir's pressurization lost (MMEL p.176 31-1; ATA29_32 p.38: one
+-- module and one switch per reservoir): only that reservoir's pressure
+-- decays (as without bleed, RSVR_DECAY_S: estimate); STATUS HYD RSVR PRESS
+-- and the synoptic's RSVR PRESS for that system alone; cleared, back
+do
+    local s, inp = parked()
+    power(inp)
+    local out = run(s, inp, 3)
+    for n = 1, 4 do T.check(not out.sys[n].rsvr_low, "(bleed: reservoir " .. n .. " pressurized)") end
+    inp.rsvr_failed[2] = true
+    out = run(s, inp, 300)
+    T.check(not out.sys[2].status_rsvr, "5 min: reservoir 2 still above 6.3 psig")
+    out = run(s, inp, 300)
+    T.check(out.sys[2].status_rsvr and out.sys[2].rsvr_low, "10 min: STATUS HYD RSVR PRESS 2 (ATA29_32 p.38)")
+    T.check(not out.sys[1].status_rsvr and not out.sys[3].status_rsvr and not out.sys[4].status_rsvr,
+        "reservoirs 1, 3, 4 pressurized")
+    inp.rsvr_failed[2] = false
+    out = run(s, inp, 0.1)
+    T.check(not out.sys[2].status_rsvr, "cleared: reservoir 2 pressurized again")
+end
 T.done()

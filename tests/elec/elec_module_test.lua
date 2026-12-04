@@ -69,6 +69,32 @@ for i = 15, 18 do T.equal(get(CAUTION, i), 0, "APU GEN 1: no ELEC AC BUS caution
 for i = 100, 103 do T.equal(get(ADVISORY, i), 1, "APU GEN 1: ELEC GEN OFF advisory " .. i) end
 T.equal(get("laminar/B747/electrical/fo_display_power"), 0, "APU GEN 1: F/O's displays powered")
 
+-- (2026-12-04, N19-FAIL-01) the APU generators' failure (notes/ATA-24.md
+-- §16): APU generator 2 failed, its switch handler's availability and its
+-- AVAIL light out; APU generator 1 failed on line, APB 1 trips and its
+-- request is cleared (LH24 p.146-148); cleared and pushed again, back
+local FAIL = "laminar/B747/electrical/fail/"
+rt:set(FAIL .. "apu_gen", 1, 1)
+frames(0.5)
+T.equal(get("laminar/B747/electrical/apu_pwr2_avail"), 0, "APU GEN 2 failed: not available to the switch handler")
+T.equal(get("laminar/B747/electrical/light/apu_avail", 1), 0, "APU GEN 2 failed: no AVAIL 2 light")
+T.equal(get("laminar/B747/electrical/apu_pwr1_avail"), 1, "APU GEN 2 failed: APU GEN 1 still available")
+rt:set(FAIL .. "apu_gen", 0, 1)
+frames(0.5)
+T.equal(get("laminar/B747/electrical/breaker/apb", 0), 0, "APU GEN 1 failed: APB 1 trips")
+T.equal(get("laminar/B747/apu_pwr_1/switch_mode"), 0, "APU GEN 1 failed: its request cleared (ON light out)")
+T.equal(get("laminar/B747/electrical/apu_pwr1_avail"), 0, "APU GEN 1 failed: not available")
+T.equal(get("laminar/B747/electrical/bus/ac", 0), 0, "both APU generators failed: AC bus 1 dead")
+rt:set(FAIL .. "apu_gen", 0, 0)
+rt:set(FAIL .. "apu_gen", 1, 0)
+frames(0.5)
+T.equal(get("laminar/B747/electrical/apu_pwr1_avail"), 1, "the failures cleared: APU GEN 1 available")
+T.equal(get("laminar/B747/electrical/apu_pwr2_avail"), 1, "the failures cleared: APU GEN 2 available")
+rt:set("laminar/B747/apu_pwr_1/switch_mode", 1)
+frames(1)
+T.equal(get("laminar/B747/electrical/breaker/apb", 0), 1, "APU GEN 1 again: APB 1 closed")
+T.equal(get("laminar/B747/electrical/bus/ac", 3), 1, "APU GEN 1 again: AC bus 4")
+
 -- four engines at idle: the IDGs take over, APU GEN 1 drops and its switch
 -- request is cleared, X-Plane's generators follow the GCBs
 for i = 0, 3 do rt:set("sim/flightmodel/engine/ENGN_N2_", i, 69) end
@@ -130,6 +156,34 @@ T.check(get("laminar/B747/electrical/light/isln", 0) == 0 and get(ADVISORY, 92) 
 rt:set("laminar/B747/autopilot/bus_isolate_req", 0)
 frames(0.5)
 T.check(get(BTB, 0) == 1 and get(DCIR, 1) == 1 and get("laminar/B747/electrical/bus_isolated") == 0, "the request ended: closed again")
+-- (2026-12-04, N19-FAIL-01) BTB 2 and DCIR 3 failed closed (MMEL p.85-86;
+-- notes/ATA-24.md §16): the request leaves them closed and BUS ISOLATED
+-- out, so the AFDS gives NO LAND 3 (ATA22 p.196); BUS TIE 2 OFF, no ISLN 2
+rt:set(FAIL .. "btb_closed", 1, 1)
+rt:set("laminar/B747/autopilot/bus_isolate_req", 1)
+frames(0.5)
+T.check(get(BTB, 1) == 1 and get(BTB, 0) == 0 and get("laminar/B747/electrical/bus_isolated") == 0,
+    "BTB 2 failed closed: BTB 1 opens, BTB 2 stays closed, no BUS ISOLATED")
+rt:set("laminar/B747/autopilot/bus_isolate_req", 0)
+rt:set(SW, 19, 0)
+frames(0.5)
+T.check(get(BTB, 1) == 1 and get("laminar/B747/electrical/light/isln", 1) == 0 and get(ADVISORY, 93) == 0,
+    "BTB 2 failed closed, BUS TIE 2 OFF: closed, no ISLN 2, no ELEC BUS ISLN 2")
+rt:set(FAIL .. "btb_closed", 1, 0)
+frames(0.5)
+T.check(get(BTB, 1) == 0 and get("laminar/B747/electrical/light/isln", 1) == 1, "cleared: BTB 2 opens, ISLN 2")
+rt:set(SW, 19, 1)
+rt:set(FAIL .. "dcir_closed", 2, 1)
+rt:set("laminar/B747/autopilot/bus_isolate_req", 1)
+frames(0.5)
+T.check(get(DCIR, 2) == 1 and get(BTB, 2) == 0 and get("laminar/B747/electrical/bus_isolated") == 0,
+    "DCIR 3 failed closed: stays closed, no BUS ISOLATED")
+rt:set(FAIL .. "dcir_closed", 2, 0)
+frames(0.5)
+T.check(get(DCIR, 2) == 0 and get("laminar/B747/electrical/bus_isolated") == 1, "cleared: DCIR 3 opens, BUS ISOLATED")
+rt:set("laminar/B747/autopilot/bus_isolate_req", 0)
+frames(0.5)
+T.check(get(BTB, 1) == 1 and get(DCIR, 2) == 1, "the request ended: closed again")
 
 -- DRIVE DISC 1 pushed at idle (the manipulator sets the flag)
 rt:set("laminar/B747/electrical/generator/drive_disc_status", 0, 1)

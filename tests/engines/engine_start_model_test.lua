@@ -588,4 +588,192 @@ do
     T.check(out.eng[1].ignition, "CON ON, igniter 1 failed: igniter 2 fires")
 end
 
+-- (2026-12-04, N19-FAIL-01) the failure window's engine fuel valve stuck
+-- where it is. Stuck closed at CUTOFF: an autostart gets no fuel (the fuel
+-- needs all three valves, FCOM p.886), no light-off, the autostart gives up
+-- (ENG 1 AUTOSTART); ENG 1 FUEL VLV 5 s after RUN (FCOM p.900, ATA70_80
+-- p.168)
+do
+    local s, inp = setup("PW")
+    local e = engine()
+    run(s, inp, e, 1)
+    inp.fuel_valve_fail[1] = true
+    inp.start_sw[1], inp.fuel_control[1] = true, true
+    local out = run(s, inp, e, 4.9)
+    T.check(out.eng[1].fuel_valve == 0 and not out.msg.fuel_vlv[1], "fuel valve 1 stuck closed, RUN: closed, no ENG 1 FUEL VLV at 4.9 s")
+    out = run(s, inp, e, 0.2)
+    T.check(out.msg.fuel_vlv[1], "fuel valve 1 stuck closed, RUN: ENG 1 FUEL VLV after 5 s")
+    out = run(s, inp, e, S.FUEL_ON_N2.PW / 0.85)
+    T.check(out.eng[1].phase == S.LIGHT and out.eng[1].ignition and not out.eng[1].fuel,
+        "fuel valve 1 stuck closed: the autostart's fuel-on, ignition, but no fuel")
+    out = run(s, inp, e, S.LIGHT_OFF_S.PW[1] + S.DRY_MOTOR_S + S.LIGHT_OFF_S.PW[2] + 1)
+    T.check(not e.burning and out.msg.autostart[1], "fuel valve 1 stuck closed: no light-off, ENG 1 AUTOSTART")
+    inp.fuel_control[1] = false
+    out = run(s, inp, e, 0.2)
+    T.check(not out.msg.fuel_vlv[1], "CUTOFF: the stuck closed valve where commanded, no ENG 1 FUEL VLV")
+    inp.fuel_valve_fail[1] = false
+    inp.fuel_control[1] = true
+    out = run(s, inp, e, 0.2)
+    T.equal(out.eng[1].fuel_valve, 1, "repaired: RUN opens the fuel valve")
+end
+-- stuck open with the engine running: CUTOFF still stops the fuel (the
+-- metering and spar valves close: FCOM p.886), the valve stays open, ENG 1
+-- FUEL VLV after 5 s; the fire switch does not close it either; repaired, it
+-- closes and the message goes
+do
+    local s, inp = setup("PW")
+    inp.fuel_control[1] = true
+    local e = engine()
+    e.n2, e.burning, e.egt = 68, true, 320
+    inp.n2[1], inp.burning[1] = 68, true
+    run(s, inp, e, 1)
+    inp.fuel_valve_fail[1] = true
+    inp.fuel_control[1] = false
+    local out = run(s, inp, e, 1)
+    T.check(out.eng[1].fuel_valve == 1 and not out.eng[1].fuel and not e.burning,
+        "fuel valve 1 stuck open, CUTOFF: the valve open, no fuel, the engine stops")
+    out = run(s, inp, e, 3.9)
+    T.check(not out.msg.fuel_vlv[1], "fuel valve 1 stuck open, CUTOFF: no ENG 1 FUEL VLV at 4.9 s")
+    out = run(s, inp, e, 0.2)
+    T.check(out.msg.fuel_vlv[1], "fuel valve 1 stuck open, CUTOFF: ENG 1 FUEL VLV after 5 s")
+    inp.fire_out[1] = true
+    out = run(s, inp, e, 1)
+    T.equal(out.eng[1].fuel_valve, 1, "fuel valve 1 stuck open: the fire switch does not close it")
+    inp.fire_out[1] = false
+    inp.fuel_valve_fail[1] = false
+    out = run(s, inp, e, 0.2)
+    T.check(out.eng[1].fuel_valve == 0 and not out.msg.fuel_vlv[1], "repaired: the valve closes, no ENG 1 FUEL VLV")
+end
+
+-- (2026-12-04, N19-FAIL-01) the N2 speed card failed: the START switch is
+-- not let go at 50 % N2 (ATA70_80 p.554, p.570; MMEL p.273): the start valve
+-- stays open and the start's ignition on (FCOM p.882-883), STARTER CUTOUT 1
+-- (P&W above 52 % for 5 s); the crew pushes the switch in: the valve closes,
+-- the ignition stops, the message goes. A manual start, AUTOSTART OFF
+do
+    local s, inp = setup("PW")
+    inp.autostart = false
+    inp.auto_sel = S.AUTO_1
+    inp.speed_card_fail[1] = true
+    local e = engine()
+    inp.start_sw[1] = true
+    run(s, inp, e, 40)                                -- the maximum motoring, 30 %
+    inp.fuel_control[1] = true
+    local out = run(s, inp, e, 20)                    -- lit, past 50 %
+    T.check(e.burning and e.n2 > S.CUTOUT_N2, "speed card 1 failed: lit, past 50 % N2 (" .. e.n2 .. ")")
+    T.check(inp.start_sw[1] and not out.eng[1].release_start_sw, "speed card 1 failed: the START switch not let go at 50 %")
+    T.check(out.eng[1].start_cmd and inp.start_valve[1], "speed card 1 failed: the start valve still open")
+    T.check(out.eng[1].igniter1 and out.eng[1].ignition, "speed card 1 failed: the start's ignition still on")
+    out = run(s, inp, e, 20)
+    T.check(e.n2 > 60 and out.msg.starter_cutout[1], "speed card 1 failed: STARTER CUTOUT 1 (P&W: above 52 % for 5 s)")
+    T.check(not out.eng[1].starter, "speed card 1 failed: X-Plane's starter let go above 60 % all the same")
+    inp.start_sw[1] = false                           -- the crew pushes it in
+    out = run(s, inp, e, 0.3)
+    T.check(not out.eng[1].start_cmd and not inp.start_valve[1], "START 1 pushed in: the start valve closes")
+    T.check(not out.eng[1].igniter1 and not out.eng[1].ignition, "START 1 pushed in: the ignition stops")
+    T.check(not out.msg.starter_cutout[1] and not out.msg.start_vlv[1], "START 1 pushed in: no STARTER CUTOUT 1, no ENG 1 START VLV")
+end
+-- GE autostart with the speed card failed: the start completes at idle, the
+-- START switch still out keeps the valve open; STARTER CUTOUT 1 above 54 %
+-- for 5 s (ATA70_80 p.558); repaired, the card lets the switch go
+do
+    local s, inp = setup("GE")
+    inp.speed_card_fail[1] = true
+    local e = engine()
+    inp.start_sw[1], inp.fuel_control[1] = true, true
+    local out = run(s, inp, e, 90)
+    T.check(e.burning and out.eng[1].phase == S.OFF and not out.msg.autostart[1], "GE, speed card 1 failed: the autostart completes")
+    T.check(inp.start_sw[1] and out.eng[1].start_cmd and inp.start_valve[1], "GE, speed card 1 failed: the START switch out, the start valve open")
+    T.check(out.msg.starter_cutout[1], "GE, speed card 1 failed: STARTER CUTOUT 1")
+    inp.speed_card_fail[1] = false
+    out = run(s, inp, e, 0.3)
+    T.check(not inp.start_sw[1] and not out.eng[1].start_cmd, "GE, speed card 1 repaired: the START switch let go, the valve closes")
+end
+
+-- (2026-12-04, N19-FAIL-01) the EEC's autostart failed (MMEL p.278; FCOM
+-- p.899): with AUTOSTART ON, START and RUN start nothing (estimate: an abort
+-- at once), ENG 1 AUTOSTART on the ground, the START switch let go; CUTOFF
+-- clears it; AUTOSTART OFF, the manual start works
+do
+    local s, inp = setup("PW")
+    inp.autostart_fail[1] = true
+    local e = engine()
+    inp.start_sw[1] = true
+    local out = run(s, inp, e, 1)
+    T.check(not out.eng[1].start_cmd and not out.msg.autostart[1], "autostart 1 failed, START only (armed): nothing yet")
+    inp.fuel_control[1] = true
+    out = run(s, inp, e, 1)
+    local o = out.eng[1]
+    T.check(o.phase == S.ABORTED and not o.start_cmd and not o.fuel and not o.ignition,
+        "autostart 1 failed, RUN: no start valve, fuel or ignition")
+    T.check(out.msg.autostart[1], "autostart 1 failed, on the ground: ENG 1 AUTOSTART")
+    T.check(not inp.start_sw[1], "autostart 1 failed: the START switch let go")
+    T.near(e.n2, 0, 0.01, "autostart 1 failed: the engine does not turn")
+    inp.fuel_control[1] = false
+    out = run(s, inp, e, 0.2)
+    T.check(not out.msg.autostart[1], "CUTOFF: no ENG 1 AUTOSTART")
+    inp.autostart = false
+    inp.start_sw[1] = true
+    out = run(s, inp, e, 1)
+    T.check(out.eng[1].start_cmd and out.eng[1].starter, "autostart 1 failed, AUTOSTART OFF: the manual start motors")
+    run(s, inp, e, 30)
+    inp.fuel_control[1] = true
+    out = run(s, inp, e, 40)
+    T.check(e.burning and e.n2 > S.CUTOUT_N2 and not inp.start_sw[1], "autostart 1 failed, AUTOSTART OFF: the manual start lights and cuts out")
+end
+-- the autostart failing during a start aborts it at once; in the air there
+-- is no ENG AUTOSTART (a ground start's message: FCOM p.899)
+do
+    local s, inp = setup("PW")
+    local e = engine()
+    inp.start_sw[1], inp.fuel_control[1] = true, true
+    local out = run(s, inp, e, S.FUEL_ON_N2.PW / 0.85 + 1)
+    T.check(out.eng[1].fuel and not out.msg.autostart[1], "autostart: past the fuel-on speed, fuel on")
+    inp.autostart_fail[1] = true
+    out = run(s, inp, e, 0.2)
+    T.check(out.eng[1].phase == S.ABORTED and not out.eng[1].fuel and out.msg.autostart[1],
+        "autostart 1 failing during the start: aborted, no fuel, ENG 1 AUTOSTART")
+    inp.fuel_control[1] = false
+    run(s, inp, e, 0.2)
+    inp.on_ground = false
+    inp.start_sw[1], inp.fuel_control[1] = true, true
+    out = run(s, inp, e, 1)
+    T.check(out.eng[1].phase == S.ABORTED and not out.eng[1].start_cmd and not out.msg.autostart[1],
+        "autostart 1 failed, in the air: no start, no ENG 1 AUTOSTART")
+end
+
+-- (2026-12-04, N19-FAIL-01) the continuous ignition's selection (MMEL
+-- p.270): by the flaps failed, the flaps out select no igniter; the P&W's
+-- ENG IGNITION (CON ON or TE flaps out of UP: FCOM p.900, 109) shows, the
+-- GE's (CON ON only, 570) does not; the NAI still selects its engine. By
+-- engine 2's NAI failed, NAI 2 ON selects nothing for engine 2
+for _, kind in ipairs({"PW", "GE"}) do
+    local s, inp = setup(kind)
+    local e = engine()
+    e.n2, e.burning = 68, true
+    for n = 1, 4 do inp.fuel_control[n], inp.n2[n], inp.burning[n] = true, 68, true end
+    inp.flaps_out = true
+    local out = run(s, inp, e, 1)
+    T.check(out.eng[2].igniter1 and out.eng[2].igniter2 and not out.msg.eng_ignition, kind .. ", flaps out: the igniters selected")
+    inp.ign_flaps_fail = true
+    out = run(s, inp, e, 1)
+    T.check(not out.eng[2].igniter1 and not out.eng[2].igniter2, kind .. ", the flaps' selection failed: no igniter with the flaps out")
+    T.equal(out.msg.eng_ignition, kind == "PW", kind .. ", the flaps' selection failed: ENG IGNITION on the P&W only")
+    inp.nai[2] = true
+    out = run(s, inp, e, 1)
+    T.check(out.eng[2].igniter1 and not out.eng[3].igniter1, kind .. ", the flaps' selection failed: NAI 2 still selects engine 2")
+    inp.con = true
+    out = run(s, inp, e, 1)
+    T.check(out.eng[3].igniter1 and not out.msg.eng_ignition, kind .. ", the flaps' selection failed: CON ON selects all, no ENG IGNITION")
+    inp.con, inp.ign_flaps_fail = false, false
+    inp.ign_nai_fail[2] = true
+    out = run(s, inp, e, 1)
+    T.check(out.eng[2].igniter1, kind .. ", NAI 2's selection failed, the flaps out: engine 2 selected by the flaps")
+    inp.flaps_out = false
+    inp.nai[1] = true
+    out = run(s, inp, e, 1)
+    T.check(not out.eng[2].igniter1 and not out.eng[2].igniter2, kind .. ", NAI 2's selection failed, flaps up: NAI 2 selects nothing")
+    T.check(out.eng[1].igniter1 and not out.msg.eng_ignition, kind .. ", NAI 1 selects engine 1; no ENG IGNITION")
+end
+
 T.done()

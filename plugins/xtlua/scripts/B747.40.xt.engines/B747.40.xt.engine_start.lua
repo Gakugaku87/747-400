@@ -34,6 +34,15 @@ B747DR_engines_start_GE_EGT     = find_dataref("laminar/B747/engines/display_GE_
 -- (2026-11-10) the failure window's igniter failures (1 failed; created in
 -- the engines' init script): 0-3 igniter 1 of engines 1-4, 4-7 igniter 2
 B747DR_engines_start_ign_fail   = find_dataref("laminar/B747/engines/fail/igniter")
+-- (2026-12-04, N19-FAIL-01) the failure window's engine failures (1 failed;
+-- created in the engines' init script): the engine fuel valve stuck, the N2
+-- speed card, the autostart, the continuous ignition's selection by the
+-- flaps (a number: all engines) and by each NAI
+B747DR_engines_start_fv_fail    = find_dataref("laminar/B747/engines/fail/fuel_valve")
+B747DR_engines_start_card_fail  = find_dataref("laminar/B747/engines/fail/speed_card")
+B747DR_engines_start_auto_fail  = find_dataref("laminar/B747/engines/fail/autostart")
+B747DR_engines_start_ign_flaps_fail = find_dataref("laminar/B747/engines/fail/ign_flaps")
+B747DR_engines_start_ign_nai_fail   = find_dataref("laminar/B747/engines/fail/ign_nai")
 
 local START_SWITCH = 16                     -- toggle_switch/position[16-19]
 local CON_SWITCH, AUTOSTART_SWITCH = 44, 45 -- button_switch/position
@@ -109,7 +118,12 @@ local function read_inputs(inp)
         inp.nai[n] = B747DR_button_switch_position[NAI_SWITCH + n - 1] > 0.95
         inp.ign_fail1[n] = B747DR_engines_start_ign_fail[n - 1] > 0.5
         inp.ign_fail2[n] = B747DR_engines_start_ign_fail[n + 3] > 0.5
+        inp.fuel_valve_fail[n] = B747DR_engines_start_fv_fail[n - 1] > 0.5
+        inp.speed_card_fail[n] = B747DR_engines_start_card_fail[n - 1] > 0.5
+        inp.autostart_fail[n] = B747DR_engines_start_auto_fail[n - 1] > 0.5
+        inp.ign_nai_fail[n] = B747DR_engines_start_ign_nai_fail[n - 1] > 0.5
     end
+    inp.ign_flaps_fail = B747DR_engines_start_ign_flaps_fail > 0.5
 end
 
 -- every frame (before_physics)

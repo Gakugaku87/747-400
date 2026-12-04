@@ -4162,3 +4162,13 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
     - `s391` 12/0：GE の 4R。見出し `FPA V/B V/S` の間の空白は 1 つ、V/S の破線は 3 字。
   - 監査で回していない 355 本のシナリオの、CDU の行の確かめ 1,075 件を洗った（桁に敏感な 314 件と、組 1〜6 が変えたページの項目）。古くなっていたのは、上の 2 本と、DEPARTURES の `s88`・`s91`（§197）だけだった。
 - X-Plane のメモリ：同じ X-Plane で機体を読み直すたびに X-Plane が大きくなる。14.1〜15.1 GB になったとき、キットが求める 8 GB の空きを割った（6〜25 回の読み直しで）。5 本ほどごとに X-Plane を起動し直して回した。
+
+## 199. 故障の窓に足した品目（N19-FAIL-01、2026-12-04）
+
+故障の窓（`plugins/b747_fms_bridge/failures.txt`）の 34 章の FLIGHT MANAGEMENT の群に **CDU L・C・R**（`laminar/B747/fms/cdu_fail[0]` L、`[1]` C、`[2]` R）を足した。
+
+- 故障で、その CDU の画面が消える（ATA34_2 p.696：CDU の試験の失敗で画面が消える）。14 行と小さい字の 14 行を空白にする（一度だけ。電源があればパネルが行を見せるので）。
+- ほかは電源が無いときと同じに扱う（推定）：キーは効かない、その CDU の EXEC の灯は消える、FMC とのつながりは電源の無い CDU と同じ、直すと MENU のページ（電源が来たとき：FMSPG p.53）。書く所は `B744.createfms.lua` の `cduPowered()`（`cduFailed()` を足した）と `fms:B747_fms_display()`。
+- MMEL p.224 (34-61-2)：中央の CDU は使えなくてよい。
+- 作らなかったもの：CDU ごとの代替航法（FCOM p.1421）を故障の CDU で止めること、CDU の灯（MSG・FAIL・DSPY・OFST）。EICAS の CDU の故障のメッセージは FCOM に無い。
+- 試験：`tests/fms/cdu_fail_test.lua`。X-Plane：s489。

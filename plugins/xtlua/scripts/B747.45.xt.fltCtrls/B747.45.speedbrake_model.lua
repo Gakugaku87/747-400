@@ -27,6 +27,7 @@ M.GND_PSI = 1600                -- hydraulic system 1 or 4 for the control relay
 M.SBEXT_RA_LO, M.SBEXT_RA_HI = 15, 800
 -- estimates (no values in the sources)
 M.ACTUATOR_S = 2                -- the auto speedbrake actuator moving the lever from DN to UP
+M.LEVER_EPS = 1e-4              -- a lever this close to UP while driven is at UP (a float dataref's rounding)
 M.FAULT_S = 3                   -- SPEEDBRAKE AUTO's conditions held this long before it shows (the actuator retracting after the pilot's DN does not)
 
 function M.inputs()
@@ -103,6 +104,12 @@ function M.update(s, inp, dt)
         if extend and not retract then
             if lever < M.UP and (s.act < 1 or (rev24 and lever < M.ARM_LO)) then
                 lever = math.min(M.UP, lever + step); driving = 1
+                -- (2026-12-04) the lever's dataref is a float: from DN,
+                -- XTLua's hundred steps of 0.01 summed to 0.99999934 there
+                -- while the actuator's own travel (a double) reached its end
+                -- in the same frame, and the lever stayed just short of UP
+                -- (s31). The last of the travel goes to UP
+                if M.UP - lever < M.LEVER_EPS then lever = M.UP end
             end
             s.act = math.min(1, s.act + dt / M.ACTUATOR_S)
         elseif retract then

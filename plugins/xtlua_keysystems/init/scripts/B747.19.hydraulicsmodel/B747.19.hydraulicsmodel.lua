@@ -46,6 +46,11 @@ B747DR_fcsov_wing_shut          = deferred_dataref("laminar/B747/flt_ctrls/hyd_p
 B747DR_fcsov_tail_shut          = deferred_dataref("laminar/B747/flt_ctrls/hyd_power/tail_shut", "array[4]")
 B747DR_fcsov_wing_valve         = deferred_dataref("laminar/B747/flt_ctrls/hyd_power/wing_valve_shut", "array[4]")
 B747DR_fcsov_tail_valve         = deferred_dataref("laminar/B747/flt_ctrls/hyd_power/tail_valve_shut", "array[4]")
+-- (N19-FAIL-01, the failure window) a wing or tail valve of system 1-4
+-- failed closed, 1 (FCOM p.940, p.957; MMEL p.138 (27-23-2): inoperative
+-- only open)
+B747DR_fcsov_fail_wing          = deferred_dataref("laminar/B747/flt_ctrls/fail/fcsov_wing", "array[4]")
+B747DR_fcsov_fail_tail          = deferred_dataref("laminar/B747/flt_ctrls/fail/fcsov_tail", "array[4]")
 for n = 1, 4 do
 	deferred_command("laminar/B747/flt_ctrls/hyd_power/wing_" .. n, "Flight Control Hyd Power Wing " .. n .. " NORM/SHUT OFF", null_command)
 	deferred_command("laminar/B747/flt_ctrls/hyd_power/tail_" .. n, "Flight Control Hyd Power Tail " .. n .. " NORM/SHUT OFF", null_command)
@@ -148,6 +153,11 @@ B747DR_hyd_fail_demand          = deferred_dataref("laminar/B747/hydraulics/fail
 B747DR_hyd_fail_leak            = deferred_dataref("laminar/B747/hydraulics/fail/leak", "array[4]")
 -- (2026-11-04) the fluid overheat of system 1-4 (notes/ATA-29.md §11)
 B747DR_hyd_fail_overheat        = deferred_dataref("laminar/B747/hydraulics/fail/overheat", "array[4]")
+-- (2026-12-04, N19-FAIL-01) engine pump 1-4's pressure switch never sees low
+-- pressure (MMEL p.178), reservoir 1-4's pressurization lost (MMEL p.176;
+-- notes/ATA-29.md §18)
+B747DR_hyd_fail_edp_ps          = deferred_dataref("laminar/B747/hydraulics/fail/edp_press_switch", "array[4]")
+B747DR_hyd_fail_rsvr            = deferred_dataref("laminar/B747/hydraulics/fail/rsvr_press", "array[4]")
 B747DR_rudder_ratio   = deferred_dataref("laminar/B747/flt_ctrls/rudder_ratio", "number")
 -- the SRMs' rudder ratio changers (B747.45.xt.srm.lua, 4-1 step 2a): the
 -- upper and lower rudders' authority (1 = 32 degrees); rudder_ratio is the

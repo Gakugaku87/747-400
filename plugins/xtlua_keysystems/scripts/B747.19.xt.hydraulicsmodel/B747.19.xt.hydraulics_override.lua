@@ -44,12 +44,20 @@ local spoiler_command={}
 -- about 2.6 times the drag FCTM p.138's descent rates ask, and the acf's
 -- spoilers do the roll too, so the acf cannot take it: notes/AERO.md
 -- §3.15); the roll's share and the ground spoilers in full. The 3D and the
--- indication keep the real angles (B747DR_spoilers). 0.36 to SB_XP_KT from
--- a sweep at 240 kt (25 to 100 %: the drag about in proportion), FCTM
--- p.138's 1,900 fpm against its 1,200 clean; faster, less as 1 / IAS: its
--- 340 kt (4,300 against 2,800) asks 0.25 (X-Plane's spoiler drag
--- coefficient keeps with the speed, the FCTM's falls, as a spoiler's
--- blowdown would)
+-- indication keep the real angles (B747DR_spoilers). 0.36 from a sweep at
+-- 240 kt (25 to 100 %: the drag about in proportion), FCTM p.138's 1,900
+-- fpm against its 1,200 clean. Faster, FCTM p.138's 340 kt (4,300 against
+-- 2,800) asked less (X-Plane's spoiler drag coefficient keeps with the
+-- speed, the FCTM's falls), so the share falls as 1 / IAS from SB_XP_KT.
+-- Since 2026-12-04 the spoilers' blowdown (GAP N19-FCTL-02, below:
+-- B747.19.surface_model.lua) also takes the speedbrake's 3, 4, 9 and 10
+-- down from about 284 kt EAS, to about 33 degrees at 340 kt (16,500 ft);
+-- 5 to 8 keep their 20. Before it, the 340 kt descent was 4,743 fpm with
+-- the speedbrake (FCTM 4,300; 2,902 without it, FCTM 2,800): its added
+-- drag 23 % over the FCTM's. With the blowdown the share's angles there
+-- are about 0.82 of before (estimate, the drag in proportion to them:
+-- about 4,400 fpm); the share without the 1 / IAS (0.36 at every speed)
+-- would have been about 1.15 of before (about 5,000 fpm)
 local SB_XP, SB_XP_KT = 0.36, 240
 local spoiler_xp={}
 -- (2026-11-23 review FCTL-5) the speedbrake program's share of each
@@ -61,6 +69,17 @@ local spoiler_xp={}
 -- frames going out
 local spoiler_sb={}
 for n=1,12,1 do spoiler_sb[n]=0 end
+-- the surfaces' moves (GAP N19-FCTL-02, 03, 2026-12-04): the 747-100's
+-- average rates in X-Plane's time (NASA_SIM p.42; -100 の値), slower with
+-- one of a surface's two systems giving no pressure, and the spoilers'
+-- blowdown with the dynamic pressure (NASA_SIM p.387; estimate), in
+-- B747.19.surface_model.lua. Before, each XTLua tick moved a surface a set
+-- amount (SIM_PERIOD is always 0.02, the ticks about 21 ms apart): the
+-- elevators and ailerons about 50 degrees a second, the rudders and
+-- spoilers a tenth of the way left (a full spoiler step about 210 degrees
+-- a second at first), no blowdown
+local S = B747_surface_model
+local surface_clock = S.clock()
 controlRatios[0]=0
 B747_pressureDRs[0]=0
 local computeRate=0.0333 -- handle low FPS
@@ -90,7 +109,24 @@ local FCSOV_TAIL = {rud_lwr = true, rud_upr = true, elev_l_in = true, elev_r_in 
 local fcsov_src = {}
 for name, src in pairs(FCSOV_SRC) do fcsov_src[name] = {src[1], src[2], src[3], src[4]} end
 
-local function fcsov_move(shut, valve, n)
+-- a surface toward its command at its kind's rates, which depend on how
+-- many of its systems (FCSOV_SRC) give it pressure through the valves
+local function surface_move(kind, name, cur, target, dt)
+    local pos, neg = S.rates(kind, FCSOV_SRC[name], fcsov_src[name], B747_pressureDRs)
+    return S.move(cur, target, dt, pos, neg)
+end
+
+-- (N19-FAIL-01, the failure window) a valve failed closed: closed at once
+-- whatever its switch (how fast: estimate), so VALVE CLOSED, >FLT CONT VLVS
+-- and its surfaces without that system as SHUT OFF (FCOM p.940, p.957);
+-- repaired, its motor takes it back to the switch's position as above
+B747DR_fcsov_fail_wing          = find_dataref("laminar/B747/flt_ctrls/fail/fcsov_wing")
+B747DR_fcsov_fail_tail          = find_dataref("laminar/B747/flt_ctrls/fail/fcsov_tail")
+local function fcsov_move(shut, valve, fail, n)
+    if fail[n - 1] > 0.5 then
+        if valve[n - 1] ~= 1 then valve[n - 1] = 1 end
+        return 1
+    end
     local target, pos = shut[n - 1], valve[n - 1]
     if pos ~= target and B747DR_hyd_elec_dc[n - 1] > 0.5 then
         local step = SIM_PERIOD / VALVE_S
@@ -103,8 +139,8 @@ end
 function B747_fcsov()
     local any = 0
     for n = 1, 4 do
-        local w = fcsov_move(B747DR_fcsov_wing_shut, B747DR_fcsov_wing_valve, n)
-        local t = fcsov_move(B747DR_fcsov_tail_shut, B747DR_fcsov_tail_valve, n)
+        local w = fcsov_move(B747DR_fcsov_wing_shut, B747DR_fcsov_wing_valve, B747DR_fcsov_fail_wing, n)
+        local t = fcsov_move(B747DR_fcsov_tail_shut, B747DR_fcsov_tail_valve, B747DR_fcsov_fail_tail, n)
         if w < 0.5 then wing_ok[n] = 1 else wing_ok[n] = 0 end
         if t < 0.5 then tail_ok[n] = 1 else tail_ok[n] = 0 end
         if w > 0 or t > 0 then any = 1 end
@@ -213,34 +249,31 @@ function pressure_output()
     B747DR_hyd_sys_pressure_3=B747_pressureDRs[3]
     B747DR_hyd_sys_pressure_4=B747_pressureDRs[4]
 
-    B747DR_rudder_lwr_pos=B747_animate_value(B747DR_rudder_lwr_pos,controlRatios[1],-100,100,20)
-    B747DR_rudder_upr_pos=B747_animate_value(B747DR_rudder_upr_pos,controlRatios[2],-100,100,20)
-    --B747_interpolate_value
-    --[[B747DR_l_elev_inner   = B747_animate_value(B747DR_l_elev_inner,controlRatios[3],-100,100,20)
-    B747DR_r_elev_inner   = B747_animate_value(B747DR_r_elev_inner,controlRatios[4],-100,100,20)
-    B747DR_l_elev_outer   = B747_animate_value(B747DR_l_elev_outer,controlRatios[5],-100,100,20)
-    B747DR_r_elev_outer   = B747_animate_value(B747DR_r_elev_outer,controlRatios[6],-100,100,20)]]--
-    B747DR_l_elev_inner   = B747_interpolate_value(B747DR_l_elev_inner,controlRatios[3],-22,17,0.75)
-    B747DR_r_elev_inner   = B747_interpolate_value(B747DR_r_elev_inner,controlRatios[4],-22,17,0.75)
-    B747DR_l_elev_outer   = B747_interpolate_value(B747DR_l_elev_outer,controlRatios[5],-22,17,0.75)
-    B747DR_r_elev_outer   = B747_interpolate_value(B747DR_r_elev_outer,controlRatios[6],-22,17,0.75)
+    -- the surfaces at their rates over the step of X-Plane's time (above:
+    -- GAP N19-FCTL-03)
+    local dt = S.tick(surface_clock, simDRTime)
+    B747DR_rudder_lwr_pos = surface_move("rudder", "rud_lwr", B747DR_rudder_lwr_pos, controlRatios[1], dt)
+    B747DR_rudder_upr_pos = surface_move("rudder", "rud_upr", B747DR_rudder_upr_pos, controlRatios[2], dt)
+    B747DR_l_elev_inner = surface_move("elevator", "elev_l_in", B747DR_l_elev_inner, controlRatios[3], dt)
+    B747DR_r_elev_inner = surface_move("elevator", "elev_r_in", B747DR_r_elev_inner, controlRatios[4], dt)
+    B747DR_l_elev_outer = surface_move("elevator", "elev_l_out", B747DR_l_elev_outer, controlRatios[5], dt)
+    B747DR_r_elev_outer = surface_move("elevator", "elev_r_out", B747DR_r_elev_outer, controlRatios[6], dt)
+    B747DR_l_aileron_inner = surface_move("aileron_inner", "ail_l_in", B747DR_l_aileron_inner, controlRatios[7], dt)
+    B747DR_r_aileron_inner = surface_move("aileron_inner", "ail_r_in", B747DR_r_aileron_inner, controlRatios[8], dt)
+    B747DR_l_aileron_outer = surface_move("aileron_outer", "ail_l_out", B747DR_l_aileron_outer, controlRatios[9], dt)
+    B747DR_r_aileron_outer = surface_move("aileron_outer", "ail_r_out", B747DR_r_aileron_outer, controlRatios[10], dt)
 
-    --[[B747DR_l_aileron_inner   = B747_animate_value(B747DR_l_aileron_inner,controlRatios[7],-100,100,10)
-    B747DR_r_aileron_inner   = B747_animate_value(B747DR_r_aileron_inner,controlRatios[8],-100,100,10)
-    B747DR_l_aileron_outer   = B747_animate_value(B747DR_l_aileron_outer,controlRatios[9],-100,100,10)
-    B747DR_r_aileron_outer   = B747_animate_value(B747DR_r_aileron_outer,controlRatios[10],-100,100,10)]]
-    B747DR_l_aileron_inner   = B747_interpolate_value(B747DR_l_aileron_inner,controlRatios[7],-20,20,0.75)
-    B747DR_r_aileron_inner   = B747_interpolate_value(B747DR_r_aileron_inner,controlRatios[8],-20,20,0.75)
-    B747DR_l_aileron_outer   = B747_interpolate_value(B747DR_l_aileron_outer,controlRatios[9],-25,15,0.75)
-    B747DR_r_aileron_outer   = B747_interpolate_value(B747DR_r_aileron_outer,controlRatios[10],-25,15,0.75)
-
-
-    --spoilers
+    --spoilers: each no higher than its blowdown at the dynamic pressure
+    --(GAP N19-FCTL-02)
+    local q = simDR_hyd_q
     for i=1,12,1 do
-        B747DR_spoilers[i]=B747_animate_value(B747DR_spoilers[i],controlRatios[i+10],-100,100,10)
+        local r = S.SPOILER_RATE[i]
+        local target = math.min(controlRatios[i+10], S.spoiler_max(i, q))
+        B747DR_spoilers[i] = S.move(B747DR_spoilers[i], target, dt, r, r)
     end
     -- X-Plane's spoilers (the acf's wing elements: B747.19.xt.hydraulicsmodel.lua),
-    -- in the air with the speedbrake's share at SB_XP (above)
+    -- in the air with the speedbrake's share at SB_XP (above); the share
+    -- followed as the spoiler follows its command, within the blowdown
     local k = 1
     if B747DR_hyd_pseu_air == 1 then
         k = SB_XP * math.min(1, SB_XP_KT / math.max(simDR_ias_pilot, 1))
@@ -248,8 +281,9 @@ function pressure_output()
     local sbdeg = B747_lateral_model.lever_deg(B747DR_speedbrake_lever)
     local xp = spoiler_xp
     for n=1,12,1 do
-        local sb = B747_lateral_model.program(B747_lateral_model.GROUP[n], sbdeg)
-        spoiler_sb[n] = B747_animate_value(spoiler_sb[n], sb, -100, 100, 10)
+        local sb = math.min(B747_lateral_model.program(B747_lateral_model.GROUP[n], sbdeg), S.spoiler_max(n, q))
+        local r = S.SPOILER_RATE[n]
+        spoiler_sb[n] = S.move(spoiler_sb[n], sb, dt, r, r)
         xp[n] = math.max(0, B747DR_spoilers[n] - (1 - k) * spoiler_sb[n])
     end
     simDR_spoiler12=(xp[1]+xp[2])/2

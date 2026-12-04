@@ -979,6 +979,8 @@ B747DR_fuel_fail_pump           = find_dataref("laminar/B747/fuel/fail/pump")
 B747DR_fuel_fail_valve          = find_dataref("laminar/B747/fuel/fail/valve")
 B747DR_fuel_fail_temp           = find_dataref("laminar/B747/fuel/fail/temp")
 B747DR_fuel_fail_fjcc           = find_dataref("laminar/B747/fuel/fail/fjcc")
+-- (2026-12-04, N19-FAIL-01) FSMC A and B (notes/ATA-28.md §18)
+B747DR_fuel_fail_fsmc           = find_dataref("laminar/B747/fuel/fail/fsmc")
 -- the weights shown in pounds (simconfig; set by B747_calculate_fuel_display_units)
 local display_lbs, LBS_PER_KG = false, 2.20462
 
@@ -1158,6 +1160,8 @@ local function read_inputs(inp)
     f.temp = B747DR_fuel_fail_temp > 0.5
     f.fjcc[1] = B747DR_fuel_fail_fjcc[0] > 0.5
     f.fjcc[2] = B747DR_fuel_fail_fjcc[1] > 0.5
+    f.fsmc[1] = B747DR_fuel_fail_fsmc[0] > 0.5
+    f.fsmc[2] = B747DR_fuel_fail_fsmc[1] > 0.5
 end
 
 -- the synoptic's engine feed: 1 from its own tank (suction feed too), 2

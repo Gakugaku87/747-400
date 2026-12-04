@@ -195,6 +195,43 @@ rt:set(JET_ALL, 0)
 frames(3)
 T.equal(rt:get(MODE, 1), 1, "engine 2 stowed")
 
+-- (2026-12-04, N19-FAIL-01) the failure window's reverse lever interlock 3
+-- not released (engines/fail/rev_interlock, MMEL p.274): held, engine 3's
+-- lever (X-Plane's and the airplane's) stops at reverse idle, its reverser
+-- still deploys, the others at full reverse; no ENG 3 REVERSER
+local REV_LEVER = "laminar/B747/engine/throttle_reversor"
+rt:set("laminar/B747/engines/fail/rev_interlock", 2, 1)
+rt:set(REV_LEVER, 2, -1)                  -- as B747.01's animation would follow
+frames(0.1)
+let_go = hold("sim/engines/thrust_reverse_hold", 2)
+T.near(rt:get(JET, 2), -0.01, 1e-9, "interlock 3 not released, held: engine 3 at reverse idle only")
+T.check(rt:get(REV_LEVER, 2) >= -0.01, "interlock 3 not released: the airplane's reverse lever 3 at reverse idle (" .. rt:get(REV_LEVER, 2) .. ")")
+T.equal(rt:get(JET, 1), -1, "interlock 3 not released: engine 2 at full reverse")
+T.equal(rt:get(MODE, 2), 3, "interlock 3 not released: engine 3 still in reverse")
+T.equal(rt:get(ADV, 128), 0, "interlock 3 not released: no ENG 3 REVERSER")
+let_go()
+frames(1)
+-- (2026-12-04, X-Plane s500) X-Plane gives a lever written at reverse idle
+-- (-0.01) back as -0.010098994: the clamp leaves it (before, it wrote -0.01
+-- every frame, and that write, made from the frame before's value, undid
+-- the Web API's move of the levers forward: reverser 3 never stowed)
+rt:set(JET, 2, -0.010098994)
+frames(0.1)
+T.equal(rt:get(JET, 2), -0.010098994, "interlock 3 not released, let go: X-Plane's reverse idle as it comes back, not written again (s500)")
+-- the levers forward with the interlock still not released: all stow
+rt:set(JET_ALL, 0)
+frames(3)
+T.equal(rt:get(MODE, 2), 1, "interlock 3 not released, levers down: engine 3 stowed (s500)")
+T.equal(rt:get(JET, 2), 0, "interlock 3 not released, levers down: X-Plane's lever 3 forward")
+rt:set("laminar/B747/engines/fail/rev_interlock", 2, 0)
+frames(0.1)
+let_go = hold("sim/engines/thrust_reverse_hold", 2)
+T.equal(rt:get(JET, 2), -1, "interlock 3 repaired, held: engine 3 at full reverse")
+let_go()
+frames(1)
+rt:set(JET_ALL, 0)
+frames(3)
+
 -- GE: engine 4 stopped, its reverser does not move; hydraulics do not matter
 rt:set("laminar/B747/engines/type", 1)
 rt:set("sim/flightmodel/engine/ENGN_running", 3, 0)

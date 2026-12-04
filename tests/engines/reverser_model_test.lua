@@ -202,4 +202,25 @@ do
     T.check(o.message[2] and o.status[2] and not o.message[1], "X-Plane's failure: ENG 2 REVERSER after 15 s (P&W)")
 end
 
+-- (2026-12-04, N19-FAIL-01) the reverse lever's interlock not released
+-- (MMEL p.274, 78-34-1: reverse idle only): reverser 3 still deploys, its
+-- lever stops at reverse idle, the others go to full reverse; no message;
+-- repaired, full reverse again. Both types
+for _, kind in ipairs({"PW", "GE"}) do
+    local s, inp = R.new(), R.inputs()
+    inp.type = kind
+    inp.want = {true, true, true, true}
+    local o = run(s, inp, 1)
+    T.check(all(o.lever_min, R.REV_FULL), kind .. ": the levers go to full reverse")
+    inp.interlock_fail[3] = true
+    o = run(s, inp, 5)
+    T.equal(o.lever_min[3], R.REV_IDLE, kind .. ", interlock 3 not released: lever 3 at reverse idle only")
+    T.check(o.lever_min[2] == R.REV_FULL and o.lever_min[4] == R.REV_FULL, kind .. ", interlock 3: the other levers to full reverse")
+    T.check(o.reverse[3] and inp.position[3] >= 0.99, kind .. ", interlock 3: reverser 3 still deploys")
+    T.check(all(o.message, false) and all(o.status, false), kind .. ", interlock 3: no ENG REVERSER, no STATUS")
+    inp.interlock_fail[3] = false
+    o = run(s, inp, DT)
+    T.equal(o.lever_min[3], R.REV_FULL, kind .. ", interlock 3 repaired: full reverse again")
+end
+
 T.done()

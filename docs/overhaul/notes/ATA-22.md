@@ -1742,3 +1742,33 @@ GAP ID の接頭辞：`AFDS`。2026-10-23 作成。コードは `overhaul` ブ�
   - 重い離陸（390 t、CLB 推力の余り 1.2 kt/s、フラップを FCTM の予定で上げる、遅れのある機体）：1,272 fpm のうち最低 635 fpm（前 +104 fpm）。片発は前どおり +104 fpm。
 - 試験：`spd_flap_ramp_test`（9 件：全発は上昇の半分、片発はほぼ水平）、`afds_pitch_model_test`（§62 の加速の時間を 100 → 170 秒、軽い機体の比べはこの割合を外して比べ、割合ありでは上昇の半分、FLCH の 250 → 280 kt の時間、余りの少ない上昇の 5 分後の速さ）、`energy_sim_test`（上昇の半分と 120〜200 秒）、`flch_entry_test`（250 → 340 kt の時間）、`spd_way_glue_test`（100 fpm・600 fpm で速さが増えているとき、上昇の半分へ上げる）。
 - X-Plane（カスタム acf、2026-11-26）：`s440` 30/0（加速高度の後の最低 +661 fpm、前 +58）、`s441` 31/0（最低 +181 fpm、前 −101：昇降率の見張りが通る）、`s285` 25/0（347.5 t、10,000 ft の 268.9 → 339 kt に 121 秒、335 kt に 109 秒、加速の間の最低 +1,369 fpm：前はほぼ水平の約 +160 fpm）、`s287` 21/0、`s288` 25/0、`s141` 48/0、`s253` 34/0、`s108` 25/0、`s139` 32/0。`s109` 22/1 は §72 の T/O の推力減の件（T/O の則は `way` を使わない）。全 331 本・23,036 件の試験も合格。
+
+## 75. 故障の窓に足した品目（N19-FAIL-01、2026-12-04）
+
+故障の窓（`plugins/b747_fms_bridge/failures.txt`）に 22 章 AUTO FLIGHT を新しく置いた（21 章と 24 章の間。後ろの章の番号が一つずつずれるので、シナリオの章のクリック `test_click` 1001〜1099 を一つずつ進めた：s242・s243・s244・s246・s247）。
+
+- **FCC L・C・R**（`laminar/B747/autopilot/fail/fcc[0..2]`）と **FCC SERVO L・C・R**（`laminar/B747/autopilot/fail/servo[0..2]`）。AFDS のモデル（`B747.70.afds_model.lua` の `invalid()`）で、その系統を無効にする。
+  - CMD は入らない。入っている系統は外れ、最後の一つが外れると AUTOPILOT DISC（FCC の故障で A/P が外れる：ATA22 p.382）。
+  - autoland の「FCC、サーボ、サーボ・ループ」の種類の一つの故障として数える（`M.capability` の有効な系統の数）。一つで NO LAND 3、同じ種類の二つで NO AUTOLAND（ATA22 p.384）。
+  - F/D は残る（MMEL p.58 (22-10-1)：FCC SERVO の CB を抜くと A/P だけが使えない）。
+  - 作らなかったもの：FCC のほかの出力（FLT DIR の切替で選ぶ F/D、MCP の出所：ATA22 p.238、p.369。このモデルの F/D は両方の PFD で一つ）、外れる前の一瞬の AUTOPILOT の caution（p.382）。模擬では FCC n と FCC SERVO n は同じ見え方になる。
+- **TO/GA SWITCHES (BOTH)**（`laminar/B747/autopilot/fail/toga_switches`）。xtlua の engines モジュールの TO/GA のコマンド（`sim/engines/TOGA_power`、`sim/autopilot/take_off_go_around`）が押した数（`autopilot/toga_pushes`）を数えない。G/A も A/T の TO/GA も、EGT の琥珀の抑止（FCOM p.872）も無い（MMEL p.62 (22-31-3)：両方が使えないと F/D の G/A は無い。スイッチはレバー 2 と 3 に一つずつ：ATA22 p.220）。
+  - 片方だけの故障は作らない：X-Plane の TO/GA のコマンドは、どちらのスイッチを押したことにもなる。
+  - 故障の dataref は xtlua_keysystems の init（`B747.70.autopilot.lua`）が作り、xtlua の engines モジュールが読む（プラグインをまたぐ読みは X-Plane で確かめる：s485）。
+- 試験：`tests/autopilot/afds_fail_test.lua`。X-Plane のシナリオ：s484（FCC と FCC SERVO）、s485（TO/GA スイッチ）。
+
+## 76. FLARE の則の別案（N19-AFDS-04）は作らない（2026-12-04）
+
+- GAP N19-AFDS-04 は、FLARE の則を -100 の指数形（NASA_SIM p.567、p.582–583：沈下率を約 6 秒で縮めて 2 ft/s で接地する。**-100 の値**）にする案。
+- 作らない理由：
+  - NASA_SIM の FLARE は 747-100 の Sperry SPZ-1 の則で、-400 の FCC とは別物（§63 の SPZ-1 の注）。
+  - -400 の資料にあるのは目標だけで、則の形（指数か、一定の減速か）は無い：FLARE の始まりの高さ（沈下率で 40〜60 ft：ATA22 p.342。作り済み）、接地（G/S のアンテナから 450 ft 先で 1.5 ft/s：p.294、p.346）、NOSE LETDOWN（電波高度 5 ft 未満で FLARE の指令が 2° 未満：p.294）。
+  - 今の則（`B747.70.afds_pitch_model.lua` の FLARE：始まりの沈下率から一定の減速 `FLARE_DECEL` で接地の沈下率へ。§26、§32、§46、§48）は、この -400 の目標に X-Plane で合わせてある（s114、s116 など）。形を -100 のものに変えても、-400 の目標に近づくかは資料で比べられない。
+
+## 77. 故障の窓の 22 章を X-Plane で確かめた結果と、TO/GA スイッチの故障の読み方の直し（2026-12-04）
+
+- X-Plane（2026-12-04、カスタム acf・P&W）：s484（FCC と FCC SERVO）は合格（23 件）。s485（TO/GA スイッチ）は 5 件が不合格だった：故障を入れて 1 秒後の最初の TO/GA が数えられて G/A に入り、2 回目は数えられなかった。
+- 原因：§75 の故障の dataref は xtlua_keysystems が作り、xtlua の engines モジュールは TO/GA のコマンドの中でだけ読んでいた。XTLua でほかのプラグインの dataref を読むと、前の読みのときに取った値が返る（最初の読みは 0）ので、最初の押しは故障を見なかった。
+- 直したこと：engines モジュールが毎フレーム（`after_physics` の初め）故障を読んで手元に持ち、コマンドはその値を見る。ほかの新しい故障の dataref 23 本は、作るプラグインと読むプラグインが同じ。
+- 試験：`tests/autopilot/afds_fail_test.lua` の engines の部分を、故障の dataref をほかのプラグインのものとして読む模擬（`tests/lib/xtlua.lua` の `lagged`）で回し、故障を入れてから 3 フレームの後に押す。直す前のモジュールでは、s485 と同じく押した数が増えて落ちる。
+- X-Plane：直した後の s485（2026-12-04 12:18）は 11 件すべて合格（故障の間は TO/GA を 2 回押しても数えず ALT のまま、直すと G/A）。

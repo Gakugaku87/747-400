@@ -628,3 +628,11 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
 - ENG 1〜4 REVERSER の STATUS（N19-WARN-05 で作った枠）：`laminar/B747/CAS/status_status` の 168〜171。条件はエンジンの逆推力の模型が立てる（N19-ENG-19、P&W 15 秒：PW_PPM p.614-615、CF6 2 秒：ATA70_80 p.473）。`B747.40.xt.reverser.lua` の `STS_REVERSER` に 168 を入れるのは統合のとき。advisory の「>ENG n REVERSER」と「ENG n REVERSER」の名前（advisory の 126〜133）は利用者の判断なので触っていない。
 - 試験：`tests/warning/alert_model_test.lua`（地上の STARTER CUTOUT で新しい caution と ENG START VLV を 19 秒は抑え、20 秒の後に出して master CAUTION、前からの caution は残る、空中では抑えない）。
 - X-Plane（2026-12-04、`s482`）：地上で start valve 3 の開固着の STARTER CUTOUT 3 の後に発電機 2 を落とすと、ELEC GEN OFF 2 は 20 秒出ず（STATUS の ELEC GEN SYS 2 は出る）、20 秒の後に ELEC GEN OFF 2 と ENG 3 START VLV が出た（上の EICAS の写真 2 枚）。ENG 1 REVERSER の STATUS の枠 168 は統合のつなぎ ab599ae1 で入れ、`s12_reverser` で確かめた。
+
+## 23. CMC の段 2 以降（N19-CMC-02 の残り）は今は作らない（2026-12-04）
+
+- 段 2 以降は EXISTING FAULTS、FAULT HISTORY、相関（「<」と MSG のページ）、NON-FDE FAULTS、REPORT>（§21）。どれも FDE でなく、CMCS の故障メッセージ（LRU ごとの文、5 桁の番号、ATA の節。例：「BLEED-2 HIGH PRESSURE CONTROLLER/HPSOV FAIL」MSG 36102、ATA 36-11：LH_MAN p.67、p.69）を出す。
+- 作らない理由：
+  - 故障の窓の故障を CMCS の故障メッセージに結ぶ一覧（FIM の CMCS message index：LH_MAN p.58。相関の規則は FIM の fault code index：p.62）が資料に無い。
+  - 資料にあるのは例だけ：LH_MAN p.49 の 6 つ（23004、23063、24472、29004、29101、38001）、p.67・p.69 の 36102、LH36 p.87 の 36057・36058（ISOLATION VALVE-L/R FAIL）など。文だけの一覧が一部の系統にある（FMCS：ATA34_2 p.704、p.706、W/B の計算機：ATA31 p.560）が、番号は無い。
+  - 作ると、故障の窓の約 600 行のほとんどで文・番号・相関が推定になる。画面の作り（LH_MAN p.54〜71）は分かるので、一覧の資料が見つかれば作れる。
