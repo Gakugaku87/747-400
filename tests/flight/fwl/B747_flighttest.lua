@@ -19,7 +19,7 @@
 --   FlyWithLua/B747_flighttest/mark    add a "mark" row to events.csv
 -- Does nothing unless the 747-400 is the user aircraft.
 
-local VERSION = "16"
+local VERSION = "17"
 
 if not string.find(AIRCRAFT_PATH or "", "747-400", 1, true)
     or XPLMFindDataRef("laminar/B747/engines/type") == nil then
@@ -191,6 +191,11 @@ local COLUMNS = {
     {"fin_cl4", "sim/flightmodel/parts/cl_el_raw", 776}, {"fin_cl5", "sim/flightmodel/parts/cl_el_raw", 780},
     {"fin_cl6", "sim/flightmodel/parts/cl_el_raw", 784}, {"fin_cl7", "sim/flightmodel/parts/cl_el_raw", 788},
     {"fin_cl8", "sim/flightmodel/parts/cl_el_raw", 792}, {"fin_cl9", "sim/flightmodel/parts/cl_el_raw", 796},
+    -- the whole fin's lift and drag as X-Plane gives them for data output
+    -- (2026-12-05: v17; N, across and along the local stream): the fin's own
+    -- drag in the cruise, with an engine out and in the wind on the ground
+    -- (GAP N19-AERO-05: tests/flight/tools/fin_tunnel.lua)
+    {"fin_nrml", "sim/flightmodel/parts/nrml_force", 19}, {"fin_axil", "sim/flightmodel/parts/axil_force", 19},
 }
 -- the four engines' thrust, for the "thrust" column
 local THRUST = {{"sim/flightmodel/engine/POINT_thrust", 0}, {"sim/flightmodel/engine/POINT_thrust", 1},
