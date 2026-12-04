@@ -1756,3 +1756,11 @@ GAP ID の接頭辞：`AFDS`。2026-10-23 作成。コードは `overhaul` ブ�
   - 片方だけの故障は作らない：X-Plane の TO/GA のコマンドは、どちらのスイッチを押したことにもなる。
   - 故障の dataref は xtlua_keysystems の init（`B747.70.autopilot.lua`）が作り、xtlua の engines モジュールが読む（プラグインをまたぐ読みは X-Plane で確かめる：s485）。
 - 試験：`tests/autopilot/afds_fail_test.lua`。X-Plane のシナリオ：s484（FCC と FCC SERVO）、s485（TO/GA スイッチ）。
+
+## 76. FLARE の則の別案（N19-AFDS-04）は作らない（2026-12-04）
+
+- GAP N19-AFDS-04 は、FLARE の則を -100 の指数形（NASA_SIM p.567、p.582–583：沈下率を約 6 秒で縮めて 2 ft/s で接地する。**-100 の値**）にする案。
+- 作らない理由：
+  - NASA_SIM の FLARE は 747-100 の Sperry SPZ-1 の則で、-400 の FCC とは別物（§63 の SPZ-1 の注）。
+  - -400 の資料にあるのは目標だけで、則の形（指数か、一定の減速か）は無い：FLARE の始まりの高さ（沈下率で 40〜60 ft：ATA22 p.342。作り済み）、接地（G/S のアンテナから 450 ft 先で 1.5 ft/s：p.294、p.346）、NOSE LETDOWN（電波高度 5 ft 未満で FLARE の指令が 2° 未満：p.294）。
+  - 今の則（`B747.70.afds_pitch_model.lua` の FLARE：始まりの沈下率から一定の減速 `FLARE_DECEL` で接地の沈下率へ。§26、§32、§46、§48）は、この -400 の目標に X-Plane で合わせてある（s114、s116 など）。形を -100 のものに変えても、-400 の目標に近づくかは資料で比べられない。
