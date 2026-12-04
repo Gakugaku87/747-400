@@ -51,7 +51,7 @@
     { "do": "wait", "note": "ISLN L が開く", "dref": "laminar/B747/air/isolation_valve_L_pos", "op": "==", "value": 1, "timeout": 5 },
 
     { "do": "mark", "note": "APU の抽気の隔離弁の固着（閉）" },
-    { "do": "check", "note": "APU BLEED ON", "dref": "laminar/B747/button_switch/position[81]", "op": "==", "value": 1, "stop": true },
+    { "do": "switch", "note": "APU BLEED ON（この開始の状態では OFF：2026-12-04 の初めの回はここで止まった）", "dref": "laminar/B747/button_switch/position[81]", "value": 1, "cmd": "laminar/B747/button_switch/bleed_air_vlv_apu" },
     { "do": "check", "note": "APU の弁は閉（APU が止まっている）", "dref": "laminar/B747/air/apu/bleed_valve_pos", "op": "==", "value": 0 },
     { "do": "set", "note": "故障の窓の APU BLEED ISOLATION VALVE", "dref": "laminar/B747/air/fail/apu_isln", "value": 1 },
     { "do": "cmd", "note": "APU selector ON（押して離す）", "name": "laminar/B747/electrical/apu/sel_dial_up", "duration": 0.2 },

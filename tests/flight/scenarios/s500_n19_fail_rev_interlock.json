@@ -43,8 +43,10 @@
     { "do": "view", "note": "上の EICAS", "name": "eicas" },
     { "do": "shot", "name": "rev_interlock_3_reverse" },
     { "do": "sleep", "seconds": 4, "note": "コマンドの終わりまで" },
+    { "do": "snapshot", "note": "戻す前（2026-12-04 の初めの回は、この後 3 が 10 秒格納されなかった）", "drefs": [ "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[0]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[1]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[2]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[3]", "sim/cockpit2/engine/actuators/prop_mode[0]", "sim/cockpit2/engine/actuators/prop_mode[2]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio[0]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio[2]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio_all", "laminar/B747/engine/throttle_reversor[2]", "laminar/B747/hydraulics/pressure_3" ] },
     { "do": "set", "note": "推力レバーを前のアイドルへ（逆推力のレバーを下げきる）", "dref": "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio_all", "value": 0 },
     { "do": "wait", "note": "逆推力 3 が格納", "dref": "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[2]", "op": "<", "value": 0.01, "timeout": 10 },
+    { "do": "snapshot", "note": "戻した後の 4 発", "drefs": [ "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[0]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[1]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[2]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[3]", "sim/cockpit2/engine/actuators/prop_mode[0]", "sim/cockpit2/engine/actuators/prop_mode[2]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio[0]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio[2]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio_all", "laminar/B747/engine/throttle_reversor[2]", "laminar/B747/hydraulics/pressure_3" ] },
 
     { "do": "mark", "note": "直した後" },
     { "do": "set", "note": "インターロック 3 を直す", "dref": "laminar/B747/engines/fail/rev_interlock[2]", "value": 0 },
@@ -52,9 +54,10 @@
     { "do": "cmd", "note": "逆推力を引く（全エンジン、8 秒）", "name": "sim/engines/thrust_reverse_hold", "duration": 8, "async": true },
     { "do": "wait", "note": "逆推力 3 が展開", "dref": "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[2]", "op": ">", "value": 0.98, "timeout": 7 },
     { "do": "check", "note": "X-Plane のレバー 3 は全逆推力", "dref": "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio[2]", "op": "<", "value": -0.9 },
-    { "do": "sleep", "seconds": 3, "note": "コマンドの終わりまで" },
+    { "do": "sleep", "seconds": 8, "note": "コマンドの終わりまで（8 秒の押しが終わってから戻す。2026-12-04 の初めの回は 3 秒で、押している間に戻していた）" },
     { "do": "set", "note": "推力レバーを前のアイドルへ", "dref": "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio_all", "value": 0 },
     { "do": "wait", "note": "格納", "dref": "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[2]", "op": "<", "value": 0.01, "timeout": 10 },
+    { "do": "snapshot", "note": "戻した後の 4 発", "drefs": [ "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[0]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[1]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[2]", "sim/flightmodel2/engines/thrust_reverser_deploy_ratio[3]", "sim/cockpit2/engine/actuators/prop_mode[0]", "sim/cockpit2/engine/actuators/prop_mode[2]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio[0]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio[2]", "sim/cockpit2/engine/actuators/throttle_jet_rev_ratio_all", "laminar/B747/engine/throttle_reversor[2]", "laminar/B747/hydraulics/pressure_3" ] },
     { "do": "cas", "note": "直した後", "lacks": [ "ENG 3 REVERSER" ] }
   ]
 }
