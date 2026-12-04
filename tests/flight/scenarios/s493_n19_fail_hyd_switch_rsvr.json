@@ -49,7 +49,7 @@
     { "do": "mark", "note": "スイッチを直す：ENGINE PRESS 2、ACMP 2 が回る" },
     { "do": "set", "note": "スイッチを直す", "dref": "laminar/B747/hydraulics/fail/edp_press_switch[1]", "value": 0 },
     { "do": "wait", "note": "ACMP 2 が回る", "dref": "laminar/B747/hydraulics/dem_pressure_2", "op": ">", "value": 2800, "timeout": 10 },
-    { "do": "check", "note": "ENGINE PRESS 2 点灯", "dref": "laminar/B747/hydraulics/light/eng_press[1]", "op": "==", "value": 1 },
+    { "do": "wait", "note": "ENGINE PRESS 2 点灯（HYDIM の 2 秒の遅れの後：ATA29_32 p.141、p.143。HYD PRESS ENG 2 と同じ時）", "dref": "laminar/B747/hydraulics/light/eng_press[1]", "op": "==", "value": 1, "timeout": 10 },
     { "do": "wait", "note": "HYD PRESS ENG 2", "dref": "laminar/B747/CAS/advisory_status[211]", "op": "==", "value": 1, "timeout": 10 },
     { "do": "wait", "note": "HYD PRESS SYS 2 が消える", "dref": "laminar/B747/CAS/caution_status[41]", "op": "==", "value": 0, "timeout": 10 },
     { "do": "set", "note": "EDP 2 を直す", "dref": "laminar/B747/hydraulics/fail/edp[1]", "value": 0 },
