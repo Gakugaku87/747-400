@@ -211,10 +211,20 @@ T.equal(rt:get(MODE, 2), 3, "interlock 3 not released: engine 3 still in reverse
 T.equal(rt:get(ADV, 128), 0, "interlock 3 not released: no ENG 3 REVERSER")
 let_go()
 frames(1)
+-- (2026-12-04, X-Plane s500) X-Plane gives a lever written at reverse idle
+-- (-0.01) back as -0.010098994: the clamp leaves it (before, it wrote -0.01
+-- every frame, and that write, made from the frame before's value, undid
+-- the Web API's move of the levers forward: reverser 3 never stowed)
+rt:set(JET, 2, -0.010098994)
+frames(0.1)
+T.equal(rt:get(JET, 2), -0.010098994, "interlock 3 not released, let go: X-Plane's reverse idle as it comes back, not written again (s500)")
+-- the levers forward with the interlock still not released: all stow
 rt:set(JET_ALL, 0)
-rt:set("laminar/B747/engines/fail/rev_interlock", 2, 0)
 frames(3)
-T.equal(rt:get(MODE, 2), 1, "levers down: engine 3 stowed")
+T.equal(rt:get(MODE, 2), 1, "interlock 3 not released, levers down: engine 3 stowed (s500)")
+T.equal(rt:get(JET, 2), 0, "interlock 3 not released, levers down: X-Plane's lever 3 forward")
+rt:set("laminar/B747/engines/fail/rev_interlock", 2, 0)
+frames(0.1)
 let_go = hold("sim/engines/thrust_reverse_hold", 2)
 T.equal(rt:get(JET, 2), -1, "interlock 3 repaired, held: engine 3 at full reverse")
 let_go()

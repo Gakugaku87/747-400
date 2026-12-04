@@ -23,6 +23,10 @@ B747DR_reverser_fail_hpsov_closed = find_dataref("laminar/B747/air/fail/hpsov_cl
 -- after this)
 B747DR_reverser_fail_interlock    = find_dataref("laminar/B747/engines/fail/rev_interlock")
 B747DR_reverser_lever             = find_dataref("laminar/B747/engine/throttle_reversor")
+-- (2026-12-04, X-Plane s500) a reverse lever this little past its stop is
+-- at it: X-Plane gives a lever written at reverse idle (-0.01) back as
+-- -0.010098994
+local LEVER_MARGIN = 0.001
 local ADV_REVERSER = 126            -- ENG 1-4 REVERSER: 126-129
 -- (2026-12-04, N19-ENG-19) STATUS ENG 1-4 REVERSER: 168-171
 -- (laminar/B747/CAS/status_status; B747.87.xt.warning.lua, N19-WARN-05)
@@ -85,10 +89,14 @@ function B747_reverser()
         if mode == 1 and simDR_engine_throttle_jet[i] < 0 then simDR_engine_throttle_jet[i] = 0 end
         -- (N19-FAIL-01) the interlock not released: the reverse lever stops
         -- at reverse idle (X-Plane's lever and the airplane's: reverse idle
-        -- thrust from the EEC)
+        -- thrust from the EEC). (2026-12-04, X-Plane s500) only past
+        -- LEVER_MARGIN: before, X-Plane's reverse idle came back below the
+        -- stop, so this wrote the lever every frame, and that write, made
+        -- from the frame before's value, undid the Web API's move of the
+        -- levers forward: reverser 3 never stowed
         local lever_min = out.lever_min[n]
-        if simDR_engine_throttle_jet[i] < lever_min then simDR_engine_throttle_jet[i] = lever_min end
-        if B747DR_reverser_lever[i] < lever_min then B747DR_reverser_lever[i] = lever_min end
+        if simDR_engine_throttle_jet[i] < lever_min - LEVER_MARGIN then simDR_engine_throttle_jet[i] = lever_min end
+        if B747DR_reverser_lever[i] < lever_min - LEVER_MARGIN then B747DR_reverser_lever[i] = lever_min end
         local msg = 0
         if out.message[n] then msg = 1 end
         if B747DR_CAS_advisory_status[ADV_REVERSER + i] ~= msg then B747DR_CAS_advisory_status[ADV_REVERSER + i] = msg end
