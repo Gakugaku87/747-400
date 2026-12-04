@@ -19,7 +19,7 @@
 --   FlyWithLua/B747_flighttest/mark    add a "mark" row to events.csv
 -- Does nothing unless the 747-400 is the user aircraft.
 
-local VERSION = "14"
+local VERSION = "16"
 
 if not string.find(AIRCRAFT_PATH or "", "747-400", 1, true)
     or XPLMFindDataRef("laminar/B747/engines/type") == nil then
@@ -151,6 +151,46 @@ local COLUMNS = {
     {"m_total", "sim/flightmodel/forces/M_total"},
     {"stab_deg", "sim/flightmodel2/controls/stabilizer_deflection_degrees"},
     {"stab_corr", "laminar/B747/flt_ctrls/stab_corr_deg"},
+    -- the lateral and directional forces and moments of X-Plane's flight
+    -- model about the centre of gravity (2026-12-04: v15; N and N m, to the
+    -- right, right wing down and nose right plus): the aerodynamic, the
+    -- engines', the total, the gear's yaw moment and side force; the roll
+    -- and yaw accelerations (deg/s2); the control surfaces as the flight
+    -- model has them (degrees: the two rudders, the inboard and outboard
+    -- ailerons, the spoiler panels by number) and the pilot's pedals and
+    -- rudder trim. For the fit of the lateral-directional derivatives on the
+    -- moments themselves (GAP N19-AERO-05: notes/AERO.md §3.33,
+    -- tests/flight/tools/latdir_fit.lua)
+    {"l_aero", "sim/flightmodel/forces/L_aero"}, {"n_aero", "sim/flightmodel/forces/N_aero"},
+    {"fside_aero", "sim/flightmodel/forces/fside_aero"},
+    {"l_prop", "sim/flightmodel/forces/L_prop"}, {"n_prop", "sim/flightmodel/forces/N_prop"},
+    {"l_total", "sim/flightmodel/forces/L_total"}, {"n_total", "sim/flightmodel/forces/N_total"},
+    {"n_gear", "sim/flightmodel/forces/N_gear"}, {"fside_gear", "sim/flightmodel/forces/fside_gear"},
+    {"p_dot", "sim/flightmodel/position/P_dot"}, {"r_dot", "sim/flightmodel/position/R_dot"},
+    {"xrud_lwr", "sim/flightmodel/controls/vstab2_rud1def"}, {"xrud_upr", "sim/flightmodel/controls/vstab2_rud2def"},
+    {"xail_li", "sim/flightmodel/controls/wing2l_ail1def"}, {"xail_ri", "sim/flightmodel/controls/wing2r_ail1def"},
+    {"xail_lo", "sim/flightmodel/controls/wing4l_ail2def"}, {"xail_ro", "sim/flightmodel/controls/wing4r_ail2def"},
+    {"xspl_1", "sim/flightmodel/controls/wing3l_spo1def"}, {"xspl_3", "sim/flightmodel/controls/wing3l_spo2def"},
+    {"xspl_4", "sim/flightmodel/controls/wing2l_spo1def"}, {"xspl_5", "sim/flightmodel/controls/wing1l_spo1def"},
+    {"xspl_8", "sim/flightmodel/controls/wing1r_spo1def"}, {"xspl_9", "sim/flightmodel/controls/wing2r_spo1def"},
+    {"xspl_10", "sim/flightmodel/controls/wing3r_spo2def"}, {"xspl_12", "sim/flightmodel/controls/wing3r_spo1def"},
+    {"pedal", "sim/cockpit2/controls/yoke_heading_ratio"}, {"rud_trim", "sim/cockpit2/controls/rudder_trim"},
+    -- the fin's ten elements, root to tip, as the flight model has them
+    -- (2026-12-04: v16; part 19 of sim/flightmodel/parts, the vertical
+    -- stabilizer 2, a [56][10][4] array read flat): the local angle of
+    -- attack (degrees) and the lift coefficient. The fin's lift slope and
+    -- the rudders' part of the lift, read directly (GAP N19-AERO-05:
+    -- tests/flight/tools/fin_elements.lua)
+    {"fin_a0", "sim/flightmodel/parts/alpha_el", 760}, {"fin_a1", "sim/flightmodel/parts/alpha_el", 764},
+    {"fin_a2", "sim/flightmodel/parts/alpha_el", 768}, {"fin_a3", "sim/flightmodel/parts/alpha_el", 772},
+    {"fin_a4", "sim/flightmodel/parts/alpha_el", 776}, {"fin_a5", "sim/flightmodel/parts/alpha_el", 780},
+    {"fin_a6", "sim/flightmodel/parts/alpha_el", 784}, {"fin_a7", "sim/flightmodel/parts/alpha_el", 788},
+    {"fin_a8", "sim/flightmodel/parts/alpha_el", 792}, {"fin_a9", "sim/flightmodel/parts/alpha_el", 796},
+    {"fin_cl0", "sim/flightmodel/parts/cl_el_raw", 760}, {"fin_cl1", "sim/flightmodel/parts/cl_el_raw", 764},
+    {"fin_cl2", "sim/flightmodel/parts/cl_el_raw", 768}, {"fin_cl3", "sim/flightmodel/parts/cl_el_raw", 772},
+    {"fin_cl4", "sim/flightmodel/parts/cl_el_raw", 776}, {"fin_cl5", "sim/flightmodel/parts/cl_el_raw", 780},
+    {"fin_cl6", "sim/flightmodel/parts/cl_el_raw", 784}, {"fin_cl7", "sim/flightmodel/parts/cl_el_raw", 788},
+    {"fin_cl8", "sim/flightmodel/parts/cl_el_raw", 792}, {"fin_cl9", "sim/flightmodel/parts/cl_el_raw", 796},
 }
 -- the four engines' thrust, for the "thrust" column
 local THRUST = {{"sim/flightmodel/engine/POINT_thrust", 0}, {"sim/flightmodel/engine/POINT_thrust", 1},
