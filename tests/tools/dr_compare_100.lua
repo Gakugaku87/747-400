@@ -4,9 +4,16 @@
 -- aero_dr_* (tests/flight/tools/dr_runs.sh). The -100's: NASA_HQ Table
 -- IX-8 (p.240, body axes, primed), its inertias (p.218) and trim alpha
 -- (p.218's chart). Both are turned into body-axis non-dimensional
--- coefficients with each one's own inertia (X-Plane: acf_Jzz_unitmass for
--- roll and acf_Jyy_unitmass for yaw times the mass, no Ixz) on the -100's
--- reference (S 5,500 ft2, b 195.68 ft). Then the Dutch roll of the -100's
+-- coefficients with each one's own inertia on the -100's reference (S 5,500
+-- ft2, b 195.68 ft). X-Plane's inertia: an entry's ix and iz (a unit of
+-- mass, m2: measured on the record's total moments and angular
+-- accelerations, tests/flight/tools/latdir_fit.lua inertia=1 through
+-- dr_fits.lua), no Ixz; without them acf_Jzz_unitmass for roll and
+-- acf_Jyy_unitmass for yaw times the mass, which is not what X-Plane flies
+-- with: the fuel and the payload count at their places (256 t with 73 t in
+-- the four main tanks: 101.7 and 234.1 m2, not 96.8 and 277.9, so the
+-- first three rounds' yaw coefficients read 19 % high and the roll's 5 %
+-- low). Then the Dutch roll of the -100's
 -- coefficients on X-Plane's inertia at X-Plane's condition (the target, -100
 -- の値・推定の出発点), and which coefficients move it (one or a few of
 -- X-Plane's replaced by the -100's).
@@ -189,10 +196,11 @@ print()
 
 for _, x in ipairs(XP) do
     local rho, a = isa(x.h)
-    local I = {m = x.m, Ix = UNIT.Ix * x.m, Iz = UNIT.Iz * x.m, Ixz = 0}
+    local I = {m = x.m, Ix = (x.ix or UNIT.Ix) * x.m, Iz = (x.iz or UNIT.Iz) * x.m, Ixz = 0}
     local sum, n = {}, 0
     local Vm, am = 0, 0
-    print(x.name)
+    print(x.name .. (x.ix and ("   (inertia measured: %.1f roll, %.1f yaw m2 a unit of mass)"):format(x.ix, x.iz)
+        or "   (inertia: acf_J*_unitmass, not measured)"))
     for i, r in ipairs(x.runs) do
         local alpha = math.deg(math.asin(-r.bp))
         -- standard signs: beta and the rudder the other way
@@ -241,7 +249,7 @@ local SETS = {
 }
 for _, x in ipairs(XP) do
     local rho, a = isa(x.h)
-    local I = {m = x.m, Ix = UNIT.Ix * x.m, Iz = UNIT.Iz * x.m, Ixz = 0}
+    local I = {m = x.m, Ix = (x.ix or UNIT.Ix) * x.m, Iz = (x.iz or UNIT.Iz) * x.m, Ixz = 0}
     local mean, n, Vm, am = {}, 0, 0, 0
     for _, r in ipairs(x.runs) do
         local d = {yv = r.bb, lb = -r.lb, nb = -r.nb, lp = r.lp, np = r.np, lr = r.lr, nr = r.nr, ldr = -r.ld, ndr = -r.nd}
