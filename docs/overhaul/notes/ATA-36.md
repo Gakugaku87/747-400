@@ -384,4 +384,4 @@ ACF_DIFF.md との関係: 抽気に関わる acf 値（`_has_full_bleed_air`、`
 - 抽気の模型（`B747.55.bleed_model.lua`）は、固着した弁を電源の無い弁と同じに扱う：その時の位置のまま（モーターの弁：LH36 p.86-87）。前からの論理で、スイッチと弁の不一致が VALVE 灯（FCOM p.576、LH36 p.86）、10 秒で BLEED ISLN L・R か >BLEED ISLN APU（FCOM p.619）と STATUS（ATA30_32_35_36 p.24）になる。新しい枠は要らない。
 - 作っていない：CMC の ISOLATION VALVE L/R FAIL（LH36 p.86）、故障の窓の系統図（36 の D）の箱。
 - 試験（LuaJIT）：`bleed_fail_test` 73（+12）、`bleed_module_test` 92（+11）。全試験が通った。
-- X-Plane：未確認。シナリオ `s501_n19_fail_isolation_valves`（ICL 4X-ICB）を書いた（回していない）。
+- X-Plane（2026-12-04 13:09、カスタム acf）：`s501_n19_fail_isolation_valves`（ICL 4X-ICB）は、ISLN L・R の段の 15 件が合格し、APU の弁の段の初めの確かめ「APU BLEED ON」（止める確かめ）で止まった。この開始の状態（エンジン運転中の地上）では APU BLEED のスイッチが OFF で、シナリオの前提の誤り。スイッチを入れる手順にした。直した後の s501（2026-12-04 14:20、566f3a99）は 26 件すべて合格：APU の隔離弁が閉で固着すると、APU の N1 95 % から 12.7 秒（2 秒と 10 秒の遅れ）で >BLEED ISLN APU、VALVE 灯、STATUS の BLEED ISLN APU。直すと弁が開いて消える。
