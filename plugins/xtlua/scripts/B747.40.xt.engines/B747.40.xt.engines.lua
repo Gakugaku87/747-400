@@ -153,6 +153,11 @@ B747DR_ap_toga_pushes = deferred_dataref("laminar/B747/autopilot/toga_pushes", "
 -- F/D's go-around and windshear guidance lost, the thrust levers by hand.
 -- One switch alone is not offered: X-Plane's TO/GA command is either switch
 B747DR_ap_fail_toga = find_dataref("laminar/B747/autopilot/fail/toga_switches")
+-- (2026-12-04, X-Plane s485) read every frame (after_physics), not in the
+-- command: xtlua_keysystems owns the dataref, and XTLua's read of another
+-- plugin's dataref returns the value fetched at its previous read, so the
+-- command's own read let the first push through and stopped the second
+local toga_switches_failed = false
 simCMD_autopilot_TOGA_mode         = find_command("sim/autopilot/take_off_go_around")
 simDRTime					= find_dataref("sim/time/total_running_time_sec")
 B747DR_ap_lastCommand              		= deferred_dataref("laminar/B747/autopilot/lastCommand", "number")
@@ -582,7 +587,7 @@ function B747_engine_TOGA_power_CMDhandler(phase, duration)
     simDR_prop_mode[2] = 1
     simDR_prop_mode[3] = 1
 	-- (N19-FAIL-01) both switches failed: nothing goes out
-	if phase == 0 and B747DR_ap_fail_toga < 0.5 then
+	if phase == 0 and not toga_switches_failed then
         B747_engine_display_toga()  -- the EGT amber inhibit (FCOM p.872)
         -- the AFDS takes the push from the count (6-3 step 1e)
         -- (the A/T's TO and G/A too: the A/T model's, the FMC's step 9f1;
@@ -1178,6 +1183,7 @@ function hasSimConfig()
 	return setSimConfig
 end
 function after_physics()
+    toga_switches_failed = B747DR_ap_fail_toga > 0.5     -- (s485) for the TO/GA command
     if hasSimConfig()==false then return end
     if debug_engines>0 then return end
     local apModeRefresh=B747DR_ap_approach_mode

@@ -144,7 +144,10 @@ T.equal(status("L"), 1, "repaired: CMD L engages")
 -- the TO/GA switches: the engines module's command (as
 -- tests/engines/engine_display_module_test.lua: P&W running, EGT 640 in the
 -- amber band, white after a TO/GA push: FCOM p.872)
-local en = xtlua.new()
+-- (2026-12-04, X-Plane s485) the failure is xtlua_keysystems' dataref: read
+-- as XTLua reads another plugin's (a read gives the value fetched at the
+-- previous read). Read in the command alone, the first push went through
+local en = xtlua.new({lagged = {"laminar/B747/autopilot/fail/toga_switches"}})
 en:load("plugins/xtlua/scripts/B747.40.xt.engines/B747.40.xt.engines.lua")
 en:set("laminar/B747/simconfig", '{"PLANE":{"engines":"PW4056"}}')
 en:set("laminar/B747/newsimconfig", 1)
@@ -161,6 +164,7 @@ local PUSHES, AMBER = "laminar/B747/autopilot/toga_pushes", "laminar/B747/engine
 local TOGA_FAIL = "laminar/B747/autopilot/fail/toga_switches"
 T.equal(en:get(AMBER, 0), 1, "EGT 640: amber")
 en:set(TOGA_FAIL, 1)
+eframes(3)
 local n0 = en:get(PUSHES)
 en:command("sim/engines/TOGA_power")
 en:command("sim/autopilot/take_off_go_around")
@@ -168,6 +172,7 @@ eframes()
 T.equal(en:get(PUSHES), n0, "TO/GA SWITCHES (BOTH) failed: no push counted (no G/A, no A/T TO/GA: MMEL p.62)")
 T.equal(en:get(AMBER, 0), 1, "nor the EGT's amber inhibit: still amber")
 en:set(TOGA_FAIL, 0)
+eframes(3)
 en:command("sim/engines/TOGA_power")
 eframes()
 T.equal(en:get(PUSHES), n0 + 1, "repaired: the push counted")
