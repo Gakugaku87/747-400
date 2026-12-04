@@ -164,6 +164,28 @@ do
     T.check(not out.speedbrake_auto, "no SPEEDBRAKE AUTO")
 end
 
+-- (2026-12-04) the lever's dataref is a float: in XTLua's 0.02 s steps from
+-- DN the lever summed to 0.99999934 there while the actuator (a double)
+-- reached the end of its stroke in the same frame, and the lever stopped
+-- just short of UP (X-Plane s31: == 1 never came). The lever here goes
+-- through a float each step, as the glue's write and read
+do
+    local ffi = require("ffi")
+    local f32 = ffi.new("float[1]")
+    for _, start in ipairs({M.DN, M.ARM}) do
+        local s, inp = ground(start)
+        if start == M.DN then inp.reverse[2] = true end
+        local out
+        for _ = 1, 150 do
+            out = M.update(s, inp, 0.02)
+            f32[0] = out.lever
+            inp.lever = f32[0]
+        end
+        T.equal(inp.lever, M.UP, "from " .. start .. " in 0.02 s steps through a float: exactly UP")
+        T.equal(out.driving, 0, "from " .. start .. ": the actuator stopped")
+    end
+end
+
 -- >SPEEDBRAKES EXT (FCOM p.958; ATA27 p.740)
 do
     local s, inp = M.new(), M.inputs()
