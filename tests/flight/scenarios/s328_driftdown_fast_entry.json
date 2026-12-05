@@ -1,6 +1,6 @@
 {
   "name": "s328_driftdown_fast_entry",
-  "description": "driftdown の速い側からの入り（2026-11-12 のフルレビュー T-7：REVIEW_2026-11-12.md 案 23 の P6。notes/ATA-22.md §62 の残り）。s157 の手順（FL370 の巡航、FUEL CONTROL 2 CUTOFF、ENG OUT>、MCP FL300、EXEC）を 310 t（s148 の重さ）・M.85 で：速さが E/O LRC より上のうちに driftdown に入る。降り始めてから目標の Mach の 0.005 以内まで（減速の間）昇降率は −200 fpm より浅くならない（上昇に転じない）、その後 60 秒は −400〜−230 fpm、driftdown のまま（FCOM p.1268 (11.31.34) の条件 3。幅は推定）",
+  "description": "driftdown の速い側からの入り（2026-11-12 のフルレビュー T-7：REVIEW_2026-11-12.md 案 23 の P6。notes/ATA-22.md §62 の残り）。s157 の手順（FL370 の巡航、FUEL CONTROL 2 CUTOFF、ENG OUT>、MCP FL300、EXEC）を 310 t（s148 の重さ）・M.85 で：速さが E/O LRC より上のうちに driftdown に入る。降り始めてから目標の Mach の 0.005 以内まで（減速の間）昇降率は −200 fpm より浅くならない（上昇に転じない）、その後 60 秒は −400〜−230 fpm、driftdown のまま（FCOM p.1268 (11.31.34) の条件 3。幅は推定）（2026-12-05、GAP N19-AERO-05）エンジンを止めた直後から、パイロットの方向舵（`tests/flight/fwl/B747_rudder_trim.lua`：ペダルで操縦輪をほぼ中立にし、トリムで踏力を抜く。FCTM p.114 (3.26)、p.133 (4.11)、p.251 (7.3)）を足した。方向舵なしでは、横滑りのロールを抑えるのに A/P の操縦輪（1 チャンネルの限界 25°）の半分から大半を使うため（2026-12-04 までの記録：片発の離陸と加速で限界の 0.6〜1.0 倍、ドリフトダウンで 0.5 倍）。このシナリオが確かめるのは FMC・AFDS・A/T の片発の論理で、方向舵なしで飛べることではない。",
   "reload": true,
   "flight": {
     "lle_air_start": { "latitude": 35.95, "longitude": 140.25, "elevation_in_meters": 11278, "heading_true": 340, "speed_in_meters_per_second": 251 },
@@ -45,6 +45,7 @@
 
     { "do": "mark", "note": "エンジン 2 を止める" },
     { "do": "switch", "note": "FUEL CONTROL 2 CUTOFF", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[1]", "value": 0, "cmd": "laminar/B747/fuel/fuel_control_2/toggle_switch" },
+    { "do": "cmd", "note": "パイロットの方向舵（FCTM p.251 (7.3)、p.114 (3.26)、p.133 (4.11)。`tests/flight/fwl/B747_rudder_trim.lua`：推力の左右差に見合うペダルを推力の変化と同じ速さで入れ、操縦輪を中立の近くに合わせ、トリムで踏力を抜く。終わりまで続ける）", "name": "FlyWithLua/B747_rudder_trim/start" },
     { "do": "wait", "note": "エンジン 2 の inop", "dref": "laminar/B747/engines/inop[1]", "op": "==", "value": 1, "timeout": 60 },
     { "do": "sleep", "seconds": 5 },
     { "do": "check", "note": "1 発停止で A/T は入ったまま（FCTM p.4.11）", "dref": "laminar/B747/autopilot/FMA/autothrottle_mode", "op": "!=", "value": 0 },
@@ -77,6 +78,9 @@
     { "do": "watch", "note": "目標の Mach の 0.005 以内まで、昇降率は −200 fpm より浅くならない（上昇に転じない：推定）", "dref": "sim/flightmodel/position/vh_ind_fpm", "max": -200, "until": { "dref": "sim/flightmodel/misc/machno", "op": "<", "value": 0.005, "rel": "ddmach" }, "timeout": 300, "cite": "FCOM p.1268 (11.31.34)" },
     { "do": "watch", "note": "その後 60 秒、−800〜−230 fpm（FCOM p.1268：降下率は最低 300 fpm。深い側は CON の推力と抗力しだいで資料に値なし：推定の幅。2026-11-13 の 3 回目は M.832 から .827 へ減速しながら −458〜−650、5 分後 −408）", "dref": "sim/flightmodel/position/vh_ind_fpm", "min": -800, "max": -230, "timeout": 60 },
     { "do": "check", "note": "driftdown のまま", "dref": "laminar/B747/fms/vnav/dd", "op": "==", "value": 1 },
+    { "do": "snapshot", "note": "方向舵のトリムと操縦輪", "drefs": [ "sim/cockpit2/controls/rudder_trim", "sim/cockpit2/controls/yoke_heading_ratio", "laminar/B747/flt_ctrls/custom_roll_ratio", "sim/flightmodel/position/beta", "sim/flightmodel/position/phi", "B747/test/rudder_trim_time", "B747/test/rudder_trim_level", "B747/test/rudder_trim_wheel_max" ] },
+    { "do": "check", "note": "ラダートリムが実際に動いた（右へ）", "dref": "sim/cockpit2/controls/rudder_trim", "op": ">", "value": 0.02 },
+    { "do": "check", "note": "方向舵で操縦輪が中立の近く（±0.06）に落ち着いた", "dref": "B747/test/rudder_trim_level", "op": "==", "value": 1, "level": "warn" },
     { "do": "sleep", "seconds": 3 },
     { "do": "check", "note": "2R の見出しは AT（水平になる時刻と距離：FCOM p.1353）", "dref": "laminar/B747/fms3/Line04_S", "op": "matches", "value": "AT$" },
     { "do": "check", "note": "2R は時刻と距離", "dref": "laminar/B747/fms3/Line05_L", "op": "matches", "value": "[0-9]{4}z/ *[0-9]+ {2}$", "cite": "FCOM p.1351 (NM small since the MOD audit group 6, 2026-12-01)" },
@@ -116,6 +120,9 @@
     { "do": "sleep", "seconds": 12, "note": "予測の更新（10 秒ごと）を待つ" },
     { "do": "check", "note": "LEVEL AT は消える", "dref": "laminar/B747/fms3/Line10_S", "op": "matches", "value": "^(?!.*LEVEL AT)" },
     { "do": "view", "name": "forward" },
+    { "do": "snapshot", "note": "方向舵のトリムと操縦輪（終わり）", "drefs": [ "sim/cockpit2/controls/rudder_trim", "sim/cockpit2/controls/yoke_heading_ratio", "laminar/B747/flt_ctrls/custom_roll_ratio", "sim/flightmodel/position/beta", "sim/flightmodel/position/phi", "B747/test/rudder_trim_time", "B747/test/rudder_trim_level", "B747/test/rudder_trim_wheel_max" ] },
+    { "do": "check", "note": "操縦輪が落ち着いた後は ±0.15 の内（A/P の 1 チャンネルの限界 0.278 の半分ほど。推定の幅。A/P が 8° より大きいバンクを指令している間は数えない）", "dref": "B747/test/rudder_trim_wheel_max", "op": "<=", "value": 0.15, "level": "warn" },
+    { "do": "cmd", "note": "方向舵の操作を終える（トリムとペダルはそのまま）", "name": "FlyWithLua/B747_rudder_trim/stop" },
     { "do": "record_stop" }
   ]
 }
