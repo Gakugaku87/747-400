@@ -40,6 +40,15 @@
 --                 not acf_J*_unitmass times the mass: the fuel and the
 --                 payload count at their places
 --   no=p,sp,...   leaves regressors out (b, p, r, dr, ai, ao, sp)
+--   surf=1        the rudder from the surfaces' positions (the recorder's
+--                 rud_lwr and rud_upr: the pedals, the trim and the yaw
+--                 dampers) in place of the flight model's angles. The
+--                 correction for the roll and yaw rates (2026-12-05,
+--                 B747.45.aero_corr_model.lua's rud_rate: notes/AERO.md
+--                 §3.33) adds its degrees to the flight model's angles
+--                 only: with surf=1 its yaw moment (and the roll moment
+--                 and side force with it) is in Cn_p and Cn_r, the
+--                 airplane as it flies; without, X-Plane's own
 local S, B = 5500 * 0.09290304, 195.68 * 0.3048
 local RAD = math.pi / 180
 local path = arg[1]
@@ -50,7 +59,7 @@ do
         local k, v = arg[i]:match("^(%a+)=(.*)$")
         if k then opt[k] = v else nums[#nums + 1] = assert(tonumber(arg[i]), "not a number: " .. arg[i]) end
     end
-    assert(path and #nums >= 2 and #nums % 2 == 0, "usage: latdir_fit.lua <session.csv> <t0> <t1> [t0 t1 ...] [rud=8,16,24] [name=...] [coef=1] [inertia=1] [no=...]")
+    assert(path and #nums >= 2 and #nums % 2 == 0, "usage: latdir_fit.lua <session.csv> <t0> <t1> [t0 t1 ...] [rud=8,16,24] [name=...] [coef=1] [inertia=1] [no=...] [surf=1]")
     for i = 1, #nums, 2 do ranges[#ranges + 1] = {nums[i], nums[i + 1]} end
 end
 local skip = {}
@@ -62,7 +71,10 @@ table.sort(knots)
 local f = assert(io.open(path, "rb"))
 local h, n = {}, 0
 for name in f:read("*l"):gmatch("[^,]+") do n = n + 1; h[(name:gsub("\r", ""))] = n end
-for _, k in ipairs{"sim_t", "alt", "tas", "beta", "p", "r", "alpha", "l_aero", "n_aero", "fside_aero", "xrud_lwr", "xrud_upr"} do
+-- the rudders' columns: the flight model's angles, or (surf=1) the surfaces' positions
+local RUD_L, RUD_U = "xrud_lwr", "xrud_upr"
+if opt.surf == "1" then RUD_L, RUD_U = "rud_lwr", "rud_upr" end
+for _, k in ipairs{"sim_t", "alt", "tas", "beta", "p", "r", "alpha", "l_aero", "n_aero", "fside_aero", "xrud_lwr", "xrud_upr", RUD_L, RUD_U} do
     assert(h[k], "no column " .. k .. " (the recorder's v15)")
 end
 local rows = {}
@@ -70,7 +82,7 @@ for line in f:lines() do
     local c, k = {}, 0
     for v in (line .. ","):gmatch("([^,]*),") do k = k + 1; c[k] = tonumber(v) end
     local t = c[h.sim_t]
-    if t and c[h.n_aero] and c[h.xrud_lwr] and (c[h.tas] or 0) > 30 then
+    if t and c[h.n_aero] and c[h[RUD_L]] and (c[h.tas] or 0) > 30 then
         for _, rg in ipairs(ranges) do
             if t >= rg[1] and t <= rg[2] then rows[#rows + 1] = c; break end
         end
@@ -102,7 +114,7 @@ local REG = {
     {"b", "beta", function(c) return -c[h.beta] * RAD end},
     {"p", "p b/2V", function(c) return c[h.p] * RAD * B / (2 * c[h.tas]) end},
     {"r", "r b/2V", function(c) return c[h.r] * RAD * B / (2 * c[h.tas]) end},
-    {"dr", "rudder", function(c) return -(c[h.xrud_lwr] + c[h.xrud_upr]) / 2 * RAD end},
+    {"dr", "rudder", function(c) return -(c[h[RUD_L]] + c[h[RUD_U]]) / 2 * RAD end},
     {"ai", "inboard ail", function(c)
         local l, r = col(c, "xail_li"), col(c, "xail_ri")
         return l and r and (l - r) / 2 * RAD or nil end},
@@ -117,7 +129,7 @@ local REG = {
 -- the rudder's broken line: sign(d) max(0, |d| - knot) for each corner
 for _, k in ipairs(knots) do
     REG[#REG + 1] = {"dr" .. k, "rudder > " .. k, function(c)
-        local d = -(c[h.xrud_lwr] + c[h.xrud_upr]) / 2
+        local d = -(c[h[RUD_L]] + c[h[RUD_U]]) / 2
         local a = math.abs(d) - k
         return a > 0 and (d > 0 and a or -a) * RAD or 0 end, true}
 end

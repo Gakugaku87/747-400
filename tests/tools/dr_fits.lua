@@ -51,8 +51,12 @@ end
 -- latdir_fit.lua's inertia=1 measures it on the window (the total moments
 -- on the angular accelerations); taken when it is a sane number
 local function sane(v, ref) return v and v > 0.5 * ref and v < 2 * ref end
+-- SURF=1: the rudder from the surfaces' positions (latdir_fit.lua's surf=1):
+-- the roll and yaw rates' correction through X-Plane's rudders (2026-12-05,
+-- notes/AERO.md §3.33) is then in Cn_p and Cn_r, the airplane as it flies
+local SURF = os.getenv("SURF") == "1" and " surf=1" or ""
 local function moment_fit(run, t0, t1)
-    local txt = sh(("luajit tests/flight/tools/latdir_fit.lua %s/session.csv %s %s coef=1 inertia=1"):format(run, t0, t1))
+    local txt = sh(("luajit tests/flight/tools/latdir_fit.lua %s/session.csv %s %s coef=1 inertia=1%s"):format(run, t0, t1, SURF))
     local tbl = txt:match("(return {.-})")
     if not tbl then return nil, txt end
     local c = assert(loadstring(tbl))()

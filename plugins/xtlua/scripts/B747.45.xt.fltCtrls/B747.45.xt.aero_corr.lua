@@ -5,6 +5,11 @@
 -- pitch down through X-Plane's stabilizer (stab_flap) by the FCU's trailing
 -- edge angle (the mean of its four: B747.45.xt.fcu.lua's B747DR_fcu_te_deg),
 -- which the hydraulics' control mapping adds to the trim's angle.
+-- (2026-12-05, GAP N19-AERO-05, 補正) The yaw moment of the roll and yaw
+-- rates brought to the 747-100's through X-Plane's rudders (the model's
+-- rud_rate: notes/AERO.md §3.33), which the hydraulics' control
+-- mapping adds to both rudders' angles in X-Plane; the 3D rudders and EICAS
+-- keep the surfaces' positions.
 -- laminar/B747/debug/aero_corr_off 1 leaves the correction out, for
 -- comparing in X-Plane. B747.45.xt.fltCtrls.lua loads it.
 dofile("B747.45.aero_corr_model.lua")
@@ -39,9 +44,19 @@ simDR_ac_mprop                  = find_dataref("sim/flightmodel/forces/M_prop")
 simDR_ac_rho                    = find_dataref("sim/weather/rho")
 simDR_ac_tas                    = find_dataref("sim/flightmodel/position/true_airspeed")
 simDR_ac_time                   = find_dataref("sim/time/total_running_time_sec")
+-- (2026-12-05, GAP N19-AERO-05) the body's roll and yaw rates (degrees a
+-- second, right plus) for the rudders' degrees; aero_rud_off 1 leaves this
+-- correction alone out, aero_rud_pct gives it in percent of its own (0: its
+-- own), for comparing in X-Plane
+simDR_ac_p                      = find_dataref("sim/flightmodel/position/P")
+simDR_ac_r                      = find_dataref("sim/flightmodel/position/R")
+B747DR_ac_rud_corr              = find_dataref("laminar/B747/flt_ctrls/rud_corr_deg")
+B747DR_ac_rud_off               = find_dataref("laminar/B747/debug/aero_rud_off")
+B747DR_ac_rud_pct               = find_dataref("laminar/B747/debug/aero_rud_pct")
 local AC_ETA_RATE = 0.5         -- of the air-ground blend a second
 local ac_eta, ac_last = nil, nil
 local ac_thrust = {0, 0, 0, 0}
+local ac_rud = 0
 
 function B747_aero_corr()
     local te = 0
@@ -65,6 +80,15 @@ function B747_aero_corr()
     end
     local stab = A.stab_flap(te) + dw + tm
     if math.abs(B747DR_ac_stab_corr - stab) > 1e-6 then B747DR_ac_stab_corr = stab end
+    -- the rudders' degrees for the roll and yaw rates, in the air (the
+    -- blend's other end), moved at the model's rate on X-Plane's clock
+    local rud = 0
+    if B747DR_ac_off == 0 and B747DR_ac_rud_off ~= 1 then
+        rud = A.rud_rate(simDR_ac_p, simDR_ac_r, simDR_ac_tas, te, simDR_ac_mach, 1 - ac_eta)
+        if B747DR_ac_rud_pct > 0 then rud = rud * B747DR_ac_rud_pct / 100 end
+    end
+    ac_rud = A.rud_rate_slew(ac_rud, rud, dt)
+    if math.abs(B747DR_ac_rud_corr - ac_rud) > 1e-6 then B747DR_ac_rud_corr = ac_rud end
     if fuse_cd_acf == nil then
         if simDR_ac_fuse_cd <= 0 then return end    -- not read yet (or none)
         fuse_cd_acf = simDR_ac_fuse_cd

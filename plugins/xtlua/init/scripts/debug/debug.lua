@@ -38,6 +38,11 @@ aero_tm_off     = deferred_dataref("laminar/B747/debug/aero_tm_off", "number")
 aero_dw_pct     = deferred_dataref("laminar/B747/debug/aero_dw_pct", "number")
 -- the same for the thrust's moment's correction
 aero_tm_pct     = deferred_dataref("laminar/B747/debug/aero_tm_pct", "number")
+-- (2026-12-05, GAP N19-AERO-05) 1: the rudders' correction for the roll and
+-- yaw rates (rud_rate) left out, or in percent of its own (0: its own), for
+-- comparing the dutch roll in X-Plane
+aero_rud_off     = deferred_dataref("laminar/B747/debug/aero_rud_off", "number")
+aero_rud_pct     = deferred_dataref("laminar/B747/debug/aero_rud_pct", "number")
 -- 1: the acf's own SFC figures above FL370 too (B747.42.xt.sfc_corr.lua),
 -- for comparing in X-Plane and for SFC sweeps
 sfc_corr_off     = deferred_dataref("laminar/B747/debug/sfc_corr_off", "number")
