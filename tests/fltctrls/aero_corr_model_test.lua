@@ -376,4 +376,82 @@ T.near(A.fuse_cd(0.085, 0, 0.60, 306000, q_of(0.60, 20000)), 0.085, 1e-6, "M.60:
 T.equal(A.fuse_cd(0.085, 0, nil, nil, nil), 0.085, "no Mach (the correction off): the acf's own")
 T.equal(A.fuse_cd(0.01, 0, 0.90, 400000, q_of(0.90, 31000)), 0, "never below 0")
 
+-- (2026-12-05, GAP N19-AERO-05; notes/AERO.md §3.33) the yaw moment of the
+-- roll and yaw rates through X-Plane's rudders (rud_rate, 補正). What is
+-- added to X-Plane's Cn_p and Cn_r (estimates): the 747-100's (NASA_HQ
+-- p.240, table IX-8, with p.218's inertias) less X-Plane's own fitted on
+-- the five records of 2026-12-04
+do
+    local p, r = A.rud_rate_coeff(0, 0.42)
+    T.near(p, -0.11, 1e-12, "the flaps up: Cn_p 0.11 less (the records' 0.112, 0.125, 0.084)")
+    T.near(r, 0.13, 1e-12, "the flaps up, M.42: Cn_r 0.13 more (the record's 0.144)")
+    p, r = A.rud_rate_coeff(30, 0.23)
+    T.near(p, -0.17, 1e-12, "the flaps at 30: Cn_p 0.17 less (0.166 at 142 kt, 0.169 at 175 kt, FC1 along -CL/8)")
+    T.near(r, 0.03, 1e-12, "the flaps at 30: Cn_r 0.03 more (0.015 and 0.043)")
+    p, r = A.rud_rate_coeff(10, 0.25)
+    T.near(p, -0.13, 1e-12, "the flaps at 10: a third of the way")
+    T.near(r, 0.13 - 0.10 / 3, 1e-12, "the flaps at 10: Cn_r a third of the way")
+    p, r = A.rud_rate_coeff(20, 0.25)
+    T.near(p, -0.15, 1e-12, "the flaps at 20: two thirds")
+    T.near(r, 0.13 - 0.20 / 3, 1e-12, "the flaps at 20: Cn_r two thirds")
+    p, r = A.rud_rate_coeff(40, 0.25)
+    T.near(p, -0.17, 1e-12, "past 30 degrees of trailing edge: the flaps-30 value")
+    T.near(r, 0.03, 1e-12, "past 30 degrees: Cn_r the same")
+    p, r = A.rud_rate_coeff(-1, nil)
+    T.near(p, -0.11, 1e-12, "no flap angle or a negative one: the flaps up")
+    T.near(r, 0.13, 1e-12, "no Mach: the low Mach value")
+    local _, r72 = A.rud_rate_coeff(0, 0.72)
+    local _, r79 = A.rud_rate_coeff(0, 0.79)
+    local _, r86 = A.rud_rate_coeff(0, 0.86)
+    local _, r92 = A.rud_rate_coeff(0, 0.92)
+    T.near(r72, 0.13, 1e-12, "M.72: 0.13 (the record's 0.132)")
+    T.near(r79, 0.105, 1e-12, "M.79: half way")
+    T.near(r86, 0.08, 1e-12, "M.86: 0.08 (the record's 0.077)")
+    T.near(r92, 0.08, 1e-12, "past M.86: held")
+    -- the flaps take the Mach's part out by their share
+    local _, r15 = A.rud_rate_coeff(15, 0.86)
+    T.near(r15, (0.08 + 0.03) / 2, 1e-12, "flaps 15 at M.86: half way between 0.08 and 0.03")
+
+    -- the rudders' degrees: (dCn_p P + dCn_r R) (b / 2V) / Cn_dr. 142 kt at
+    -- 5,000 ft is 79 m/s true
+    local B = 195.68 * 0.3048
+    T.near(A.RR_B, 59.643, 0.001, "the span 195.68 ft (59.64 m)")
+    local d = A.rud_rate(10, 0, 79, 30, 0.23, 1)
+    T.near(d, -0.17 * 10 * B / (2 * 79) / 0.145, 1e-9, "10 deg/s of roll to the right on the approach")
+    T.near(d, -4.43, 0.01, "is 4.4 degrees of left rudder (the nose away from the roll, as the 747-100's Cn_p)")
+    T.check(A.rud_rate(-10, 0, 79, 30, 0.23, 1) == -d, "the roll to the left: the same to the right")
+    local dr = A.rud_rate(0, 3, 79, 30, 0.23, 1)
+    T.near(dr, 0.03 * 3 * B / (2 * 79) / 0.145, 1e-9, "3 deg/s of yaw to the right, flaps 30")
+    T.check(dr > 0 and dr < 0.3, "a little right rudder (less yaw damping, as the 747-100's Cn_r)")
+    T.near(A.rud_rate(10, 3, 79, 30, 0.23, 1), d + dr, 1e-9, "both rates: the sum")
+    -- clean: 250 kt at 5,000 ft is 138 m/s, M.42; FL350 M.86 is 255 m/s
+    T.near(A.rud_rate(10, 0, 138, 0, 0.42, 1), -0.11 * 10 * B / (2 * 138) / 0.145, 1e-9, "clean at 250 kt: 10 deg/s of roll")
+    T.near(A.rud_rate(10, 0, 138, 0, 0.42, 1), -1.64, 0.01, "is 1.6 degrees")
+    T.near(A.rud_rate(0, 2, 138, 0, 0.42, 1), 0.13 * 2 * B / (2 * 138) / 0.145, 1e-9, "clean at 250 kt: 2 deg/s of yaw")
+    T.near(A.rud_rate(10, 0, 255, 0, 0.86, 1), -0.89, 0.01, "FL350 M.86: 10 deg/s of roll is 0.9 degree")
+    -- the limits
+    T.equal(A.rud_rate(30, 0, 79, 30, 0.23, 1), -A.RR_MAX, "30 deg/s of roll on the approach: held to the limit")
+    T.equal(A.rud_rate(-30, 0, 79, 30, 0.23, 1), A.RR_MAX, "and the other way")
+    T.equal(A.RR_MAX, 8, "the limit: 8 degrees")
+    T.equal(A.rud_rate(5, 1, 20, 30, 0.1, 1), A.rud_rate(5, 1, A.RR_V_MIN, 30, 0.1, 1), "under 50 m/s: as at 50 m/s")
+    T.equal(A.rud_rate(5, 1, 0, 30, 0.1, 1), A.rud_rate(5, 1, A.RR_V_MIN, 30, 0.1, 1), "no airspeed: as at 50 m/s (no division by 0)")
+    -- in the air only
+    T.equal(A.rud_rate(10, 3, 79, 30, 0.23, 0), 0, "on the ground: none")
+    T.near(A.rud_rate(10, 3, 79, 30, 0.23, 0.5), (d + dr) / 2, 1e-9, "half way through the blend: half")
+    T.near(A.rud_rate(10, 3, 79, 30, 0.23, 2), d + dr, 1e-9, "the blend past 1: as 1")
+    T.equal(A.rud_rate(nil, 3, 79, 30, 0.23, 1), 0, "no roll rate: none")
+    T.equal(A.rud_rate(10, nil, 79, 30, 0.23, 1), 0, "no yaw rate: none")
+    T.equal(A.rud_rate(10, 3, nil, 30, 0.23, 1), 0, "no airspeed read: none")
+    T.equal(A.rud_rate(10, 3, 79, 30, 0.23, nil), 0, "no blend: none")
+    T.equal(A.rud_rate(0, 0, 79, 30, 0.23, 1), 0, "no rates (steady flight on a straight line): none")
+    -- the rate: 30 degrees a second
+    T.near(A.rud_rate_slew(0, 5, 0.1), 3, 1e-12, "0.1 s toward 5 degrees: 3")
+    T.near(A.rud_rate_slew(0, -5, 0.1), -3, 1e-12, "and toward -5")
+    T.near(A.rud_rate_slew(2, 2.5, 0.1), 2.5, 1e-12, "a small step: all of it")
+    T.equal(A.rud_rate_slew(2, 5, 0), 2, "no time: no move")
+    T.equal(A.rud_rate_slew(2, 5, nil), 2, "no time given: no move")
+    T.equal(A.rud_rate_slew(nil, 0.5, 1), 0.5, "from nothing: from 0")
+    T.equal(A.rud_rate_slew(2, 5, -1), 2, "time backwards: no move")
+end
+
 T.done()

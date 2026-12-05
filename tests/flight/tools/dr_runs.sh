@@ -11,7 +11,10 @@
 #     also to the "A/P に戻す" mark, the rudder and the wheel doublet in one
 #     fit (the wheel's roll tells the yaw from the roll rate, Cnp, from the
 #     yaw from the yaw rate, Cnr). FULL=1 prints the fit's "return {...}"
-#     table too (for tests/tools/dr_compare_100.lua).
+#     table too (for tests/tools/dr_compare_100.lua);
+#   - the window's ranges of altitude, speed, attitude and thrust (did it
+#     stay at its condition?), and with the recorder's v15 the fit on
+#     X-Plane's own moments and side force (tests/flight/tools/latdir_fit.lua).
 # Usage: bash tests/flight/tools/dr_runs.sh [run directory ...]
 #   (no arguments: the newest run of each aero_dr_* scenario)
 cd "$(dirname "$0")/../../.." || exit 2
@@ -44,6 +47,18 @@ for run in "${runs[@]}"; do
       echo "-- rudder and wheel doublets in one fit: $t0 .. ${marks[$n2]}"
       if [ -n "$FULL" ]; then luajit tests/tools/yd_design.lua "$run/session.csv" "$t0" "${marks[$n2]}" 0 2>&1 | grep -v "^turn"
       else luajit tests/tools/yd_design.lua "$run/session.csv" "$t0" "${marks[$n2]}" 0 2>&1 | grep -v "^return\|^    \|^turn"; fi
+    fi
+    tend=${marks[$n2]:-$t1}; [ -n "$n2" ] || tend=$t1
+    # the window stayed near its condition? (the second round left it: the
+    # A/T drove the thrust and the airplane went thousands of feet)
+    awk -F, -v t0="$t0" -v t1="$tend" 'NR==1{for(i=1;i<=NF;i++){gsub(/\r/,"",$i);c[$i]=i};next}
+      $c["sim_t"]>=t0 && $c["sim_t"]<=t1 {n++; split("alt ias pitch roll thrust",k," ");
+        for(j=1;j<=5;j++){v=$c[k[j]]+0; if(n==1||v<lo[j])lo[j]=v; if(n==1||v>hi[j])hi[j]=v}}
+      END{if(n) printf "   the window %s .. %s: altitude %.0f..%.0f ft, IAS %.1f..%.1f kt, pitch %.1f..%.1f, roll %.1f..%.1f deg, thrust an engine %.0f..%.0f kN\n", t0, t1, lo[1],hi[1],lo[2],hi[2],lo[3],hi[3],lo[4],hi[4],lo[5]/1000,hi[5]/1000}' "$run/session.csv"
+    # the recorder's v15: the fit on X-Plane's own moments and side force
+    if head -1 "$run/session.csv" | grep -q ",l_aero,"; then
+      echo "-- on X-Plane's moments (latdir_fit.lua): $t0 .. $tend"
+      luajit tests/flight/tools/latdir_fit.lua "$run/session.csv" "$t0" "$tend" 2>&1 | grep -v "^ranges"
     fi
   done
 done

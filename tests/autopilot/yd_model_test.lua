@@ -149,11 +149,15 @@ end
 -- the sideslip rate (X-Plane's sign: the nose swinging right of the path
 -- plus) computed from the lateral acceleration, the yaw and roll rates,
 -- the bank, the AOA and the true airspeed; the gain inversely with the
--- impact pressure, 2.0 at 150 kt (fitted to the custom acf: an estimate)
-T.near(Y.gain(150), 2.0, 1e-9, "6b: the gain at 150 kt: 2.0 degrees per degree a second")
-T.near(Y.gain(250), 0.704, 0.005, "at 250 kt: 0.70 (the impact pressure 2.84 times)")
-T.equal(Y.gain(100), Y.K_MAX, "at 100 kt: the most, 3.0")
-T.check(Y.gain(350) >= Y.K_MIN and Y.gain(350) < 0.4, "at 350 kt: 0.2 to 0.4")
+-- impact pressure, 2.5 at 150 kt (fitted to the custom acf, an estimate:
+-- 2.0 at first; 2026-12-05, GAP N19-AERO-05, 2.5 with the roll and yaw
+-- rates' yaw moment brought to the 747-100's, notes/ATA-22.md §40)
+T.near(Y.gain(150), 2.5, 1e-9, "6b: the gain at 150 kt: 2.5 degrees per degree a second")
+T.near(Y.gain(250), 0.880, 0.005, "at 250 kt: 0.88 (the impact pressure 2.84 times)")
+T.equal(Y.gain(100), Y.K_MAX, "at 100 kt: the most")
+T.equal(Y.K_MAX, 3.75, "the most: 3.75")
+T.near(Y.gain(350), 0.434, 0.005, "at 350 kt: 0.43")
+T.check(Y.gain(350) > Y.K_MIN, "over the least (0.2)")
 do
     local inp = Y.inputs()
     local v = 80
@@ -173,8 +177,8 @@ do
     run(s, inp, 6)
     inp.r = 1
     local out = run(s, inp, 0.1)
-    T.near(out.cmd[UPR], -2.0, 1e-9, "flight mode at 150 kt, yawing right 1 deg/s: the upper rudder 2 degrees left")
-    T.near(out.cmd[LWR], -2.0, 1e-9, "the lower the same")
+    T.near(out.cmd[UPR], -2.5, 1e-9, "flight mode at 150 kt, yawing right 1 deg/s: the upper rudder 2.5 degrees left")
+    T.near(out.cmd[LWR], -2.5, 1e-9, "the lower the same")
     inp.r = 5
     out = run(s, inp, 0.1)
     T.equal(out.cmd[UPR], -4, "5 deg/s: within the authority, 4 degrees")
@@ -187,7 +191,7 @@ do
     T.near(out.cmd[UPR], -Y.gain(Y.K_NO_ADC_KT), 1e-9, "no ADC: the gain at 250 kt (estimate)")
     inp.adc, inp.air = 2, false
     out = run(s, inp, 2.5)
-    T.check(out.mode[UPR] == Y.FADE_OUT and math.abs(out.cmd[UPR] + 1.0) < 0.05, "landed: the fade-out, half the command after 2.5 s")
+    T.check(out.mode[UPR] == Y.FADE_OUT and math.abs(out.cmd[UPR] / -Y.gain(150) - 0.5) < 0.03, "landed: the fade-out, half the command after 2.5 s")
     out = run(s, inp, 3)
     T.check(out.mode[UPR] == Y.GROUND and out.cmd[UPR] == 0, "the ground operation: no command")
     inp.fault[LWR] = true
@@ -238,8 +242,8 @@ do
     T.near(out.cmd[LWR], 0.69 * 2.5, 1e-9, "the lower the same")
     inp.alpha = 6
     out = run(s, inp, 0.1)
-    T.near(out.cmd[UPR], 0.69 * 2.5 + 2 * 2.5 * math.sin(math.rad(6)), 1e-9,
-        "at 6 degrees of AOA the damping adds its own: the sideslip rate's -p sin(alpha), 2.2 degrees")
+    T.near(out.cmd[UPR], 0.69 * 2.5 + 2.5 * 2.5 * math.sin(math.rad(6)), 1e-9,
+        "at 6 degrees of AOA the damping adds its own: the sideslip rate's -p sin(alpha), 2.4 degrees")
     inp.alpha, inp.p = 0, -10
     out = run(s, inp, 0.1)
     T.equal(out.cmd[UPR], -4, "rolling left 10 degrees a second: summed before the authority, 4 degrees left")

@@ -481,4 +481,112 @@ function M.stab_thrust(moment, q, kt)
     return -math.max(-M.TM_MAX, math.min(M.TM_MAX, d)) * fade
 end
 
+-- (2026-12-05, GAP N19-AERO-05; notes/AERO.md §3.33, 補正) The yaw moment
+-- of the roll rate and of the yaw rate, brought to the 747-100's: the bare
+-- dutch roll (both yaw dampers off) of the custom acf was 1.7 to 4.7 times
+-- as damped as the 747-100's coefficients give on the same airplane.
+--
+-- The 747-100's: NASA_HQ p.240 (table IX-8, the body-axis derivatives of
+-- eight flight conditions) made coefficients with its inertias (p.218), on
+-- 5,500 ft2 and 195.68 ft; -100 values, the starting point of an estimate
+-- for the -400. X-Plane's: its own yaw moment fitted on the roll rate, the
+-- yaw rate, the sideslip and the surfaces in five records with the yaw
+-- dampers and the A/P off (tests/flight/measure/aero_dr_*.json, 2026-12-04;
+-- tests/flight/tools/latdir_fit.lua).
+--
+-- Cn_p, the yaw moment of the roll rate (a radian of p b / 2V): both fall
+-- with the lift at the same rate, the 747-100's eight conditions along
+-- -CL/8 plus 0.00 to 0.04 (0.09 at M.9), X-Plane's five along -CL/8 plus
+-- 0.12 to 0.16. X-Plane's is the more positive by a constant: 0.17 with the
+-- flaps at 30 (both speeds: 0.166 at 142 kt, 0.169 at 175 kt), 0.11 with
+-- them up (0.112 at M.42, 0.125 at M.72, 0.084 at M.86: its two input
+-- directions differ by 0.02 to 0.04, so one value). The flaps-30 condition
+-- of the 747-100 (FC1) is at CL 1.77 and X-Plane's records at 1.38 and
+-- 0.99: FC1's -0.230 is taken along -CL/8 to the lift flown (an estimate;
+-- taken as it is the difference would be 0.214 and 0.265, larger at the
+-- higher speed). Between the flaps up and 30 by the trailing edge angle
+-- (an estimate: the 747-100 has no takeoff flap condition).
+--
+-- Cn_r, the yaw moment of the yaw rate: X-Plane's is -0.34 to -0.39 at all
+-- five, the 747-100's -0.348 with the flaps down and -0.20 to -0.27 with
+-- them up: 0.03 less damping with the flaps at 30, 0.13 with them up to
+-- M.72 and 0.08 at M.86 (the records' 0.015 and 0.043; 0.144, 0.132, 0.077;
+-- estimates between and beyond).
+--
+-- The acf cannot give them: X-Plane makes both from the wing's and the
+-- fin's elements, and the fin narrowed to 0.60 of its side force (tried
+-- 2026-12-05 with the rudders' chord ratios and stretched airfoils) cost 4
+-- to 6 kt of the static minimum control speed on the weaker side and left
+-- the damping at 1.4 to 2.8 times (notes/AERO.md §3.33). So the difference
+-- is added as a yaw moment through X-Plane's own rudders: degrees of both
+-- (X-Plane's sign, the nose right plus) =
+--   (RR_DCNP P + RR_DCNR R) (RR_B / 2 V) / RR_CNDR
+-- with X-Plane's body roll and yaw rates P and R (degrees a second, right
+-- plus), the true airspeed V (m/s) and RR_CNDR the yaw moment coefficient a
+-- radian of this acf's two rudders together at small angles (the same five
+-- records: 0.136 to 0.150; X-Plane's own figure, to turn a moment into its
+-- rudder angle, not the airplane's: the 747-100's is 0.092 to 0.126). The
+-- rudders' roll moment and side force come with it (the roll damping 3 to
+-- 7 % less, measured: the 747-100's is less than X-Plane's too). Measured
+-- too, 2026-12-05: with the roll rate's adverse yaw the 747-100's on
+-- X-Plane's dihedral effect (1.6 times the 747-100's), the roll through 60
+-- degrees of bank takes 18 to 25 % longer with the flaps at 30 and 1 to
+-- 11 % at M.86 (yaw dampers on; notes/AERO.md §3.33). In the air only
+-- (`air`, 0 on the ground to 1: the glue's blend of 2 s): the ground run and
+-- the minimum control speed on the ground stay as they are. In steady
+-- flight on a straight line the rates are 0 and nothing is added: the
+-- static minimum control speed in the air stays too. Within RR_MAX degrees;
+-- the glue moves it RR_RATE degrees a second at most (guards: a roll rate
+-- of 10 degrees a second on the approach asks 4.4 degrees). The hydraulics'
+-- control mapping adds it to X-Plane's rudder angles (B747.19.xt.
+-- hydraulicsmodel.lua) and holds the sum to the rudders' 32 degrees; the 3D
+-- rudders and EICAS keep the surfaces' own positions.
+-- Estimates (推定): the tables' values between and beyond the five
+-- conditions, the lift's term for FC1, the limits.
+M.RR_B = 195.68 * 0.3048
+M.RR_CNDR = 0.145
+M.RR_FLAP = 30
+M.RR_DCNP = {-0.11, -0.17}                -- the flaps up, the flaps at RR_FLAP
+M.RR_DCNR_UP = {{0.72, 0.13}, {0.86, 0.08}}   -- the flaps up, by Mach
+M.RR_DCNR_DN = 0.03                       -- the flaps at RR_FLAP
+M.RR_V_MIN = 50
+M.RR_MAX = 8
+M.RR_RATE = 30
+
+-- the flaps' share (0 up .. 1 at RR_FLAP degrees of trailing edge)
+local function rr_flap(te)
+    if not te or te <= 0 then return 0 end
+    return math.min(1, te / M.RR_FLAP)
+end
+
+-- what is added to X-Plane's Cn_p and Cn_r (a radian) at a trailing edge
+-- angle (degrees) and a Mach
+function M.rud_rate_coeff(te, mach)
+    local f = rr_flap(te)
+    local a, b = M.RR_DCNR_UP[1], M.RR_DCNR_UP[2]
+    local up
+    if not mach or mach <= a[1] then up = a[2]
+    elseif mach >= b[1] then up = b[2]
+    else up = a[2] + (b[2] - a[2]) * (mach - a[1]) / (b[1] - a[1]) end
+    return M.RR_DCNP[1] + (M.RR_DCNP[2] - M.RR_DCNP[1]) * f, up + (M.RR_DCNR_DN - up) * f
+end
+
+-- the degrees of X-Plane's rudders (the nose right plus) for the body roll
+-- rate p and yaw rate r (degrees a second, right plus), the true airspeed
+-- (m/s), the flaps' trailing edge angle (degrees), the Mach and `air` (0 on
+-- the ground .. 1 in the air)
+function M.rud_rate(p, r, tas, te, mach, air)
+    if not p or not r or not tas or not air or air <= 0 then return 0 end
+    local dcnp, dcnr = M.rud_rate_coeff(te, mach)
+    local d = (dcnp * p + dcnr * r) * M.RR_B / (2 * math.max(tas, M.RR_V_MIN)) / M.RR_CNDR
+    return math.max(-M.RR_MAX, math.min(M.RR_MAX, d)) * math.min(1, air)
+end
+
+-- the angle moved toward `want` over dt seconds, RR_RATE degrees a second
+-- at most
+function M.rud_rate_slew(now, want, dt)
+    local step = M.RR_RATE * math.max(0, dt or 0)
+    return (now or 0) + math.max(-step, math.min(step, want - (now or 0)))
+end
+
 return M

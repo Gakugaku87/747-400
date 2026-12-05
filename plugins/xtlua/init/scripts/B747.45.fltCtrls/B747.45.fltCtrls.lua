@@ -222,6 +222,12 @@ B747DR_srm_fail_stab_runaway    = deferred_dataref("laminar/B747/flt_ctrls/fail/
 -- hydraulics' control mapping adds it to X-Plane's stabilizer; notes/AERO.md
 -- §3.23)
 B747DR_ac_stab_corr             = deferred_dataref("laminar/B747/flt_ctrls/stab_corr_deg", "number")
+-- (2026-12-05, GAP N19-AERO-05) what the yaw moment of X-Plane's roll and
+-- yaw rates differs from the 747-100's, as degrees of X-Plane's two rudders
+-- (the nose right plus; 補正: B747.45.xt.aero_corr.lua writes it, the
+-- hydraulics' control mapping adds it to X-Plane's rudder angles, not to the
+-- surfaces' positions the 3D and EICAS show; notes/AERO.md §3.33)
+B747DR_ac_rud_corr              = deferred_dataref("laminar/B747/flt_ctrls/rud_corr_deg", "number")
 -- (2026-11-20, N19-WARN-02) CONFIG GEAR's cause a closed thrust lever only
 -- (1): its siren and master WARNING lights stop on a master reset (FCOM
 -- p.1556); with the flaps a cause it is not resettable

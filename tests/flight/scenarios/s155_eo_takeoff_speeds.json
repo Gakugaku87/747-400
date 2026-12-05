@@ -1,6 +1,6 @@
 {
   "name": "s155_eo_takeoff_speeds",
-  "description": "6-1/6-2 段 9h3b（離陸の E/O の速さ）の X-Plane での確認。s141 と同じ RJAA 34L のフラップ 20 の離陸（機体を読み直す）で、TAKEOFF REF の E/O ACCEL HT を 1,500 ft、VNAV は arm しない（AFDS は T/O のまま）。約 550 ft で FUEL CONTROL 2 を CUTOFF：AFDS の T/O の目標はそのときの速さを V2〜V2 + 10 に（ATA22 p.264）。VNAV を押すと FMC の目標は V2 + 10（FCOM p.1266）。E/O の加速高度（1,641 ft）で VREF 30 + 100 をフラップ 20 の placard の 5 kt 下で頭打ち、CLB のページの題は LIM SPD CLB。フラップ UP で VREF 30 + 100、題は ACT VREF + 100 CLB（FCOM p.1265）、VREF + 98 で CON。Lua の誤りも確かめる",
+  "description": "6-1/6-2 段 9h3b（離陸の E/O の速さ）の X-Plane での確認。s141 と同じ RJAA 34L のフラップ 20 の離陸（機体を読み直す）で、TAKEOFF REF の E/O ACCEL HT を 1,500 ft、VNAV は arm しない（AFDS は T/O のまま）。約 550 ft で FUEL CONTROL 2 を CUTOFF：AFDS の T/O の目標はそのときの速さを V2〜V2 + 10 に（ATA22 p.264）。VNAV を押すと FMC の目標は V2 + 10（FCOM p.1266）。E/O の加速高度（1,641 ft）で VREF 30 + 100 をフラップ 20 の placard の 5 kt 下で頭打ち、CLB のページの題は LIM SPD CLB。フラップ UP で VREF 30 + 100、題は ACT VREF + 100 CLB（FCOM p.1265）、VREF + 98 で CON。Lua の誤りも確かめる（2026-12-05、GAP N19-AERO-05）エンジンを止めた直後から、パイロットの方向舵（`tests/flight/fwl/B747_rudder_trim.lua`：ペダルで操縦輪をほぼ中立にし、トリムで踏力を抜く。FCTM p.114 (3.26)、p.133 (4.11)、p.251 (7.3)）を足した。方向舵なしでは、横滑りのロールを抑えるのに A/P の操縦輪（1 チャンネルの限界 25°）の半分から大半を使うため（2026-12-04 までの記録：片発の離陸と加速で限界の 0.6〜1.0 倍、ドリフトダウンで 0.5 倍）。このシナリオが確かめるのは FMC・AFDS・A/T の片発の論理で、方向舵なしで飛べることではない。",
   "reload": true,
   "flight": {
     "runway_start": { "airport_id": "RJAA", "runway": "34L" },
@@ -77,6 +77,7 @@
     { "do": "snapshot", "note": "T/O の目標", "drefs": [ "laminar/B747/autopilot/pitch_target", "laminar/B747/gauges/indicators/airspeed_kts_pilot", "laminar/B747/airspeed/V2", "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "laminar/B747/autopilot/FMA/active_pitch_mode" ] },
     { "do": "check", "note": "T/O の目標は V2 + 10〜V2 + 25（FCOM p.666）", "dref": "laminar/B747/autopilot/pitch_target", "op": "between", "value": [9.5, 25.5], "rel": "v2" },
     { "do": "switch", "note": "FUEL CONTROL 2 CUTOFF", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[1]", "value": 0, "cmd": "laminar/B747/fuel/fuel_control_2/toggle_switch" },
+    { "do": "cmd", "note": "パイロットの方向舵（FCTM p.251 (7.3)、p.114 (3.26)、p.133 (4.11)。`tests/flight/fwl/B747_rudder_trim.lua`：推力の左右差に見合うペダルを推力の変化と同じ速さで入れ、操縦輪を中立の近くに合わせ、トリムで踏力を抜く。終わりまで続ける）", "name": "FlyWithLua/B747_rudder_trim/start" },
     { "do": "wait", "note": "エンジン 2 の inop", "dref": "laminar/B747/engines/inop[1]", "op": "==", "value": 1, "timeout": 30 },
     { "do": "sleep", "seconds": 1 },
     { "do": "snapshot", "note": "故障の後の T/O の目標", "drefs": [ "laminar/B747/autopilot/pitch_target", "laminar/B747/airspeed/Vminm", "laminar/B747/gauges/indicators/airspeed_kts_pilot", "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "sim/flightmodel/position/vh_ind_fpm", "laminar/B747/autopilot/FMA/active_pitch_mode" ] },
@@ -92,6 +93,9 @@
     { "do": "check", "note": "FMC の目標は V2 + 10、または加速高度を越えていれば VREF + 100 をフラップ 20 の placard の 5 kt 下で頭打ち（FCOM p.1266。2026-11-13 の 1 回目は B1 の見張りの 6 秒で越えて 225 kt）", "dref": "laminar/B747/fms/vnav/cas", "op": "between", "value": [9.5, 75], "rel": "v2" },
     { "do": "cdu", "note": "VNAV（CLB のページ）", "keys": ["VNAV"] },
     { "do": "wait", "note": "E/O の加速高度（標高 141 + 1,500 ft）の上", "dref": "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "op": ">", "value": 1700, "timeout": 120 },
+    { "do": "snapshot", "note": "方向舵のトリムと操縦輪", "drefs": [ "sim/cockpit2/controls/rudder_trim", "sim/cockpit2/controls/yoke_heading_ratio", "laminar/B747/flt_ctrls/custom_roll_ratio", "sim/flightmodel/position/beta", "sim/flightmodel/position/phi", "B747/test/rudder_trim_time", "B747/test/rudder_trim_level", "B747/test/rudder_trim_wheel_max" ] },
+    { "do": "check", "note": "ラダートリムが実際に動いた（右へ）", "dref": "sim/cockpit2/controls/rudder_trim", "op": ">", "value": 0.02 },
+    { "do": "check", "note": "方向舵で操縦輪が中立の近く（±0.06）に落ち着いた", "dref": "B747/test/rudder_trim_level", "op": "==", "value": 1, "level": "warn" },
     { "do": "sleep", "seconds": 2 },
     { "do": "remember", "dref": "laminar/B747/airspeed/Vmax", "as": "vmax20" },
     { "do": "snapshot", "note": "E/O の加速高度の後", "drefs": [ "laminar/B747/fms/vnav/cas", "laminar/B747/airspeed/Vmax", "laminar/B747/airspeed/Vf30", "laminar/B747/gauges/indicators/airspeed_kts_pilot", "laminar/B747/fms3/Line01_L", "laminar/B747/engines/ref_thr_limit_mode", "laminar/B747/autopilot/FMA/autothrottle_mode" ] },
@@ -116,6 +120,9 @@
     { "do": "sleep", "seconds": 10 },
     { "do": "snapshot", "note": "VREF + 100 の上昇", "drefs": [ "laminar/B747/fms/vnav/cas", "laminar/B747/gauges/indicators/airspeed_kts_pilot", "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "sim/flightmodel/position/vh_ind_fpm", "laminar/B747/engines/ref_thr_limit_mode", "laminar/B747/autopilot/FMA/autothrottle_mode", "laminar/B747/autopilot/FMA/active_pitch_mode", "laminar/B747/fms3/Line01_L" ] },
     { "do": "check", "note": "速さは VREF + 100 の近く", "dref": "laminar/B747/gauges/indicators/airspeed_kts_pilot", "op": "between", "value": [90, 110], "rel": "vref" },
+    { "do": "snapshot", "note": "方向舵のトリムと操縦輪（終わり）", "drefs": [ "sim/cockpit2/controls/rudder_trim", "sim/cockpit2/controls/yoke_heading_ratio", "laminar/B747/flt_ctrls/custom_roll_ratio", "sim/flightmodel/position/beta", "sim/flightmodel/position/phi", "B747/test/rudder_trim_time", "B747/test/rudder_trim_level", "B747/test/rudder_trim_wheel_max" ] },
+    { "do": "check", "note": "操縦輪が落ち着いた後は ±0.15 の内（A/P の 1 チャンネルの限界 0.278 の半分ほど。推定の幅。A/P が 8° より大きいバンクを指令している間は数えない）", "dref": "B747/test/rudder_trim_wheel_max", "op": "<=", "value": 0.15, "level": "warn" },
+    { "do": "cmd", "note": "方向舵の操作を終える（トリムとペダルはそのまま）", "name": "FlyWithLua/B747_rudder_trim/stop" },
     { "do": "record_stop" }
   ]
 }

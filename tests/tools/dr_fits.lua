@@ -5,6 +5,15 @@
 -- (9 marks) the window is the rudder and the wheel doublet together (from
 -- the rudder doublet's mark to "A/P に戻す"), else the rudder's alone;
 -- MODE=rudder takes the rudder's alone in either.
+-- MODE=moments (the recorder's v15): the same windows through
+-- tests/flight/tools/latdir_fit.lua, the fit on X-Plane's aerodynamic
+-- moments and side force with the surfaces as the flight model has them,
+-- turned into the same primed derivatives in X-Plane's signs with
+-- X-Plane's inertia (dr_compare_100.lua turns them back with the same).
+-- With the recorder's v15 every mode also writes an entry's ix and iz, the
+-- inertia a unit of mass that latdir_fit.lua measures on the windows (the
+-- mean of the windows; dr_compare_100.lua takes them in place of
+-- acf_J*_unitmass, which X-Plane does not fly with).
 -- Usage (from the working tree's top):
 --   luajit tests/tools/dr_fits.lua [out.lua] [run directory ...]
 --   luajit tests/tools/dr_compare_100.lua out.lua
@@ -23,6 +32,51 @@ local function sh(cmd)
     local s = p:read("*a")
     p:close()
     return s
+end
+-- MODE=moments: latdir_fit.lua's coefficients (body axes, the usual signs)
+-- as yd_design.lua's fit would give them (dr_compare_100.lua's reference
+-- and inertia: acf_Jzz_unitmass for roll, acf_Jyy_unitmass for yaw, no Ixz)
+local S, B, G = 5500 * 0.09290304, 195.68 * 0.3048, 9.80665
+local UNIT = {Ix = 96.826584, Iz = 277.93088}
+local function isa_rho(h_ft)
+    local h = h_ft * 0.3048
+    local T, p
+    if h <= 11000 then T = 288.15 - 0.0065 * h; p = 101325 * (T / 288.15) ^ 5.25588
+    else T = 216.65; p = 22632.06 * math.exp(-G * (h - 11000) / (287.053 * T)) end
+    return p / (287.053 * T)
+end
+-- X-Plane's inertia is not acf_J*_unitmass times the mass: the fuel and the
+-- payload count at their places (2026-12-04, 256 t with 73 t of fuel in the
+-- four main tanks: 101.7 and 234.1 m2 a unit of mass, not 96.8 and 277.9).
+-- latdir_fit.lua's inertia=1 measures it on the window (the total moments
+-- on the angular accelerations); taken when it is a sane number
+local function sane(v, ref) return v and v > 0.5 * ref and v < 2 * ref end
+-- SURF=1: the rudder from the surfaces' positions (latdir_fit.lua's surf=1):
+-- the roll and yaw rates' correction through X-Plane's rudders (2026-12-05,
+-- notes/AERO.md §3.33) is then in Cn_p and Cn_r, the airplane as it flies
+local SURF = os.getenv("SURF") == "1" and " surf=1" or ""
+local function moment_fit(run, t0, t1)
+    local txt = sh(("luajit tests/flight/tools/latdir_fit.lua %s/session.csv %s %s coef=1 inertia=1%s"):format(run, t0, t1, SURF))
+    local tbl = txt:match("(return {.-})")
+    if not tbl then return nil, txt end
+    local c = assert(loadstring(tbl))()
+    if not (sane(c.ix, UNIT.Ix) and sane(c.iz, UNIT.Iz)) then c.ix, c.iz = nil, nil end
+    return c
+end
+local function from_moments(run, t0, t1, h, m)
+    local c, txt = moment_fit(run, t0, t1)
+    assert(c, "no moment fit in " .. run .. " " .. t0 .. ": " .. tostring(txt))
+    local V = c.V
+    local q = 0.5 * isa_rho(h) * V * V
+    local kb, kr = q * S * B, q * S * B * B / (2 * V)
+    local Ix, Iz = (c.ix or UNIT.Ix) * m, (c.iz or UNIT.Iz) * m
+    local ky = q * S * B / (2 * m * V * V)
+    local a = math.rad(c.alpha)
+    return {ix = c.ix, iz = c.iz,
+        V = V, bb = c.Cyb * q * S / (m * V), bp = -(math.sin(a) + c.Cyp * ky), br = math.cos(a) - c.Cyr * ky,
+        bphi = -G * math.cos(a) / V, bd = c.Cydr * q * S / (m * V),
+        lb = -c.Clb * kb / Ix, lp = c.Clp * kr / Ix, lr = c.Clr * kr / Ix, ld = -c.Cldr * kb / Ix,
+        nb = -c.Cnb * kb / Iz, np = c.Cnp * kr / Iz, nr = c.Cnr * kr / Iz, nd = -c.Cndr * kb / Iz}
 end
 local runs = {}
 for i = 2, #arg do runs[#runs + 1] = arg[i] end
@@ -60,9 +114,18 @@ for _, run in ipairs(runs) do
         wins = {{3, 4}, {6, 7}}
     end
     local entry = {name = COND[key].name, h = h, m = m, fc = COND[key].fc, runs = {}}
+    local v15 = assert(io.open(run .. "/session.csv", "rb")):read("*l"):find(",l_total,", 1, true)
+    local ixs, izs, ni = 0, 0, 0
     for _, w in ipairs(wins) do
         local t0, t1 = marks[w[1]], marks[w[2]]
-        if t0 and t1 then
+        if t0 and t1 and os.getenv("MODE") == "moments" then
+            local r = from_moments(run, t0, t1, h, m)
+            entry.runs[#entry.runs + 1] = r
+            if r.ix then ixs, izs, ni = ixs + r.ix, izs + r.iz, ni + 1 end
+        elseif t0 and t1 then
+            -- the inertia of the window, when the record has the moments
+            local c = v15 and moment_fit(run, t0, t1)
+            if c and c.ix then ixs, izs, ni = ixs + c.ix, izs + c.iz, ni + 1 end
             local txt = sh(("luajit tests/tools/yd_design.lua %s/session.csv %s %s 0"):format(run, t0, t1))
             local tbl = txt:match("(return {.-})")
             assert(tbl, "no fit in " .. run .. " " .. t0)
@@ -72,17 +135,20 @@ for _, run in ipairs(runs) do
                 la = f.la, na = f.na}
         end
     end
+    if ni > 0 then entry.ix, entry.iz = ixs / ni, izs / ni end
     result[#result + 1] = entry
-    io.stderr:write(("%s: %d fits\n"):format(run, #entry.runs))
+    io.stderr:write(("%s: %d fits%s\n"):format(run, #entry.runs,
+        entry.ix and (", inertia a unit of mass %.1f (roll) %.1f (yaw) m2"):format(entry.ix, entry.iz) or ""))
 end
 
 local f = assert(io.open(out, "wb"))
 f:write("-- written by tests/tools/dr_fits.lua\nreturn {\n")
 for _, e in ipairs(result) do
-    f:write(("  {name = %q, h = %.1f, m = %.1f, fc = {%s}, runs = {\n"):format(e.name, e.h, e.m, table.concat(e.fc, ", ")))
+    f:write(("  {name = %q, h = %.1f, m = %.1f, fc = {%s},%s runs = {\n"):format(e.name, e.h, e.m, table.concat(e.fc, ", "),
+        e.ix and (" ix = %.3f, iz = %.3f,"):format(e.ix, e.iz) or ""))
     for _, r in ipairs(e.runs) do
         local t = {}
-        for _, k in ipairs({"V", "bb", "bp", "br", "bphi", "lb", "lp", "lr", "la", "ld", "nb", "np", "nr", "na", "nd"}) do
+        for _, k in ipairs({"V", "bb", "bp", "br", "bphi", "bd", "lb", "lp", "lr", "la", "ld", "nb", "np", "nr", "na", "nd"}) do
             t[#t + 1] = ("%s = %.4f"):format(k, r[k] or 0)
         end
         f:write("    {" .. table.concat(t, ", ") .. "},\n")

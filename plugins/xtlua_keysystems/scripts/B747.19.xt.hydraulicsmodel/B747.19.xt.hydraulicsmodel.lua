@@ -423,6 +423,15 @@ function flight_start()
 
       B747DR_controlOverrides = '{"minin":-32,"maxin":32,"minout":-32,"maxout":32,"scale":1.0,"srcDref":"laminar/B747/flt_ctrls/rudder_lwr_pos","dstDref":"sim/flightmodel/controls/vstab2_rud1def"}';
       B747DR_controlOverrides = '{"minin":-32,"maxin":32,"minout":-32,"maxout":32,"scale":1.0,"srcDref":"laminar/B747/flt_ctrls/rudder_upr_pos","dstDref":"sim/flightmodel/controls/vstab2_rud2def"}';
+      --(2026-12-05, GAP N19-AERO-05) what the yaw moment of X-Plane's roll
+      --and yaw rates differs from the 747-100's (補正: the fltCtrls module's
+      --aero_corr, B747.45.aero_corr_model.lua's rud_rate; notes/AERO.md §3.33),
+      --degrees of rudder (the nose right plus) added to both rudders' angles
+      --in X-Plane. The surfaces' positions above, which the 3D rudders and
+      --EICAS show, stay the hydraulics'. XTLua holds the sum of the two rows
+      --to this row's output range: the rudders' 32 degrees
+      B747DR_controlOverrides = '{"minin":-32,"maxin":32,"minout":-32,"maxout":32,"scale":1.0,"srcDref":"laminar/B747/flt_ctrls/rud_corr_deg","dstDref":"sim/flightmodel/controls/vstab2_rud1def"}';
+      B747DR_controlOverrides = '{"minin":-32,"maxin":32,"minout":-32,"maxout":32,"scale":1.0,"srcDref":"laminar/B747/flt_ctrls/rud_corr_deg","dstDref":"sim/flightmodel/controls/vstab2_rud2def"}';
     
       --elevators
 

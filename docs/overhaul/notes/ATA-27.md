@@ -573,6 +573,8 @@ STAB TRIM UNSCHD = (autotrim/speed trim/default mode で有効な指令なしに
 - 試験：新しい `tests/hyd/stab_rows_test.lua`（23 件：トリムだけの 0・3・15 units、補正との和 17 通り、両端。前の作りでは 9 units・−5° などが落ちる）。
 - X-Plane（カスタム acf、2026-11-24）：飛行の記録（v14 の `stab_deg`）では、X-Plane の安定板はどの回でも「3 − units ＋ `stab_corr_deg`」と同じ（例：4.49 units・補正 −2.68° で −4.18°）。切られていた所は、地上で fltCtrls のモジュールを止め（`laminar/B747/debug/fltctrls` 1）、トリムと補正を Web API で書いて確かめた：12 units・−8° で −17.0°、13.5 units・−5° で −15.5°、15 units・−10° で −22.0°、9 units・−6° で −12.0°、0 units・+16° で +19.0°（前の作りでは −10・−10.5・−12・−10・+10° で切られる）。
 
+- 2026-12-05（GAP N19-AERO-05、notes/AERO.md §3.33）：方向舵にも同じ形の 2 行目を足した（空力の補正 `laminar/B747/flt_ctrls/rud_corr_deg` を、X-Plane の `sim/flightmodel/controls/vstab2_rud1def`・`vstab2_rud2def` へ。1 行目は前からの舵面の位置 `rudder_lwr_pos`・`rudder_upr_pos`）。範囲は 1 行目と同じ ±32° で、和はそこで切られる。舵面の位置の dataref（3D の方向舵と EICAS が読む）には書かない。試験：新しい `tests/hyd/rud_rows_test.lua`（74 件）。X-Plane の記録（v15 の `xrud_lwr`・`xrud_upr`）では、X-Plane の方向舵は「舵面の位置＋補正」と同じ（模型との差の rms 0.03°）。
+
 ## 28. 空中開始の安定板の式を、2026-11-24 の縦の空力の補正に合わせ直す（2026-11-24）
 
 - きっかけ：2026-11-24 に、推力の縦揺れの補正を約 4 分の 1 に（notes/AERO.md §3.27）、吹き下ろしの補正を M.58 までは迎角 1° に 0.36°（前は 0.50°）に（§3.28）した。どちらも機首上げの補正が小さくなるので、遅いほど要る安定板が機首上げの側に動く。§23 の式（2.18 + 3.476 × 揚力係数、M.75〜.82 で +0.6）は前の補正の釣り合いから作ったもの。11-20 の縦の空力の変更のときは、この式を見直さずに s58・s99・s292 を落とした。

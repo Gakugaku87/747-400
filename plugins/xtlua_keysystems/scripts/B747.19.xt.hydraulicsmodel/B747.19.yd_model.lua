@@ -41,8 +41,19 @@ M.AUTH_FULL, M.AUTH_VAR, M.AUTH_LOW = 4.0, 2.5, 1.0
 -- the custom acf's dutch roll (tests/tools/yd_design.lua on s125 and s126,
 -- the yaw dampers OFF: damping 0.05 at 150 kt with the flaps at 30, 0.21
 -- at 250 kt clean) for a damping ratio of about 0.4 (an estimate)
-M.K_REF, M.K_REF_KT = 2.0, 150
-M.K_MIN, M.K_MAX = 0.2, 3.0
+-- (2026-12-05, GAP N19-AERO-05) 1.25 times that fit's 2.0 and 3.0: the yaw
+-- moment of the roll and yaw rates is the 747-100's now (the fltCtrls
+-- module's correction through X-Plane's rudders: B747.45.aero_corr_model.
+-- lua's rud_rate, notes/AERO.md §3.33) and the bare dutch roll about half
+-- as damped as it was (0.44 to 0.55 of it at the five conditions measured);
+-- the yaw dampers ON are to stay where they were on the approach and near
+-- the 747-100's SAS on at altitude (NASA_HQ
+-- p.243, table IX-11: 0.234 at M.70, 0.265 at M.80; -100 values, an
+-- estimate for the -400). Measured at FL350 and M.84 with the correction:
+-- the yaw dampers off 0.09, on 0.39 with 1.6 times (tried first); 1.25
+-- times along that line for about 0.32: notes/ATA-22.md §40
+M.K_REF, M.K_REF_KT = 2.5, 150
+M.K_MIN, M.K_MAX = 0.2, 3.75
 M.K_NO_ADC_KT = 250     -- without an ADC: the gain at this CAS, the ground speed for the true airspeed (an estimate)
 -- the turn coordination (GAP N19-AFDS-03): the YDM's turn coordination
 -- block takes the roll angle (ATA22 p.87), no gain given. The 747-100's
