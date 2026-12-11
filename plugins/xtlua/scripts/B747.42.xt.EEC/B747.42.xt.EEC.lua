@@ -881,24 +881,36 @@ end
 
 -- the A/T's servo on the levers (the FMC's step 9f2; ATA34_2 p.648):
 -- at its command, which moves at the servo's rate; the hand's input
--- (the hardware's axis or the 3D levers', moved more than 0.01 since)
--- over it while it moves and AT_OVR_S after, then back to the command at
--- the servo's 10 degrees a second (estimates: other modes than FLCH's
--- THR go back to the command when the hand lets go)
+-- (the hardware's axis or the 3D levers') over it once it has moved
+-- AT_OVR_START from where it was when the servo last had the levers, while
+-- it goes on moving (AT_OVR_MOVE within AT_OVR_S) and AT_OVR_S after, then
+-- back to the command at the servo's 10 degrees a second (FCOM p.666
+-- (4.20.8): moved by hand without disconnecting, repositioned when let go;
+-- ATA34_2 p.648: other modes than FLCH's THR back to the servo's position
+-- when no manual override input is present).
+-- (2026-12-11) Before, any change of 0.01 took the levers to the hand's
+-- input for a second: a hardware throttle's jitter at rest (the user's
+-- second PC has a CH Throttle Quadrant) would take the levers there and back
+-- each time. Estimates: the sources give no thresholds
 B747DR_at_servo = find_dataref("laminar/B747/autothrottle/servo")
 B747DR_at_lever_cmd = find_dataref("laminar/B747/autothrottle/lever_cmd")
-local AT_OVR_S = 1
+local AT_OVR_S, AT_OVR_START, AT_OVR_MOVE = 1, 0.05, 0.02
 local atOvrUntil = {[0] = 0, 0, 0, 0}
+local atOvrOn = {[0] = false, false, false, false}
 local atServoWas = false
 function at_servo_levers()
 	for i = 0, 3 do
 		local u = getUserThrottleTarget(i)
-		if not atServoWas then lastUserThrottleTargets[i] = u end
-		if math.abs(lastUserThrottleTargets[i] - u) >= 0.01 then
-			lastUserThrottleTargets[i] = u
+		if not atServoWas then lastUserThrottleTargets[i], atOvrOn[i] = u, false end
+		if math.abs(lastUserThrottleTargets[i] - u) >= (atOvrOn[i] and AT_OVR_MOVE or AT_OVR_START) then
+			lastUserThrottleTargets[i], atOvrOn[i] = u, true
 			atOvrUntil[i] = simDRTime + AT_OVR_S
 		end
-		if simDRTime < atOvrUntil[i] then
+		if atOvrOn[i] and simDRTime >= atOvrUntil[i] then
+			-- let go: the servo has the levers again, from the input there
+			lastUserThrottleTargets[i], atOvrOn[i] = u, false
+		end
+		if atOvrOn[i] then
 			B747DR_throttle[i] = B747_interpolate_value(B747DR_throttle[i], u, 0, 1.00, 1)
 		else
 			B747DR_throttle[i] = B747_interpolate_value(B747DR_throttle[i], B747DR_at_lever_cmd, 0, 1.00, 5)

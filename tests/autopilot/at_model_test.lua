@@ -219,7 +219,23 @@ A.servo(s11, sv{lever = 0.5})
 T.check(s11.servo and math.abs(s11.cmd - 0.5) < 1e-9, "SPD on target: the servo excited, the command where the levers are")
 A.servo(s11, sv{ias = 240})
 local up = s11.cmd - 0.5
-T.near(up, A.K_SPD * 10, 1e-9, "10 kt slow: up at K_SPD a kt")
+-- (2026-12-11) the flaps extended (sv's flaps_up nil), the target reached
+-- before: SPD_UP_FLAPS times (FCTM p.43: up rapidly under the command speed)
+T.near(up, A.K_SPD * A.SPD_UP_FLAPS * 10, 1e-9, "10 kt slow, the flaps extended, the target reached before: up at SPD_UP_FLAPS times K_SPD a kt")
+local s11u = A.new()
+A.update(s11u, inp{pitch = "VS", spd = true})
+A.servo(s11u, sv{flaps_up = true, lever = 0.5})
+A.servo(s11u, sv{flaps_up = true, ias = 240})
+T.near(s11u.cmd - 0.5, A.K_SPD * 10, 1e-9, "10 kt slow, flaps up: up at K_SPD a kt")
+local s11v = A.new()
+A.update(s11v, inp{pitch = "VS", spd = true})
+A.servo(s11v, sv{lever = 0.5})
+A.servo(s11v, sv{lever = 0.5, target = 260})
+T.near(s11v.cmd - 0.5, A.K_SPD * 10, 1e-9, "the flaps extended, the target 10 kt higher: up at K_SPD a kt until the speed reaches it (no overshoot)")
+local v0 = s11v.cmd
+A.servo(s11v, sv{ias = 260, target = 260})
+A.servo(s11v, sv{ias = 256, target = 260})
+T.near(s11v.cmd - v0, A.K_SPD * A.SPD_UP_FLAPS * 4, 1e-9, "  reached, then 4 kt slow: up at SPD_UP_FLAPS times")
 local c0 = s11.cmd
 A.servo(s11, sv{ias = 254})
 T.near(s11.cmd - c0, -A.K_SPD * 4 * A.SPD_DOWN, 1e-9, "4 kt fast: down at half (FCTM p.43: the gusts)")
@@ -290,8 +306,8 @@ A.servo(s12b, sv{thrust = 1.3, thrust_ref = 0})
 T.near(s12b.cmd, 0.5, 1e-9, "THR REF without a reference: the levers held (before: down)")
 local s12c = A.new()
 A.update(s12c, inp{pitch = "VS", spd = true})
-A.servo(s12c, sv{lever = 0.5, thrust_ref = 0})
-A.servo(s12c, sv{ias = 240, thrust_ref = 0})
+A.servo(s12c, sv{flaps_up = true, lever = 0.5, thrust_ref = 0})
+A.servo(s12c, sv{flaps_up = true, ias = 240, thrust_ref = 0})
 T.near(s12c.cmd - 0.5, A.K_SPD * 10, 1e-9, "SPD 10 kt slow without a reference: up as with one (before: down)")
 -- THR: FLCH's V/S (125 s to the MCP altitude), climbing not less
 local s13 = A.new()
@@ -697,13 +713,23 @@ for n = 1, 400 do
     l_g, l_i = math.max(l_g, math.abs(pl.g.cmd - 0.45)), math.max(l_i, math.abs(pl.i.cmd - 0.45))
 end
 T.check(l_g < 0.25 * l_i, string.format("  the IAS 0.3 s behind the TAS: complemented %.4f, on the IAS %.4f", l_g, l_i))
--- flaps extended: the IAS law (FCTM p.43)
+-- flaps extended (2026-12-11; before, the IAS law): the error the IAS's
+-- (FCTM p.43: the gust protection), the damping the IAS's change from the
+-- inertial motion: in the 2 kt gust of 5 s the levers move under half of
+-- the IAS law's
 local pc = gust_pair{flaps_up = false}
+local c_g, c_i = 0, 0
 for n = 1, 400 do
     local t = n * DTG
     gust_step(pc, TAS0 + 2 * math.max(0, math.min(1, t - 2, 7 - t)), 0, DTG)
+    c_g, c_i = math.max(c_g, math.abs(pc.g.cmd - 0.45)), math.max(c_i, math.abs(pc.i.cmd - 0.45))
 end
-T.near(pc.g.cmd, pc.i.cmd, 1e-12, "flaps extended: the IAS law in the gust")
+T.check(c_g < 0.5 * c_i, string.format("flaps extended, a 2 kt gust of 5 s: the levers %.4f (the IAS law's %.4f)", c_g, c_i))
+-- and a lasting loss of 2 kt (the airplane unmoved): the levers up on the
+-- IAS's error
+local pc2 = gust_pair{flaps_up = false}
+for n = 1, 200 do gust_step(pc2, TAS0 - 2 * math.min(1, math.max(0, n * DTG - 2)), 0, DTG) end
+T.check(pc2.g.cmd > 0.45 + 0.01, string.format("flaps extended, the air 2 kt slower held: the levers up on the IAS (%.4f)", pc2.g.cmd))
 -- near the maximum speed's limit (FCTM p.301): the IAS law within
 -- LIMIT_MARGIN + GUST_FADE_KT of v_max
 local pd = gust_pair{v_max = 270 + A.LIMIT_MARGIN}
