@@ -2,11 +2,11 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-11 夜（Release `custom-2026.12.11` を作り、X-Plane で確かめた。GitHub の Release のページは利用者の返事待ち）。その前は 2026-12-11 昼（進入の A/T の暴れを直した：下の 2 つ目の項目）。その前は 2026-12-06 朝（PC のセッション「段1-3実装」：キットの `xp_restart.ps1` が X-Plane を WMI で起動するようにした）。
+最終更新：2026-12-11 夜（Release `custom-2026.12.11` を作り、X-Plane で確かめた。GitHub の Release のページは利用者が自分で出す）。その前は 2026-12-11 昼（進入の A/T の暴れを直した：下の 2 つ目の項目）。その前は 2026-12-06 朝（PC のセッション「段1-3実装」：キットの `xp_restart.ps1` が X-Plane を WMI で起動するようにした）。
 
 ## いまどこか
 
-- **Release `custom-2026.12.11`（2026-12-11 夕方〜夜、利用者の「作り直す」）**：進入の A/T の直し（下の項目）を入れた版。`custom` `c7ce212a`（overhaul `ef9e303d`）から `make_release.sh` で作った（注釈付きタグ、コミット `5e390bd8`。2,009 ファイル・779 MB）。前の版 `custom-2026.12.05` との違いは `B747.70.at_model.lua` と `B747.42.xt.EEC.lua` だけ。タグは push 済み。GitHub の Release のページは、利用者の返事待ち（内蔵ブラウザの GitHub のサインインが切れていた。題「747-400 custom 2026-12-11（飛行用）」、ノートはリポジトリの外の `D:\b747_review\release_check\notes_custom-2026.12.11.md`）。
+- **Release `custom-2026.12.11`（2026-12-11 夕方〜夜、利用者の「作り直す」）**：進入の A/T の直し（下の項目）を入れた版。`custom` `c7ce212a`（overhaul `ef9e303d`）から `make_release.sh` で作った（注釈付きタグ、コミット `5e390bd8`。2,009 ファイル・779 MB）。前の版 `custom-2026.12.05` との違いは `B747.70.at_model.lua` と `B747.42.xt.EEC.lua` だけ。タグは push 済み。GitHub の Release のページは、利用者が自分で出す（利用者の「自分で作るわ」。内蔵ブラウザの GitHub のサインインが切れていた。題「747-400 custom 2026-12-11（飛行用）」、ノートはリポジトリの外の `D:\b747_review\release_check\notes_custom-2026.12.11.md`）。
   - Google ドライブ用の zip（3D 一式入り）：リポジトリの外の `D:\b747_review\gdrive_pkg\747-400-custom-2026.12.11-with-assets.zip`（687 MB、2,130 ファイル）。タグの中身に、非公開の `747-400-assets` の origin/main の 3D 一式を重ねた。展開して元と一致。上げるのは利用者（こちらからは 10 MB までしか上げられない）。
   - 確かめ（リポジトリの外の `D:\b747_review\release_check\run_check_1211.sh`、16:47〜18:14。X-Plane の時間は A330 のセッションと決めた）：タグの中身を `Aircraft/747-400-release-test` に展開し、3D 一式と GE のリバリー（JAL JA8913）と、`s502`・`s506` のために開発の作業ツリーの Saudia を重ねた。`r01` 4/0、`v_300t_f20` 5/0、`s07` 7/0、`s334` 30/0、`s438` 14/0、`s502` 13/0、`s506` 14/0、`s503` 13/0。突風の中の LAND 3 から 500 ft のレバーの幅は GE 5°・P&W 9° で、開発の作業ツリーの直した後と同じ（`at_approach.lua`）。Log.txt のエラーの行の種類は 250 で、12-05 と同じ。XTLua の誤りのファイルなし。フォルダーは消した。
   - **未解決**：最後の `s306`（開発の機体を読み直す）が 1/1。読み込みの 10 秒後に UTILITY L（`button_switch/position[11]`）と BATTERY（`[13]`）が 0 で、エンジンを回した開始なのにスイッチが cold & dark のままだった（`B747_flight_start_manip` の ER が効いていない）。quick start とボタンのコマンドは動いた。19:24 にもう一度（Release の機体の `s306` 2/0 の後）流しても同じで、このときは quick start も何もしなかった。747 の別のフォルダーから読み込み直したときだけで、A330 から Release の機体への読み込みは正常。12-05 は同じ順番で 2 回とも合格。`B747.01.xt.manipulators.lua` は 11-13 から変わっていない。原因は未確認（X-Plane の時間が要る）。
