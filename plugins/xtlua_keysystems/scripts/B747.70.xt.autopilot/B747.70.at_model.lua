@@ -203,6 +203,29 @@ M.GUST_TAU, M.GUST_FADE_KT, M.GUST_RATIO_S = 20, 10, 2
 -- climb's or descent's all of it. 3 s: the captures on energy_sim as B5's
 -- (+3.4, +1.1, +1.6 kt; over 10 s +3.8, +1.5, +1.8). Estimate
 M.GUST_VS_S = 3
+-- (2026-12-11, the user's 「着陸時にオートスロットルがめちゃくちゃ暴れてた」:
+-- GE, max ZFW, RCTP, over 20 kt of headwind, AP and A/T on, the levers by
+-- turns near idle and well forward all the way down) SPD with the flaps
+-- extended in the air's gusts. Its damping was the IAS's own rate, so each
+-- gust's rise and fall took the levers with it, back as fast as forward.
+-- X-Plane at flaps 30 and 258 t, LAND 3 to 500 ft: with 15 kt gusts and
+-- turbulence 0.3 the levers 0.16 to 0.60 (s502, GE) and 0.00 to 0.84 (s503,
+-- P&W) every 11 to 13 s; in a steady 22 to 30 kt headwind 0.42 to 0.45
+-- (s504). FCTM p.43 (1.13): the A/T adds thrust rapidly when the airspeed
+-- drops below the command speed and reduces it slowly when the airspeed
+-- exceeds it; in turbulence the average thrust and speed come out higher.
+-- With the flaps extended now: the error still the IAS's (the gust
+-- protection), the damping the IAS's change from the inertial motion
+-- (flaps_out_rate: gust_speed's, the clean airplane's since 2026-11-14), and
+-- the error's gain SPD_UP_FLAPS times under the target once the speed has
+-- reached it since the target last went up (after a higher target the base
+-- gain until then: no overshoot). On a model of the approach (the engines'
+-- lags 2.9 and 1.25 s; gusts of 5 kt rms, about s502's) the levers' range
+-- 39 to 8 degrees (GE), the speed 5.9 to 2.2 kt over the target on average;
+-- a shear of 0.3 kt/s 2.4 kt slow at most (1.5 before), of 1 kt/s for 15 s
+-- 8.1 (4.9); a +10 kt target 0.2 kt over (the same). Estimates: the
+-- sources give no gains or filters
+M.SPD_UP_FLAPS = 2
 -- (2026-11-07) FLCH's climb: the V/S the thrust is to make is the energy's
 -- rate at the target speed (evs, as VNAV's THR and G/A: the inertial V/S
 -- and the energy the speed gains, which the elevator turns into climb)
@@ -261,6 +284,8 @@ function M.new()
         servo = false, cmd = 0,  -- the servo excited, its lever command
         gust_v = nil, gust_i = 0, gust_a = 0, gust_r = 0,  -- servo: the complemented TAS, its IAS and rate, IAS/TAS
         gust_vs = 0,        -- servo: the inertial V/S over GUST_VS_S (2026-11-14)
+        app_a = nil, app_vs = 0,  -- servo, flaps extended: the IAS's inertial rate, the V/S (2026-12-11)
+        spd_ref = nil,      -- SPD, flaps extended: the target the speed last reached
         pitch = nil, arm = nil}
 end
 
@@ -503,10 +528,11 @@ end
 
 -- the speed law's lever rate to a speed: the error and the acceleration,
 -- less when reducing near the target; k the gains' scale and flaps_up
--- SPD_DOWN_UP's (B5)
-local function speed_rate(ias, accel, tgt, k, flaps_up)
+-- SPD_DOWN_UP's (B5); up the error's gain's times under the target
+-- (SPD_UP_FLAPS, 2026-12-11; none: 1)
+local function speed_rate(ias, accel, tgt, k, flaps_up, up)
     local e = tgt - ias
-    local r = (k or 1) * (M.K_SPD * e - M.K_ACC * accel)
+    local r = (k or 1) * (M.K_SPD * (e > 0 and up or 1) * e - M.K_ACC * accel)
     if r < 0 then
         local b = M.SPD_DOWN_KT
         local x = clamp((-e - b[1]) / (b[2] - b[1]), 0, 1)
@@ -604,6 +630,27 @@ local function gust_speed(s, inp)
     return inp.ias + w * (ias - inp.ias), inp.accel + w * (s.gust_a - inp.accel)
 end
 
+-- (2026-12-11) SPD's damping with the flaps extended (SPD_UP_FLAPS): the
+-- IAS's change from the inertial motion (gust_speed's, on the IAS/TAS
+-- ratio of the moment) through half a second; the IAS's rate (inp.accel)
+-- without the inertial inputs or under the time acceleration. Each frame
+-- with the flaps extended
+local function flaps_out_rate(s, inp)
+    if inp.time_accel or not (inp.accel_in and inp.tas and inp.tas > 50 and inp.ias > 30 and inp.dt > 0) then
+        s.app_a = nil
+        return inp.accel
+    end
+    if not s.app_a then
+        s.app_a, s.app_vs = inp.accel, inp.ivs or 0
+        return inp.accel
+    end
+    local slope, dh = ias_rates(inp, inp.ias / inp.tas)
+    s.app_vs = s.app_vs + ((inp.ivs or 0) - s.app_vs) * math.min(1, inp.dt / M.GUST_VS_S)
+    local a = inp.accel_in * slope + dh * s.app_vs / 60
+    s.app_a = s.app_a + (a - s.app_a) * math.min(1, inp.dt / 0.5)
+    return s.app_a
+end
+
 -- the servo (step 9f2; ATA34_2 p.646-648): each frame after update, the
 -- engaged mode's law as a lever rate, integrated to the command within the
 -- servo's rate; excited unless HOLD or off (the command then follows the
@@ -620,6 +667,12 @@ end
 -- (GUST_TAU; none: the IAS)
 function M.servo(s, inp)
     local gias, gacc = gust_speed(s, inp)
+    -- (2026-12-11) flaps extended: the damping on the inertial motion
+    if inp.flaps_up then
+        s.app_a = nil
+    else
+        gacc = flaps_out_rate(s, inp)
+    end
     -- (B5) the lever's acceleration G and SPD's gains' scale, flaps up
     local g_lev = inp.flaps_up and M.lever_accel(inp) or nil
     local k = g_lev and clamp(M.g_target(inp.alt) / g_lev, 1, M.G_SCALE_MAX) or 1
@@ -632,6 +685,7 @@ function M.servo(s, inp)
     s.ff_vs = inp.ivs
     local mode = s.engaged and s.mode or nil
     if mode ~= M.THR then s.reach_t = 0 end
+    if mode ~= M.SPD or inp.flaps_up then s.spd_ref = nil end
     if mode == nil or mode == M.HOLD then
         s.servo, s.cmd = false, inp.lever
         return s
@@ -674,7 +728,14 @@ function M.servo(s, inp)
         -- A/T held M.858 for the MCP's M.85 at 307 t and FL370
         -- (PERF_SIMBRIEF phase 1)
         local tgt = clamp(inp.target, inp.v_min + (inp.flaps_up and 0 or M.LIMIT_MARGIN), vmax)
-        rate = speed_rate(gias, gacc, tgt, k, inp.flaps_up)
+        -- (2026-12-11) flaps extended: under the target SPD_UP_FLAPS times
+        -- the error's gain once the speed has reached it (FCTM p.43)
+        local up = 1
+        if not inp.flaps_up then
+            if gias >= tgt then s.spd_ref = tgt end
+            if s.spd_ref and tgt <= s.spd_ref + 0.5 then up = M.SPD_UP_FLAPS end
+        end
+        rate = speed_rate(gias, gacc, tgt, k, inp.flaps_up, up)
         -- (B5, AT-3) the thrust follows the path's change: a vertical speed
         -- dh at the same speed needs W dh / V more thrust (the energy's), its
         -- lever by G (flaps up; estimate: the sources give no law). Before,
