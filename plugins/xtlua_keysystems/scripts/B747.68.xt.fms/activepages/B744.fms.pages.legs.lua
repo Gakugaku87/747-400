@@ -120,8 +120,9 @@ local function leg_start(st, r, i)
   return R.leg_from(r, i)
 end
 
--- a course in the CDU's form: magnetic from the nearest VOR's variation,
--- else true with T (FCOM p.1331)
+-- a course in the CDU's form: magnetic from the FMC's variation
+-- (B747.68.navdb.lua's: the model, before it the nearest VOR's), else true
+-- with T (FCOM p.1331; outside the MAGVAR area, FCOM p.1242)
 local function course_text(crs, lat, lon)
   local var = B747_navdb.variation(B747_fmc_navdb, lat, lon)
   local c, t = crs, "T"

@@ -177,6 +177,91 @@ T.equal(N.variation(db, 35.2, 140.2), -7, "near ZZV: its -7 (7 degrees west)")
 T.equal(N.variation(db, 10.1, 10.1), 1, "near the other ZZV: its 1")
 T.equal(N.variation(db, -60, -100), nil, "far from any VOR: none")
 
+-- (2026-12-15, notes/ATA-34-61-FMC.md §201) the FMC's own model: X-Plane's
+-- variation on the FMS bridge's 2-degree grid (plugins/b747_fms_bridge/src/
+-- magvar.c), degrees east, row r at -90 + 2 r, column c at -180 + 2 c
+local function grid(f)
+    local v = {}
+    for r = 0, 90 do
+        for c = 0, 179 do v[r * 180 + c + 1] = f(-90 + 2 * r, -180 + 2 * c) end
+    end
+    return {step = 2, nlat = 91, nlon = 180, v = v}
+end
+-- a field linear in latitude and longitude: the bilinear interpolation is
+-- exact inside the cells
+local lin = grid(function(lat, lon) return lat / 10 - lon / 20 end)
+T.near(N.model_variation(lin, 36, 140), 3.6 - 7, 1e-9, "36N 140E on a cell: the field's -3.4")
+T.near(N.model_variation(lin, 35.76, 140.39), 3.576 - 7.0195, 1e-9, "RJAA's 35.76N 140.39E between cells: the field's")
+T.near(N.model_variation(lin, -33.95, 151.18), -3.395 - 7.559, 1e-9, "YSSY's 33.95S 151.18E: the field's")
+T.near(N.model_variation(lin, 90, 10), 9 - 0.5, 1e-9, "90N: the last row")
+T.near(N.model_variation(lin, -90, 10), -9 - 0.5, 1e-9, "90S: the first row")
+-- across the date line: 179E between 178E's column and 180W's (the field's
+-- -8.9 and 9: halfway 0.05, as a linear field across the line is not)
+T.near(N.model_variation(lin, 0, 179), (-8.9 + 9) / 2, 1e-9, "0N 179E: halfway between 178E and 180W")
+T.near(N.model_variation(lin, 0, -180), 9, 1e-9, "180W: its column")
+T.near(N.model_variation(lin, 0, 180), 9, 1e-9, "180E: the same column as 180W")
+-- neighbours across 180 degrees (near a magnetic pole): halfway between 179
+-- and -179 is 180, not 0
+local pole = grid(function(lat, lon) return lon < 0 and -179 or 179 end)
+T.near(math.abs(N.model_variation(pole, 0, -1)), 180, 1e-9, "between 179 and -179: 180 degrees, not 0")
+T.near(N.model_variation(pole, 0, -2), -179, 1e-9, "on -179's column: -179")
+-- the check against X-Plane's own variation at the airplane (west positive)
+T.check(N.vmodel_ok(lin, 36, 140, 3.4), "36N 140E's -3.4 east against X-Plane's 3.4 west: fits")
+T.check(N.vmodel_ok(lin, 36, 140, 4.3), "against 4.3 west: within 1 degree, fits")
+T.check(not N.vmodel_ok(lin, 36, 140, -3.4), "against -3.4 west (the sign the other way): does not fit")
+T.check(not N.vmodel_ok(grid(function() return 0 end), 36, 140, 3.4), "a read of zeros against 3.4 west: does not fit")
+T.check(not N.vmodel_ok(grid(function() return 0 end), 51.5, 0, 0.2), "a read of zeros where X-Plane's is 0.2: does not fit")
+T.check(N.vmodel_ok(lin, 51.5, 0, 0.2), "a grid with values where X-Plane's is 0.2: fits")
+T.check(not N.vmodel_ok({step = 2, nlat = 91, nlon = 180, v = {1, 2}}, 36, 140, 3.4), "a short read: does not fit")
+T.check(not N.vmodel_ok(nil, 36, 140, 3.4), "none: does not fit")
+T.check(not N.vmodel_ok(grid(function() return 0 end), 36, 140, 1), "a read of zeros where X-Plane's is 1: does not fit")
+T.check(N.vmodel_ok(lin, 36, 140, nil), "X-Plane's not to compare (outside the MAGVAR area): a grid with values fits")
+-- near a magnetic pole the 2-degree grid is off more: within 30 % of
+-- X-Plane's there, the sign the other way not
+local steep = grid(function() return -17 end)
+T.check(N.vmodel_ok(steep, 69, -100, 20), "the model's 17 west (-17 east) against X-Plane's 20 west: 3 off, within 30 % (6), fits")
+T.check(not N.vmodel_ok(steep, 69, -100, -20), "against 20 east (the sign the other way): 37 off, does not fit")
+local bad = grid(function(lat, lon) return lat / 10 - lon / 20 end)
+bad.v[100] = 0 / 0
+T.check(not N.vmodel_ok(bad, 36, 140, 3.4), "a NaN in the grid: does not fit")
+bad.v[100] = 181
+T.check(not N.vmodel_ok(bad, 36, 140, 3.4), "a value over 180 in the grid: does not fit")
+-- in use: every point's variation from it; nil again: the nearest VOR's
+N.set_vmodel(lin)
+T.near(N.variation(db, 35.2, 140.2), 3.52 - 7.01, 1e-9, "near ZZV with the model: the model's, not the VOR's -7")
+T.near(N.variation(db, -60, -100), -6 + 5, 1e-9, "far from any VOR with the model: the model's")
+N.set_vmodel(nil)
+T.equal(N.variation(db, 35.2, 140.2), -7, "the model taken away: ZZV's -7 again")
+-- the MAGVAR area (FCOM p.1242-1243): outside it the FMC references true
+-- north (no variation: the callers take it as true)
+T.check(N.in_magvar_area(82, 0), "82N 0E: inside")
+T.check(not N.in_magvar_area(82.1, 0), "82.1N: outside")
+T.check(N.in_magvar_area(70, -100), "70N 100W: inside")
+T.check(not N.in_magvar_area(70.1, -100), "70.1N 100W (between 80W and 130W): outside")
+T.check(N.in_magvar_area(75, -70), "75N 70W (east of 80W): inside")
+T.check(N.in_magvar_area(75, -140), "75N 140W (west of 130W): inside")
+T.check(not N.in_magvar_area(-82.1, 0), "82.1S: outside")
+T.check(N.in_magvar_area(-60, 140), "60S 140E: inside")
+T.check(not N.in_magvar_area(-60.1, 140), "60.1S 140E (between 120E and 160E): outside")
+T.check(N.in_magvar_area(-70, 100), "70S 100E (west of 120E): inside")
+-- the same areas as the PFDs' and NDs' true north with HDG REF in NORM
+-- (B747.60.hdg_ref_model.lua, 5-2 step 5d): every half degree of latitude
+-- and 2.5 degrees of longitude, the bounds among them
+local HR = dofile("plugins/xtlua_keysystems/scripts/B747.60.xt.fltInst/B747.60.hdg_ref_model.lua")
+local differ = nil
+for lat = -90, 90, 0.5 do
+    for lon = -180, 180, 2.5 do
+        if N.in_magvar_area(lat, lon) == HR.polar(lat, lon) then differ = differ or (lat .. " " .. lon) end
+    end
+end
+T.equal(differ, nil, "the MAGVAR area: the complement of the PFDs' and NDs' polar areas")
+N.set_vmodel(lin)
+T.equal(N.variation(db, 85, 0), nil, "85N with the model: none (true)")
+T.equal(N.variation(db, 72, -100), nil, "72N 100W with the model: none (true)")
+T.near(N.variation(db, 72, -70), 7.2 + 3.5, 1e-9, "72N 70W with the model: the model's")
+T.equal(N.variation(db, -65, 150), nil, "65S 150E with the model: none (true)")
+N.set_vmodel(nil)
+
 -- (step 10a) the radio navaids near a point: VORs, DMEs, localizers
 local seen, n = {}, 0
 for _, e in ipairs(N.radio_near(db, 35.0, 140.0, 60)) do seen[db.ident[e.i] ] = e.dist; n = n + 1 end

@@ -2,10 +2,28 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-11 夜（Release `custom-2026.12.11` を作り、X-Plane で確かめた。GitHub の Release のページは利用者が自分で出す）。その前は 2026-12-11 昼（進入の A/T の暴れを直した：下の 2 つ目の項目）。その前は 2026-12-06 朝（PC のセッション「段1-3実装」：キットの `xp_restart.ps1` が X-Plane を WMI で起動するようにした）。
+最終更新：2026-12-15 未明（FMC の磁気偏差を X-Plane の地球全体のモデルに：下の最初の項目。X-Plane で確かめてコミット）。その前は 2026-12-11 夜（Release `custom-2026.12.11` を作り、X-Plane で確かめた。GitHub の Release のページは利用者が自分で出す）。その前は 2026-12-11 昼（進入の A/T の暴れを直した：下の 3 つ目の項目）。
 
 ## いまどこか
 
+- **FMC の磁気偏差を地球全体のモデルに（2026-12-15 未明、利用者の「磁気偏差から始める」）**：別のアドオン（Ultimate Modification）と比べて、向こうが優れていた点の 1 つ（`docs/overhaul/compare/` の REPORT.md。git の外）。前は、点の偏差がいちばん近い VOR の偏差（約 600 NM 以内、無ければ機体の位置の X-Plane の偏差）で、洋上や VOR から遠い点では数度ずれ得た。
+  - 作り（notes/ATA-34-61-FMC.md §201）：
+    - `b747_fms_bridge` の新しい `magvar.c`：X-Plane の `XPLMGetMagneticVariation` を 2° ごとの格子（16,380 点）で取り、`laminar/B747/fms/magvar/grid`・`ready` で出す。符号は SDK に書いていないので、機体の位置で X-Plane の変換と比べて決め、Log.txt に書く。
+    - FMS の新しい `B747.68.magvar_glue.lua`：格子を読み、合えば `B747.68.navdb.lua` の `variation` に入れる（周りの 4 点の双一次補間）。合うとは、値がどれも角度で 0 ばかりでなく、MAGVAR の範囲の中では機体の位置で X-Plane の偏差から「1° か 30 % の大きい方」の内（磁極の近くは格子の誤差が大きい）。10 回合わなければ、その飛行は VOR の偏差のまま。試験用の `laminar/B747/fms/magvar/state`・`here`。
+    - これを使うもの：LEGS の針路、手順の磁方位から真方位（推奨 navaid があればその局の偏差が先）、FIX INFO、POS INIT、PPOS の HOLD、ATC のアップリンク。ND（FCOM p.1304）、ALTN NAV（FCOM p.1422）、AFDS は機体の位置の X-Plane の偏差のまま。
+    - MAGVAR の範囲の外（FCOM p.1242）は偏差を出さず、FMC は真方位（LEGS は T 付き。PPOS の HOLD と POS INIT も真方位）。範囲は PFD・ND を真北にする範囲（段 5d の `B747.60.hdg_ref_model.lua` の `polar`）の裏返しで、試験で突き合わせる。前は極地に VOR がほとんど無く、たまたま真方位だった：モデルだけを入れると、極地の LEGS が磁方位になる。
+  - 根拠：FMSPG p.28（FMC が磁気偏差を計算する）、FCOM p.1242–1243（MAGVAR の範囲）。FMC の表の中身は資料に無く、X-Plane のモデルで代える（**推定**）。
+  - 試験：`navdb_test` 113 件（+42。前の 71 件は新しいモジュールでも合格）、新しい `tests/fms/magvar_glue_test.lua` 20 件、新しい `tests/static/bridge_magvar_test.lua` 21 件。FMS・静的と、FMS を読む表示・CMC の試験の 165 本が合格。
+    - 落ちた 1 本（`livery_simconfig_test`）は、比較のときに変換したリバリー（UAL Unicon、git の外）の設定ファイルに `thrust_ref` が無かったため。`"thrust_ref":"EPR"` を足して合格（X-Plane では前から既定値で EPR）。
+    - ブリッジは警告なしでビルドでき、`plugins/b747_fms_bridge/64/win.xpl` に入れた（前のものはリポジトリの外の `D:\b747_review\magvar_build\win.xpl.before_2026-12-15`）。
+  - X-Plane（2026-12-15 02:45〜03:05、カスタム acf、新しいシナリオ `s508_fmc_magvar`。X-Plane の時間は A330 のセッションと決めた。notes §201）：
+    - Log.txt に符号の行（生の値は西が正）と、格子を作り終えた行（16,380 点、23 フレームで計 0.4 ms）。ヒッチのログに格子の行は無く、XTLua のエラーも Log.txt のエラーの行も無い。
+    - `ready` 1、`state` 1、`here` −7.814（X-Plane の偏差 7.815°W と 0.001° 差）。
+    - LEGS：RJAA→N40W160 074`、N40W160→N35W155 130`、N35W155→N25W158 185`。Web API で読んだ格子から計算した値（リポジトリの外の `D:\b747_review\magvar_build\legs_expect.lua`）と同じ。前の作りなら 073`・140`T・195`T。
+    - 1 回目 8/4 はシナリオの誤り（針路の行は小さい字の `_S`。PHNL は到着の手順を選ばないと LEGS の点にならない）。直して 2 回目 11/1。落ちた 1 つは、同じフライトで回し直したので MENU の <FMC が IDENT でなく前の LEGS の頁に戻り、AIRAC を待つ所が時間切れになったもの。
+    - コミットの空きが足りず（1〜3 GB。キットは 8 GB 要る）、キットが X-Plane を起動し直したあと、読み込み直しの無い `-NoFlight` で、捨ての読み込みのフライトの上で回した。日付は Web API で 295 日に書いた（12 月 15 日では AIRAC 2611 の期限が過ぎて NAV DATA OUT OF DATE）。
+  - PLAN.md には書いていない（比較の調査を始めたときの約束：別のセッションとぶつかるため）。
+  - 残り：HDG REF の TRUE で FMC の LEGS などを真方位にすること（DSP-20 の行の残り）は今のまま。
 - **Release `custom-2026.12.11`（2026-12-11 夕方〜夜、利用者の「作り直す」）**：進入の A/T の直し（下の項目）を入れた版。`custom` `c7ce212a`（overhaul `ef9e303d`）から `make_release.sh` で作った（注釈付きタグ、コミット `5e390bd8`。2,009 ファイル・779 MB）。前の版 `custom-2026.12.05` との違いは `B747.70.at_model.lua` と `B747.42.xt.EEC.lua` だけ。タグは push 済み。GitHub の Release のページは、利用者が自分で出す（利用者の「自分で作るわ」。内蔵ブラウザの GitHub のサインインが切れていた。題「747-400 custom 2026-12-11（飛行用）」、ノートはリポジトリの外の `D:\b747_review\release_check\notes_custom-2026.12.11.md`）。
   - Google ドライブ用の zip（3D 一式入り）：リポジトリの外の `D:\b747_review\gdrive_pkg\747-400-custom-2026.12.11-with-assets.zip`（687 MB、2,130 ファイル）。タグの中身に、非公開の `747-400-assets` の origin/main の 3D 一式を重ねた。展開して元と一致。上げるのは利用者（こちらからは 10 MB までしか上げられない）。
   - 確かめ（リポジトリの外の `D:\b747_review\release_check\run_check_1211.sh`、16:47〜18:14。X-Plane の時間は A330 のセッションと決めた）：タグの中身を `Aircraft/747-400-release-test` に展開し、3D 一式と GE のリバリー（JAL JA8913）と、`s502`・`s506` のために開発の作業ツリーの Saudia を重ねた。`r01` 4/0、`v_300t_f20` 5/0、`s07` 7/0、`s334` 30/0、`s438` 14/0、`s502` 13/0、`s506` 14/0、`s503` 13/0。突風の中の LAND 3 から 500 ft のレバーの幅は GE 5°・P&W 9° で、開発の作業ツリーの直した後と同じ（`at_approach.lua`）。Log.txt のエラーの行の種類は 250 で、12-05 と同じ。XTLua の誤りのファイルなし。フォルダーは消した。

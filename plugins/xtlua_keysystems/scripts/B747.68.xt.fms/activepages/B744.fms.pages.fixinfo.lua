@@ -22,8 +22,9 @@
 --    (FMSPG p.168).
 --  - PRED ETA-ALT (6R): a time (hhmmZ) or an altitude, kept (FMSPG p.169).
 -- The fixes are the FMC's (both CDUs show them). The bearings magnetic: a
--- VOR's own variation, else the nearest VOR's (estimate; true near the
--- poles comes with step 10).
+-- VOR's own variation, else the FMC's there (B747.68.navdb.lua's: the
+-- model, before it the nearest VOR's; estimate), true outside the MAGVAR
+-- area (FCOM p.1242).
 -- (2026-11-04; notes/ATA-34-61-FMC.md §143) a crossing's ETA and predicted
 -- altitude, PRED ETA-ALT's distance along the route (the predictions'
 -- profile, B747_fms_pred_at and the like), and the ND's fixes, radials,

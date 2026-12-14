@@ -103,6 +103,11 @@
  * landing performance..., the EFB's PERFORMANCE pages worked out by the FMC
  * (XTLua: B747.68.efb_glue.lua) (perf_window.c).
  *
+ * The FMC's magnetic variation model (2026-12-15; docs/overhaul/notes/
+ * ATA-34-61-FMC.md §201): X-Plane's variation on a 2-degree grid of the
+ * whole earth, laminar/B747/fms/magvar/grid and ready, for the FMS module's
+ * variation at any point (XTLua: B747.68.magvar_glue.lua) (magvar.c).
+ *
  * Built with docs/overhaul/tools/build_fms_bridge.sh (MinGW-w64, the X-Plane
  * SDK 4.3.0) into ../64/win.xpl. Windows only (2026-11-01 the user).
  */
@@ -496,6 +501,7 @@ static XPLMDataRef text_ref(const char *name, XPLMGetDatab_f get)
 #include "wb_window.c"
 #include "gh_window.c"
 #include "perf_window.c"
+#include "magvar.c"
 
 PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
 {
@@ -552,6 +558,7 @@ PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
     wb_start(menu);
     gh_start(menu);
     pw_start(menu);
+    mv_start();
     return 1;
 }
 
@@ -577,6 +584,7 @@ PLUGIN_API void XPluginStop(void)
     wb_stop();
     gh_stop();
     pw_stop();
+    mv_stop();
     if (menu) XPLMDestroyMenu(menu);
     if (menu_item >= 0) XPLMRemoveMenuItem(XPLMFindPluginsMenu(), menu_item);
     menu = NULL;

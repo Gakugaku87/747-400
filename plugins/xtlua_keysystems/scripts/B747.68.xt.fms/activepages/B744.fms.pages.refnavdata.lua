@@ -23,8 +23,8 @@
 --    phases (step 9).
 -- Estimates: the headers under IDENT only with a point; five dashes for
 -- the IDENT; an NDB's frequency in kHz; the MAG VAR of an NDB, a DME alone
--- or a localizer the variation there (the nearest VOR's:
--- B747.68.navdb.lua); E15, W7; the runway's length from the CIFP's
+-- or a localizer the FMC's variation there (B747.68.navdb.lua's: the
+-- model, before it the nearest VOR's; none outside the MAGVAR area); E15, W7; the runway's length from the CIFP's
 -- thresholds (B747.68.navdb.lua) in feet with FT small, blank without the
 -- other end; INVALID ENTRY for a navaid of another kind in the inhibit
 -- lines and in the VOR ONLY lines while ALL shows; INVALID DELETE on
