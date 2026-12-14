@@ -23,7 +23,8 @@ local function pp_line(lat, lon, gs, brg)
   if brg then
     local c, d = B747_route_model.course(simDR_latitude, simDR_longitude, lat, lon)
     local var = B747_navdb.variation(B747_fmc_navdb, simDR_latitude, simDR_longitude)
-    if var == nil then var = -simDR_variation end
+    -- (2026-12-15) true outside the MAGVAR area (FCOM p.1242)
+    if var == nil then var = B747_navdb.in_magvar_area(simDR_latitude, simDR_longitude) and -simDR_variation or 0 end
     local b = d < 0.05 and 0 or math.floor((c - var) % 360 + 0.5) % 360
     left = string.format("%03d`/%.1f", b, d)
     small = string.rep(" ", string.len(left)) .. "NM"

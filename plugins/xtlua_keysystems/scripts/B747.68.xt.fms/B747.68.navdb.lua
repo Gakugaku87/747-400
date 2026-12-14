@@ -545,14 +545,97 @@ function M.out_of_date(db, y, m, d)
     return db.last_day ~= nil and days(y, m, d) > db.last_day
 end
 
--- the magnetic variation near a point, degrees east: the nearest VOR's
--- (earth_nav.dat's slaved variation) within about 600 nm, else nil
--- (estimate: the FMC's own variation table is not in the data). The VORs
--- in 2-degree cells, made the first time
+-- (2026-12-15, the user's 「磁気偏差から始める」; notes/ATA-34-61-FMC.md
+-- §201) the FMC's own variation model: X-Plane's variation on the FMS
+-- bridge's 2-degree grid of the whole earth (plugins/b747_fms_bridge/src/
+-- magvar.c), set by B747.68.magvar_glue.lua once read and checked:
+-- {step = 2, nlat = 91, nlon = 180, v = {...}}, degrees east, v[r * nlon +
+-- c + 1] at latitude -90 + step * r and longitude -180 + step * c. The FMC
+-- computes the variation itself (FMSPG p.28; FCOM p.1242-1243 its MAGVAR's
+-- area); X-Plane's model stands for its table (estimate). nil until then:
+-- the nearest VOR's below
+M.vmodel = nil
+
+-- an angle in (-180, 180]
+local function wrap180(a)
+    a = a % 360
+    if a > 180 then a = a - 360 end
+    return a
+end
+
+-- the model's variation at a point, degrees east: bilinear between the four
+-- cells around it, each as its difference from the first (near the
+-- magnetic poles neighbours can be across 180 degrees)
+function M.model_variation(m, lat, lon)
+    local step, nlat, nlon, v = m.step, m.nlat, m.nlon, m.v
+    local y = (math.max(-90, math.min(90, lat)) + 90) / step
+    local r0 = math.min(floor(y), nlat - 2)
+    local fy = y - r0
+    local x = ((lon + 180) % 360) / step
+    local c0 = floor(x)
+    local fx = x - c0
+    c0 = c0 % nlon
+    local c1 = (c0 + 1) % nlon
+    local a = v[r0 * nlon + c0 + 1]
+    local b = a + wrap180(v[r0 * nlon + c1 + 1] - a)
+    local c = a + wrap180(v[(r0 + 1) * nlon + c0 + 1] - a)
+    local d = a + wrap180(v[(r0 + 1) * nlon + c1 + 1] - a)
+    return wrap180((a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy)
+end
+
+-- the model fits: every value an angle (no NaN, none over 180), a quarter
+-- of them 1 degree or more (not a read of zeros: XTLua's first read of
+-- another plugin's array), and where X-Plane's own variation at the
+-- airplane (`west`: its dataref, west positive; nil not to compare) is 1
+-- degree or more, the model there within 1 degree of it or 30 % of it,
+-- whichever is more (the 2-degree grid's error near the magnetic poles;
+-- the sign the other way is twice it off)
+function M.vmodel_ok(m, lat, lon, west)
+    if not (m and m.v and #m.v == m.nlat * m.nlon) then return false end
+    local n = 0
+    for i = 1, #m.v do
+        local x = m.v[i]
+        if type(x) ~= "number" or x ~= x or math.abs(x) > 180 then return false end
+        if math.abs(x) >= 1 then n = n + 1 end
+    end
+    if n < #m.v / 4 then return false end
+    if lat and lon and west and math.abs(west) >= 1 then
+        return math.abs(M.model_variation(m, lat, lon) + west) <= math.max(1, 0.3 * math.abs(west))
+    end
+    return true
+end
+
+-- the model in use from now (nil: the nearest VOR's again); the glue and
+-- the tests set it here
+function M.set_vmodel(m)
+    M.vmodel = m
+end
+
+-- (2026-12-15) the FMC's magnetic reference area, the expanded MAGVAR area
+-- (FCOM p.1242-1243 (11.31.8-9)): outside it, north of 82N (of 70N between
+-- 80W and 130W) or south of 82S (of 60S between 120E and 160E), the FMC
+-- and the IRUs reference true north whatever the HDG REF switch. The
+-- PFDs' and NDs' polar areas' complement (B747.60.hdg_ref_model.lua's
+-- polar; tests/fms/navdb_test.lua compares them)
+function M.in_magvar_area(lat, lon)
+    if lat > 82 or lat < -82 then return false end
+    if lat > 70 and lon >= -130 and lon <= -80 then return false end
+    if lat < -60 and lon >= 120 and lon <= 160 then return false end
+    return true
+end
+
+-- the magnetic variation near a point, degrees east: nil outside the MAGVAR
+-- area (true there: the callers take nil as true, or the airplane's own
+-- only inside the area); the FMC's model (M.vmodel) once it has come;
+-- before it, the nearest VOR's (earth_nav.dat's slaved variation) within
+-- about 600 nm, else nil (estimate). The VORs in 2-degree cells, made the
+-- first time
 local function vcell(lat, lon)
     return (floor(lat / 2) + 45) * 1000 + (floor(lon / 2) + 90) % 180
 end
 function M.variation(db, lat, lon)
+    if not M.in_magvar_area(lat, lon) then return nil end
+    if M.vmodel then return M.model_variation(M.vmodel, lat, lon) end
     local grid = db.vgrid
     if not grid then
         grid = {}

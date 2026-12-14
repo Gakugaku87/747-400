@@ -3785,11 +3785,12 @@ B747DR_fms_lnav_pturn_phase=find_dataref("laminar/B747/fms/lnav/pturn_phase")
 B747DR_fms_lnav_hold_loops=find_dataref("laminar/B747/fms/lnav/hold_loops")
 B747DR_fms_lnav_hold_exit=find_dataref("laminar/B747/fms/lnav/hold_exit")
 B747DR_fms_ofst_light=find_dataref("laminar/B747/fms/ofst_light")
--- the airplane's track, magnetic as the FMC's courses (the nearest VOR's
--- variation, else X-Plane's): a PPOS hold's inbound course (step 7b)
+-- the airplane's track, magnetic as the FMC's courses (the FMC's variation:
+-- B747.68.navdb.lua's, else X-Plane's; (2026-12-15) true outside the
+-- MAGVAR area, FCOM p.1242): a PPOS hold's inbound course (step 7b)
 function B747_fmc_track_mag()
   local var=B747_navdb.variation(B747_fmc_navdb,simDR_latitude,simDR_longitude)
-  if var==nil then var=-simDR_variation end
+  if var==nil then var=B747_navdb.in_magvar_area(simDR_latitude,simDR_longitude) and -simDR_variation or 0 end
   return (simDR_lnav_trk-var)%360
 end
 local DISCONTINUITY,END_OF_OFFSET,END_OF_ROUTE,NO_ACTIVE_ROUTE=8,10,11,27
@@ -7073,6 +7074,9 @@ end
 dofile("B747.68.efb_glue.lua")
 -- (N19-CMC-02) the CMC's present leg faults (notes/ATA-31-warning.md §21)
 dofile("B747.68.cmc_glue.lua")
+-- (2026-12-15, notes/ATA-34-61-FMC.md §201) the FMC's magnetic variation
+-- model: X-Plane's on the FMS bridge's grid of the whole earth
+dofile("B747.68.magvar_glue.lua")
 
 -- (2026-11-13) the livery's and the .acf's paths read every PATHS_S
 -- seconds, the livery's index every frame: XTLua gives a read the value
@@ -7102,6 +7106,8 @@ function after_physics()
   B747_efb_update()
   -- (N19-CMC-02) the CMC's record of the FDEs (B747.68.cmc_glue.lua)
   B747_cmc_update()
+  -- (2026-12-15) the FMC's magnetic variation model (B747.68.magvar_glue.lua)
+  B747_magvar_update()
   -- (2026-11-13; the 2026-11-12 review C-2, case 11) a livery's simconfig
   -- that did not decode: an advisory on the CDUs while its defaults are in
   -- use (no such message in the sources: the sim's own; the wording an

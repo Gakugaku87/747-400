@@ -169,7 +169,8 @@ end
 -- a magnetic course, heading or radial as true at p: (2026-11-09) a
 -- procedure's course or radial by the variation of the leg's recommended
 -- navaid `nav` when it has one (nav_var), else the variation there (the
--- nearest VOR's: B747.68.navdb.lua's variation; headings always). Before,
+-- FMC's: B747.68.navdb.lua's variation, the model or before it the nearest
+-- VOR's, true outside the MAGVAR area; headings always). Before,
 -- every course by the nearest VOR's: KLAX's ILS24R's final CF legs (251
 -- degrees, IOSS: 11.97 degrees east) by the LAX VORTAC's 15 degrees, the
 -- ND's line and LNAV's course 3 degrees off the localizer (the line from

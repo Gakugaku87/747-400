@@ -692,8 +692,9 @@ end
 --    degrees (N47W008);
 --  - place/bearing/distance: SEA330/10, ABC180.0/026.4 (FIX INFO's copy:
 --    FCOM p.1359); place bearing/place bearing: SEA240/OLM320. The
---    bearings magnetic (the variation at the place: the nearest VOR's,
---    estimate), 000-360 with a tenth; the distance up to 999.9 nm, more
+--    bearings magnetic (the FMC's variation at the place:
+--    B747.68.navdb.lua's, estimate; true outside the MAGVAR area), 000-360
+--    with a tenth; the distance up to 999.9 nm, more
 --    than 0 (estimate). Named by the place's first three characters and a
 --    number (SEA01: FCOM p.1250).
 local function lat_lon_part(s, hemi, ndeg)
