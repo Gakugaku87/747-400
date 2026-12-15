@@ -4,10 +4,13 @@
 -- are replaced so that they move the model's panel, and the model's mode,
 -- tilt, gain, GCS and stabilization for each ND are written to X-Plane's
 -- radar, which draws the returns; on the GE airplanes the predictive
--- windshear (PWS) for the GPWS and the NDs. dofile'd from B747.34.xt.nav.lua.
+-- windshear (PWS) for the GPWS and the NDs; each EFIS panel's TERR and WXR
+-- (B747.34.nd_auto_model.lua). dofile'd from B747.34.xt.nav.lua.
 
 dofile("B747.34.wxr_model.lua")
 local WX = B747_wxr_model
+dofile("B747.34.nd_auto_model.lua")
+local NA = B747_nd_auto_model
 
 simDR_wxr_mode                  = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_mode"), find_dataref("sim/cockpit2/EFIS/EFIS_weather_mode_copilot")}
 simDR_wxr_tilt                  = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_tilt"), find_dataref("sim/cockpit2/EFIS/EFIS_weather_tilt_copilot")}
@@ -47,24 +50,25 @@ B747DR_wxr_lamp_rt              = find_dataref("laminar/B747/wxr/lamp/rt")
 -- and RR, has none): X-Plane's predictive windshear (EFIS_weather_pws 1,
 -- Auto, finds it with its radar on or off: its level in
 -- windshear_warning_systems), the air/ground (the PSEU), the GPWC's radio
--- altitude, thrust levers 2 and 3 in the takeoff range, each ND's mode and
--- TERR. X-Plane draws the PWS symbol and radials only on an ND showing its
--- radar (EFIS_weather_on: seen 12-15), so an alert holds it on for an ND
--- that shows the returns (p.1544) with the crew's WXR off
+-- altitude, thrust levers 2 and 3 in the takeoff range. X-Plane draws the
+-- PWS symbol and radials only on an ND showing its radar (EFIS_weather_on:
+-- seen 12-15): a new alert selects WXR (below)
 simDR_wxr_pws                   = find_dataref("sim/cockpit2/EFIS/EFIS_weather_pws")
 simDR_wxr_ws_systems            = find_dataref("sim/cockpit2/annunciators/windshear_warning_systems")
 B747DR_wxr_engine_type          = find_dataref("laminar/B747/engines/type")
 B747DR_wxr_pseu_air             = find_dataref("laminar/B747/gear/air_ground/pri_air")
 B747DR_wxr_to_range             = find_dataref("laminar/B747/flt_ctrls/takeoff_thrust_range")
-B747DR_wxr_nd_mode              = {find_dataref("laminar/B747/nd/mode/capt/sel_dial_pos"), find_dataref("laminar/B747/nd/mode/fo/sel_dial_pos")}
-B747DR_wxr_nd_centred           = {find_dataref("laminar/B747/nd/capt/centred"), find_dataref("laminar/B747/nd/fo/centred")}
-B747DR_wxr_nd_terr              = {find_dataref("laminar/B747/nd/data/capt/terr"), find_dataref("laminar/B747/nd/data/fo/terr")}
-B747DR_wxr_pws_show             = find_dataref("laminar/B747/wxr/pws_show")
 local ENGINE_GE = 1
-local ND_MAP = 2                                -- the ND mode selector: 0 APP, 1 VOR, 2 MAP, 3 PLN
--- a write to EFIS_weather_on before it is read back (estimate: XTLua's
--- reads may lag a frame); the crew's WXR is not read meanwhile
-local WXR_ON_SETTLE_S = 1
+-- (2026-12-15, GAP NAV-62; notes/ATA-34.md §31) each EFIS panel's TERR and
+-- WXR: TERR laminar/B747/nd/data/<side>/terr (the TERR switch's toggle:
+-- B747.60.xt.fltInst02.lua, the CDU's: B744.fms.pages.lua), WXR X-Plane's
+-- EFIS_weather_on (the EFIS WXR switch's toggle: sim/instruments/EFIS_wxr):
+-- one of them on an ND, and each selected automatically for a new
+-- look-ahead terrain or PWS alert (B747.34.nd_auto_model.lua, FCOM p.1585).
+-- A value written here is not read back for SEL_SETTLE_S (estimate: XTLua's
+-- reads may lag a frame)
+B747DR_wxr_nd_terr              = {find_dataref("laminar/B747/nd/data/capt/terr"), find_dataref("laminar/B747/nd/data/fo/terr")}
+local SEL_SETTLE_S = 1
 
 local RANGES_NM = {10, 20, 40, 80, 160, 320, 640}
 local XP_FAILED = 6
@@ -86,25 +90,44 @@ local wxr_state = WX.new()
 local wxr_inputs = WX.inputs()
 local wxr_t0 = nil
 local wxr_taken = false                         -- the panel taken from X-Plane's radar
--- the crew's WXR selection on each EFIS panel (FCOM p.1040): X-Plane's
--- EFIS_weather_on, which the EFIS WXR switch toggles (sim/instruments/
--- EFIS_wxr), but for a PWS alert's hold (p.1544): a toggle off while held is
--- the crew's push (WXR on)
-local wxr_crew = {false, false}
-local wxr_held = {false, false}
-local wxr_on_t = {-1e9, -1e9}                   -- s, this wrote EFIS_weather_on
+-- the selections as last read or written (FCOM p.1040, p.1540)
+local sel_state = NA.new()
+local sel_inputs = NA.inputs()
+local sel_terr, sel_wxr = {false, false}, {false, false}
+local terr_t, wxr_t = {-1e9, -1e9}, {-1e9, -1e9}   -- s, written here
+local ta_prev, pws_prev = 0, 0
 
-local function crew_wxr(i, now)
-    if now - wxr_on_t[i] < WXR_ON_SETTLE_S then return wxr_crew[i] end
-    local cur = simDR_wxr_on[i] > 0.5
-    if not wxr_held[i] then
-        wxr_crew[i] = cur
-    elseif not cur then
-        wxr_crew[i], wxr_held[i] = true, false
-        simDR_wxr_on[i] = 1
-        wxr_on_t[i] = now
+local function select_displays(now)
+    local inp = sel_inputs
+    for i = 1, 2 do
+        if now - terr_t[i] < SEL_SETTLE_S then inp.terr[i] = sel_terr[i]
+        else inp.terr[i] = B747DR_wxr_nd_terr[i] > 0.5 end
+        if now - wxr_t[i] < SEL_SETTLE_S then inp.wxr[i] = sel_wxr[i]
+        else inp.wxr[i] = simDR_wxr_on[i] > 0.5 end
     end
-    return wxr_crew[i]
+    -- the GPWS's look-ahead terrain alert and immediate windshear (this
+    -- frame's: B747.34.xt.gpws.lua runs first), the radar's PWS (the frame
+    -- before's)
+    local g = B747_gpws_out and B747_gpws_out() or nil
+    local ta = g and g.ta or 0
+    inp.ta_new = NA.rising(ta_prev, ta)
+    ta_prev = ta
+    local pws = wxr_state.out.pws_actual
+    inp.pws_new = NA.rising(pws_prev, pws)
+    pws_prev = pws
+    inp.ws = g ~= nil and g.m7 == true
+    local out = NA.update(sel_state, inp)
+    for i = 1, 2 do
+        if out.terr[i] ~= inp.terr[i] then
+            B747DR_wxr_nd_terr[i] = out.terr[i] and 1 or 0
+            terr_t[i] = now
+        end
+        if out.wxr[i] ~= inp.wxr[i] then
+            simDR_wxr_on[i] = out.wxr[i] and 1 or 0
+            wxr_t[i] = now
+        end
+        sel_terr[i], sel_wxr[i] = out.terr[i], out.wxr[i]
+    end
 end
 
 -- the PWS for the GPWS (B747.34.xt.gpws.lua runs before this: a frame late):
@@ -175,14 +198,12 @@ function B747_wxr()
         wxr_taken = true
     end
 
+    select_displays(now)
     local inp = wxr_inputs
     for i = 1, 2 do
-        inp.on[i] = crew_wxr(i, now)
+        inp.on[i] = sel_wxr[i]
         inp.range_nm[i] = RANGES_NM[math.floor(B747DR_wxr_nd_range[i] + 0.5) + 1] or 640
         inp.irs_src[i] = math.floor(B747DR_wxr_irs_src[i] + 0.5)
-        local mode = math.floor(B747DR_wxr_nd_mode[i] + 0.5)
-        inp.nd_shows[i] = mode == ND_MAP or (mode < ND_MAP and B747DR_wxr_nd_centred[i] < 0.5)
-        inp.terr[i] = B747DR_wxr_nd_terr[i] > 0.5
     end
     inp.t = now
     inp.pws = math.floor(B747DR_wxr_engine_type + 0.5) == ENGINE_GE
@@ -222,14 +243,6 @@ function B747_wxr()
         B747_nav_put(B747DR_wxr_nd_fault, i - 1, out.nd_fault[i])
         B747_nav_put(B747DR_wxr_nd_msg, i - 1, out.nd_msg[i])
         B747_nav_put(B747DR_wxr_nd_gain, i - 1, out.nd_gain[i])
-        -- the PWS's returns: X-Plane's radar shown on this ND
-        local hold = out.pws_show[i] and not wxr_crew[i]
-        if hold ~= wxr_held[i] then
-            simDR_wxr_on[i] = (hold or wxr_crew[i]) and 1 or 0
-            wxr_held[i] = hold
-            wxr_on_t[i] = now
-        end
-        B747_nav_put(B747DR_wxr_pws_show, i - 1, B747_nav_flag(out.pws_show[i]))
     end
     if simDR_wxr_pws ~= out.xp_pws then simDR_wxr_pws = out.xp_pws end
     if simDR_wxr_sector ~= SCAN_DEG then simDR_wxr_sector = SCAN_DEG end
@@ -244,5 +257,7 @@ function B747_wxr_flight_start()
     wxr_state = WX.new()
     wxr_t0 = nil
     wxr_taken = false
-    for i = 1, 2 do wxr_crew[i], wxr_held[i], wxr_on_t[i] = false, false, -1e9 end
+    sel_state = NA.new()
+    for i = 1, 2 do sel_terr[i], sel_wxr[i], terr_t[i], wxr_t[i] = false, false, -1e9, -1e9 end
+    ta_prev, pws_prev = 0, 0
 end

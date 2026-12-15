@@ -43,7 +43,11 @@
  *     it took reclaimed land on Tokyo Bay at 0 m (laminar/B747/nd/terr/
  *     nodata_rule 1 for a test);
  *   - the colours' transitions with a descent of more than 1,000 fpm about
- *     30 s ahead (Honeywell p.32).
+ *     30 s ahead (Honeywell p.32);
+ *   - (2026-12-15, GAP NAV-62: §31) the terrain causing a look-ahead alert
+ *     solid amber (caution) or solid red (warning) (FCOM p.1541): the GPWS's
+ *     ribbon and floors through ndt_threat (gpws_ta.c), a cell within half
+ *     its size of the ribbon and above its floor.
  * After a start (a mode, a range, a jump of the airplane) the whole view is
  * probed first (NDT_MAX_CELLS a frame), its statistics for the first pass's
  * colours, the sweep then painting from the left (estimate: the EGPWS has
@@ -76,7 +80,8 @@
  * [2] [3] the Captain's and F/O's cells with no data at their last pass, [4]
  * the nearest runway's elevation (ft; -99999 none), [5] its navigation
  * data's height (as given), [6] the Captain's picture above 2,000 ft over
- * the terrain (1) or not (0), [7] its reference altitude (ft)).
+ * the terrain (1) or not (0), [7] its reference altitude (ft), [8] [9] the
+ * Captain's cells painted solid red and solid amber, [10] [11] the F/O's).
  *
  * The part without XPLM (the cells, the sweep, the colours, the numbers,
  * the painting) is tested from the command line by nd_terr_test.c, which
@@ -117,18 +122,23 @@ enum { NDT_UNSET, NDT_LAND, NDT_SEA, NDT_NODATA };
    (high and low density), green (solid, high and low density), magenta */
 enum {
     NDT_C_NONE, NDT_C_BLACK, NDT_C_RED_HD, NDT_C_AMBER_HD, NDT_C_AMBER_LD, NDT_C_GREEN_SOLID,
-    NDT_C_GREEN_HD, NDT_C_GREEN_LD, NDT_C_MAGENTA, NDT_C_N
+    NDT_C_GREEN_HD, NDT_C_GREEN_LD, NDT_C_MAGENTA, NDT_C_AMBER_SOLID, NDT_C_RED_SOLID, NDT_C_N
 };
 /* the ND's colours (its text's images: CRT Displays/TEXT TXT.2.28.red,
    amber, green, magenta) */
 static const unsigned char ndt_rgb[NDT_C_N][3] = {
     {0, 0, 0}, {0, 0, 0}, {255, 0, 0}, {255, 179, 0}, {255, 179, 0}, {0, 255, 0}, {0, 255, 0},
-    {0, 255, 0}, {254, 0, 204}};
+    {0, 255, 0}, {254, 0, 204}, {255, 179, 0}, {255, 0, 0}};
 /* the dots' density, percent (Honeywell p.36, Rev D's figure: 50 % red, 50
    and 25 % yellow, 50 and 16 % green; magenta low density) */
-static const unsigned char ndt_density[NDT_C_N] = {0, 0, 50, 50, 25, 100, 50, 16, 25};
+static const unsigned char ndt_density[NDT_C_N] = {0, 0, 50, 50, 25, 100, 50, 16, 25, 100, 100};
 /* the colour as the ND's text (2 amber, 3 green, 4 red) */
-static const unsigned char ndt_text_colour[NDT_C_N] = {0, 0, 4, 2, 2, 3, 3, 3, 0};
+static const unsigned char ndt_text_colour[NDT_C_N] = {0, 0, 4, 2, 2, 3, 3, 3, 0, 2, 4};
+/* (2026-12-15, NAV-62) the GPWS's look-ahead threat at a cell's centre
+   (latitude, longitude, the terrain's feet; tol: half the cell, NM): 2 the
+   warning's, 1 the caution's, 0 none (gpws_ta.c sets it) */
+typedef int (*ndt_threat_f)(double lat, double lon, float elev_ft, double tol);
+static ndt_threat_f ndt_threat = NULL;
 
 /* a pixel of a density's pattern (the picture's pixels: the dots line up
    from cell to cell; estimate) */
@@ -263,6 +273,7 @@ typedef struct {
     float p85, p95;                     /* its 85th and 95th percentiles (the last whole pass) */
     int have_pct, n_land, nodata;
     int peaks_mode;                     /* the last cell's: the airplane 2,000 ft above the highest */
+    int solid[2];                       /* the cells painted solid red and solid amber (stats) */
     float peaks[4];                     /* laminar/B747/nd/terr/peaks's */
     int dirty;                          /* the picture changed since its upload */
     unsigned char img[NDT_H][NDT_W][4]; /* RGBA, the bottom row first */
@@ -286,6 +297,7 @@ static void ndt_reset(ndt_side_t *s, int mode)
     s->p85 = s->p95 = 0.0f;
     s->have_pct = s->n_land = s->nodata = 0;
     s->peaks_mode = 0;
+    s->solid[0] = s->solid[1] = 0;
     s->dirty = 1;
 }
 
@@ -337,6 +349,11 @@ static void ndt_paint(ndt_side_t *s, int cell, int cls)
             p[3] = on ? 255 : 0;
         }
     }
+    int was = s->cls[cell];
+    if (was == NDT_C_RED_SOLID) s->solid[0]--;
+    else if (was == NDT_C_AMBER_SOLID) s->solid[1]--;
+    if (cls == NDT_C_RED_SOLID) s->solid[0]++;
+    else if (cls == NDT_C_AMBER_SOLID) s->solid[1]++;
     s->cls[cell] = (unsigned char)cls;
     s->dirty = 1;
 }
@@ -350,11 +367,15 @@ static void ndt_cell_pos(const ndt_side_t *s, const ndt_cell_t *c, double *lat, 
     ndt_course_point(s->lat, s->lon, s->up + c->az, d, lat, lon);
 }
 
-/* a cell probed: its kind and elevation kept; 1 when it is land */
-static int ndt_probe_cell(ndt_side_t *s, const ndt_cell_t *c, const ndt_in_t *in, ndt_probe_f probe)
+/* a cell probed: its kind and elevation kept (its centre in *pla, *plo
+   when given); 1 when it is land */
+static int ndt_probe_cell(ndt_side_t *s, const ndt_cell_t *c, const ndt_in_t *in, ndt_probe_f probe,
+                          double *pla, double *plo)
 {
     double la, lo;
     ndt_cell_pos(s, c, &la, &lo);
+    if (pla) *pla = la;
+    if (plo) *plo = lo;
     float em = 0.0f;
     int wet = 0;
     int hit = probe(la, lo, &em, &wet);
@@ -369,14 +390,21 @@ static int ndt_probe_cell(ndt_side_t *s, const ndt_cell_t *c, const ndt_in_t *in
 static void ndt_do_cell(ndt_side_t *s, const ndt_cell_t *c, const ndt_in_t *in, const ndt_ctx_t *ctx,
                         ndt_probe_f probe)
 {
-    int land = ndt_probe_cell(s, c, in, probe);
+    double la, lo;
+    int land = ndt_probe_cell(s, c, in, probe, &la, &lo);
     float e = s->elev[c->cell];
     if (land) {
         if (e > s->hi) s->hi = e;
         if (e < s->lo) s->lo = e;
     }
     s->peaks_mode = ctx->ref - s->hi > NDT_PEAKS_FT;
-    ndt_paint(s, c->cell, ndt_class(s, ctx, s->kind[c->cell], e));
+    int cls = ndt_class(s, ctx, s->kind[c->cell], e);
+    if (land && ndt_threat) {
+        int th = ndt_threat(la, lo, e, 0.5 * NDT_CELL / s->ppn);
+        if (th == 2) cls = NDT_C_RED_SOLID;
+        else if (th == 1) cls = NDT_C_AMBER_SOLID;
+    }
+    ndt_paint(s, c->cell, cls);
 }
 
 static int ndt_by_float(const void *a, const void *b)
@@ -470,7 +498,7 @@ static void ndt_update(ndt_side_t *s, const float *view, const ndt_in_t *in, flo
        before the display sweeps it in (estimate) */
     if (s->pre < n) {
         while (s->pre < n && count < in->max_cells) {
-            ndt_probe_cell(s, &L[s->pre], in, probe);
+            ndt_probe_cell(s, &L[s->pre], in, probe, NULL, NULL);
             s->pre++;
             count++;
         }
@@ -532,7 +560,7 @@ static double ndt_uploaded[2];
 static float ndt_view[12];
 static int ndt_phase = 1, ndt_nodata_rule = 0;
 static float ndt_sweep = NDT_SWEEP_DEG_S;
-static float ndt_probe_io[6], ndt_stat_out[8], ndt_peaks_out[8];
+static float ndt_probe_io[6], ndt_stat_out[12], ndt_peaks_out[8];
 static int ndt_rwy_ok = 0;
 static float ndt_rwy_ft = 0.0f, ndt_rwy_height = 0.0f;
 static double ndt_rwy_t = -1e9, ndt_stat_t = 0.0, ndt_probe_s = 0.0;
@@ -542,7 +570,7 @@ typedef struct {
     float *a;
     int n;
 } ndt_arr_t;
-static ndt_arr_t ndt_arr_peaks = {ndt_peaks_out, 8}, ndt_arr_stats = {ndt_stat_out, 8},
+static ndt_arr_t ndt_arr_peaks = {ndt_peaks_out, 8}, ndt_arr_stats = {ndt_stat_out, 12},
                  ndt_arr_probe = {ndt_probe_io, 6};
 static int ndt_arr_get(void *ref, float *out, int off, int max)
 {
@@ -651,6 +679,10 @@ static float ndt_loop(float since, float since_loop, int counter, void *ref)
     ndt_stat_out[5] = ndt_rwy_height;
     ndt_stat_out[6] = (float)ndt_side[0].peaks_mode;
     ndt_stat_out[7] = in.alt_ft + (in.vs_fpm < -NDT_BIAS_FPM ? in.vs_fpm * NDT_BIAS_MIN : 0.0f);
+    for (int side = 0; side < 2; side++) {
+        ndt_stat_out[8 + 2 * side] = (float)(ndt_side[side].mode ? ndt_side[side].solid[0] : 0);
+        ndt_stat_out[9 + 2 * side] = (float)(ndt_side[side].mode ? ndt_side[side].solid[1] : 0);
+    }
     if (shown) hl_work("nd terrain", t0, -1);
     return -1.0f;
 }

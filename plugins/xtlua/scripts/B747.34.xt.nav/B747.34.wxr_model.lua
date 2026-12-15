@@ -59,9 +59,10 @@ M.GAIN_NONE, M.GAIN_SHOW_CAL, M.GAIN_SHOW_VAR = 0, 1, 2
 --    approach warning GO AROUND, WINDSHEAR AHEAD (p.1580); its advisory
 --    nothing (the FCOM has no advisory)
 --  - the selected R/T powered and not failed (estimate: as for the WXR)
---  - an alert with neither EFIS WXR switch pushed shows the returns on each
---    ND in MAP, MAP CTR, VOR or APP; on one with TERR selected the returns
---    replace the terrain (p.1544); an actual alert ends TEST (p.1224)
+--  - an actual alert ends TEST (p.1224); its returns on the NDs: WXR selected
+--    automatically for a new alert (p.1544, p.1585: B747.34.nd_auto_model.lua
+--    from out.pws_actual; before 2026-12-15 (NAV-62) shown here only while
+--    the alert lasted)
 --  - TEST on the ground with WXR selected runs a 12 s test: the caution,
 --    then the master WARNING light and WINDSHEAR SYS, then the warning with
 --    GO AROUND, WINDSHEAR AHEAD and then WINDSHEAR AHEAD, WINDSHEAR AHEAD
@@ -97,8 +98,6 @@ function M.inputs()
         ra = 0, ra_valid = false,   -- ft, radio altitude
         to_thrust = false,          -- thrust lever 2 or 3 in the takeoff range
         xp_ws = 0,                  -- X-Plane's windshear_warning_systems
-        nd_shows = pair(true),      -- this side's ND in MAP, MAP CTR, VOR or APP (not centred)
-        terr = pair(false),         -- TERR selected on this side's EFIS
     }
 end
 
@@ -131,10 +130,10 @@ function M.new()
             xp_pws = 0,             -- X-Plane's EFIS_weather_pws: 1 (Auto) on the 570
             pws_scan = false,       -- the R/T scanning for windshear
             pws_alert = M.PWS_NONE, -- the alert (or the test's): PWS_*
+            pws_actual = M.PWS_NONE,    -- the actual alert (not the test's): the NDs' selection
             pws_test = false,       -- the PWS test's 12 s running
             pws_test_master = false,    -- the test's master WARNING light
             pws_sys_msg = false,    -- the test's WINDSHEAR SYS
-            pws_show = pair(false), -- this side's ND shows the returns for an alert
         },
     }
 end
@@ -181,8 +180,8 @@ end
 
 local XP_OF_SEL = {[M.SEL_WX] = M.XP_WX, [M.SEL_WXT] = M.XP_WXT, [M.SEL_MAP] = M.XP_MAP}
 
--- the PWS (the 570): the scanning, the alert, the test, and the returns
--- shown for an alert (see M.PWS_NONE above)
+-- the PWS (the 570): the scanning, the alert and the test (see M.PWS_NONE
+-- above)
 local function pws_update(s, inp, rt_ok)
     local out = s.out
     out.xp_pws = inp.pws and 1 or 0
@@ -217,6 +216,7 @@ local function pws_update(s, inp, rt_ok)
     end
     out.pws_test = tt ~= nil
     out.pws_alert = alert
+    out.pws_actual = alert
     out.pws_test_master, out.pws_sys_msg = false, false
     if tt then
         out.pws_alert = M.PWS_CAUTION
@@ -224,20 +224,15 @@ local function pws_update(s, inp, rt_ok)
         if tt >= M.PWS_TEST_WSA_S then out.pws_alert = M.PWS_WARN_TO
         elseif tt >= M.PWS_TEST_WARN_S then out.pws_alert = M.PWS_WARN_APP end
     end
-    -- the returns for an actual alert (p.1544)
-    local auto = alert ~= M.PWS_NONE and not inp.on[1] and not inp.on[2]
-    for i = 1, 2 do
-        out.pws_show[i] = alert ~= M.PWS_NONE and inp.nd_shows[i] and (auto or inp.terr[i])
-    end
 end
 
 function M.update(s, inp)
     local out = s.out
     -- either EFIS panel's WXR turns on the selected R/T (FCOM p.1040, ATA34_1
-    -- p.253), and a PWS alert showing the returns (p.1544)
+    -- p.253)
     local rt_ok = inp.power[s.rt] and not inp.failed
     pws_update(s, inp, rt_ok)
-    out.operating = (inp.on[1] or inp.on[2] or out.pws_show[1] or out.pws_show[2]) and rt_ok
+    out.operating = (inp.on[1] or inp.on[2]) and rt_ok
     out.stab = inp.att_valid[stab_iru(s.rt, inp.irs_src)]
     -- the faults (ATA34_1 p.246): the R/T (the selected one unpowered or
     -- failed: estimate), the antenna or the control panel stop the returns
@@ -277,9 +272,8 @@ function M.update(s, inp)
         out.tilt[i] = s.tilt[src]
         -- the gain is automatic but in MAP (FCOM p.1223, ATA34_1 p.260)
         out.gain[i] = (mode == M.XP_MAP) and s.gain[src] or M.GAIN_CAL
-        -- the ND's annunciations (with this side's WXR selected, or its
-        -- returns shown for a PWS alert)
-        out.nd_fail[i] = (inp.on[i] or out.pws_show[i]) and no_returns and mode ~= M.XP_TEST
+        -- the ND's annunciations (with this side's WXR selected)
+        out.nd_fail[i] = inp.on[i] and no_returns and mode ~= M.XP_TEST
         out.nd_fault[i] = (mode == M.XP_TEST) and fault or M.FAULT_NONE
         out.nd_msg[i] = M.FAULT_NONE
         if mode == M.XP_WX or mode == M.XP_WXT or mode == M.XP_MAP then

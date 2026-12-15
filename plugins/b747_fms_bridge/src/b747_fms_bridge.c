@@ -113,6 +113,11 @@
  * course, laminar/B747/ils/stn/..., for the nav module's ILS coverage (XTLua:
  * B747.34.xt.ils.lua) (ils_stn.c).
  *
+ * The GPWS's look-ahead terrain (2026-12-15; docs/overhaul/notes/ATA-34.md
+ * §31): X-Plane's terrain along the projected track, laminar/B747/gpws/ta/
+ * profile, for the GPWS's look-ahead alerts (XTLua: B747.34.xt.gpws.lua),
+ * and the terrain causing an alert painted on the NDs (gpws_ta.c).
+ *
  * Built with docs/overhaul/tools/build_fms_bridge.sh (MinGW-w64, the X-Plane
  * SDK 4.3.0) into ../64/win.xpl. Windows only (2026-11-01 the user).
  */
@@ -509,6 +514,7 @@ static XPLMDataRef text_ref(const char *name, XPLMGetDatab_f get)
 #include "magvar.c"
 #include "ils_stn.c"
 #include "nd_terr.c"
+#include "gpws_ta.c"
 
 PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
 {
@@ -568,6 +574,7 @@ PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
     mv_start();
     is_start();
     ndt_start();
+    gta_start();
     return 1;
 }
 
@@ -595,6 +602,7 @@ PLUGIN_API void XPluginStop(void)
     pw_stop();
     mv_stop();
     is_stop();
+    gta_stop();
     ndt_stop();
     if (menu) XPLMDestroyMenu(menu);
     if (menu_item >= 0) XPLMRemoveMenuItem(XPLMFindPluginsMenu(), menu_item);

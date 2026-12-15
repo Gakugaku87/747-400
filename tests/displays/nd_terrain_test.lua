@@ -141,24 +141,24 @@ rt:set(ND .. "mode/capt/sel_dial_pos", 2)
 frames(0.5)
 T.equal(rt:get(ND .. "capt/text/terr_msg1"), " ", "working: none")
 
--- (2026-12-15, notes/ATA-34.md §30) a PWS alert's weather radar returns
--- replace the terrain (FCOM p.1544: the radar's laminar/B747/wxr/pws_show,
--- with X-Plane's radar held on by B747.34.xt.wxr.lua)
-local PWS_SHOW = "laminar/B747/wxr/pws_show"
+-- (2026-12-15, GAP NAV-62, notes/ATA-34.md §31) TERR and WXR are one or the
+-- other on an ND: the radar's glue (B747.34.xt.wxr.lua) deselects TERR for
+-- a WXR push or a PWS alert's WXR (FCOM p.1544, p.1585); before (§30) the
+-- radar's laminar/B747/wxr/pws_show took the terrain off here
 rt:set(ND .. "data/capt/terr", 1)
 frames(0.5)
 T.equal(view(0), 1, "TERR: the picture")
-rt:set(PWS_SHOW, 0, 1)
+rt:set(ND .. "data/capt/terr", 0)
 rt:set("sim/cockpit2/EFIS/EFIS_weather_on", 1)
 rt:set("sim/cockpit2/EFIS/EFIS_weather_mode", 2)
 frames(0.5)
-T.equal(view(0), 0, "a PWS alert on the Captain's ND: no terrain")
+T.equal(view(0), 0, "WXR for a PWS alert (TERR deselected): no terrain")
 T.equal(rt:get(ND .. "capt/terr_sel"), 0, "X-Plane's map, the radar's picture, shown")
 T.equal(line("capt", 1), "WXR", "the weather radar's lines")
-T.equal(view(6), 1, "the F/O's terrain stays (no alert shown there)")
-rt:set(PWS_SHOW, 0, 0)
+T.equal(view(6), 1, "the F/O's terrain stays")
 rt:set("sim/cockpit2/EFIS/EFIS_weather_on", 0)
+rt:set(ND .. "data/capt/terr", 1)
 frames(0.5)
-T.equal(view(0), 1, "the alert over: the terrain again")
+T.equal(view(0), 1, "TERR again: the terrain")
 T.equal(line("capt", 1), "TERR", "TERR")
 T.done()

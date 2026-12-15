@@ -291,32 +291,19 @@ inp.power[1] = false
 step(0.1)
 T.equal(out.pws_scan, false, "the selected R/T unpowered: none (estimate)")
 T.equal(out.pws_alert, M.PWS_NONE, "no alert")
--- the returns shown for an alert (p.1544)
+-- (2026-12-15, NAV-62) the actual alert for the NDs' selection (p.1544,
+-- p.1585: B747.34.nd_auto_model.lua selects WXR; before, the returns were
+-- shown here while the alert lasted)
 pws_fresh(false)
 inp.ra = 1000
 step(12.1)
 inp.xp_ws = M.XP_WS_CAUTION
 step(0.1)
-T.equal(out.pws_show[1], true, "an alert, WXR on neither ND: the returns on the Captain's ND")
-T.equal(out.pws_show[2], true, "and the F/O's")
-T.equal(out.operating, true, "the R/T on")
-T.equal(out.xp_mode[1], M.XP_WX, "X-Plane's radar in WX on the Captain's ND")
-inp.nd_shows[2] = false
-step(0.1)
-T.equal(out.pws_show[2], false, "the F/O's ND in PLN or centred VOR or APP: none there")
-inp.nd_shows[2] = true
-inp.on[1] = true
-step(0.1)
-T.equal(out.pws_show[1], false, "WXR on the Captain's ND: not automatic")
-T.equal(out.pws_show[2], false, "nor on the F/O's")
-inp.terr[2] = true
-step(0.1)
-T.equal(out.pws_show[2], true, "TERR on the F/O's ND: the returns replace the terrain")
-inp.on[1], inp.terr[2] = false, false
+T.equal(out.pws_actual, M.PWS_CAUTION, "an alert: the actual one for the NDs' selection")
+T.equal(out.operating, false, "no WXR selected: the R/T stays off (the selection turns it on)")
 inp.xp_ws = 0
 step(0.1)
-T.equal(out.pws_show[1], false, "the alert over: none")
-T.equal(out.operating, false, "the R/T off again")
+T.equal(out.pws_actual, M.PWS_NONE, "the alert over")
 -- on the ground: scanning with WXR or the takeoff thrust (p.1579)
 pws_fresh(true)
 T.equal(out.pws_scan, false, "on the ground, no WXR, no takeoff thrust: not scanning")
@@ -338,6 +325,7 @@ M.test(s)
 step(0.1)
 T.equal(out.pws_test, true, "TEST with WXR on the ground: the PWS test")
 T.equal(out.pws_alert, M.PWS_CAUTION, "first the caution (amber WINDSHEAR, MONITOR RADAR DISPLAY)")
+T.equal(out.pws_actual, M.PWS_NONE, "not an actual alert (no automatic selection)")
 T.equal(out.pws_test_master, false, "no master WARNING yet")
 step(3.2)
 T.equal(out.pws_test_master, true, "then the master WARNING light")
