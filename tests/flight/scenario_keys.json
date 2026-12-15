@@ -10,7 +10,7 @@
     "traffic_stop": { "need": [], "may": [] },
     "route": { "need": ["entries"], "may": [] },
     "route_clear": { "need": [], "may": [] },
-    "cmd": { "need": ["name"], "may": ["duration", "async"] },
+    "cmd": { "need": ["name"], "may": ["duration", "async", "repeat"] },
     "set": { "need": ["dref", "value"], "may": ["rel", "round"] },
     "switch": { "need": ["dref", "value", "cmd"], "may": ["cmd_down"] },
     "wait": { "need": ["dref", "op", "value"], "may": ["timeout", "rel", "level"] },

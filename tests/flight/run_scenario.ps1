@@ -43,10 +43,11 @@
 #                                                (FlyWithLua B747_route.lua): each
 #                                                entry an "IDENT LAT LON ALT [ACTIVE]"
 #                                                line of route.txt
-#   cmd     {name, [duration], [async]}          run a command; with a duration it is
-#                                                held that long and the step waits,
+#   cmd     {name, [duration], [async],          run a command; with a duration it is
+#            [repeat]}                           held that long and the step waits,
 #                                                unless async (then the next steps run
-#                                                while it is held)
+#                                                while it is held); "repeat": n runs
+#                                                it n times (a knob turned n clicks)
 #   set     {dref, value, [rel], [round]}        write a dataref (with "rel": "<as>",
 #                                                the remembered value plus value;
 #                                                "round": n, to a multiple of n)
@@ -594,9 +595,13 @@ foreach ($step in $spec.steps) {
             'route_clear' { Invoke-XPCommand 'FlyWithLua/B747_route/clear'; Add-Result $step 'info' 'route cleared' }
             'cmd' {
                 $d = if ($step.duration) { [double]$step.duration } else { 0 }
-                Invoke-XPCommand $step.name $d
-                if ($d -gt 0 -and -not $step.async) { Start-Sleep -Milliseconds ([int]($d * 1000) + 200) }
-                Add-Result $step 'info' $step.name
+                $reps = if ($step.repeat) { [int]$step.repeat } else { 1 }
+                for ($k = 0; $k -lt $reps; $k++) {
+                    Invoke-XPCommand $step.name $d
+                    if ($d -gt 0 -and -not $step.async) { Start-Sleep -Milliseconds ([int]($d * 1000) + 200) }
+                    elseif ($reps -gt 1) { Start-Sleep -Milliseconds 50 }
+                }
+                Add-Result $step 'info' $(if ($reps -gt 1) { "$($step.name) x $reps" } else { $step.name })
             }
             'set' {
                 $v = Get-Expected $step
