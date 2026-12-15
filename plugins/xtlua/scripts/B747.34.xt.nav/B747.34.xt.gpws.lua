@@ -59,6 +59,7 @@ B747DR_gpws_windshear           = find_dataref("laminar/B747/gpws/windshear")
 B747DR_gpws_warning             = find_dataref("laminar/B747/gpws/warning")
 B747DR_gpws_alert               = find_dataref("laminar/B747/gpws/alert")
 B747DR_gpws_gs_inhibited        = find_dataref("laminar/B747/gpws/gs_inhibited")
+B747DR_gpws_terr_status         = find_dataref("laminar/B747/gpws/terr_status")
 
 -- EICAS slots (B747.87.xt.warning.lua)
 local ADV_ALT_CALLOUTS, ADV_GND_PROX_SYS, ADV_TERR_POS, ADV_TERR_OVRD, ADV_WINDSHEAR_SYS = 6, 181, 288, 289, 298
@@ -157,6 +158,7 @@ function B747_gpws()
     if B747DR_gpws_alert ~= v then B747DR_gpws_alert = v end
     v = B747_nav_flag(out.gs_inhibited)
     if B747DR_gpws_gs_inhibited ~= v then B747DR_gpws_gs_inhibited = v end
+    if B747DR_gpws_terr_status ~= out.terr_status then B747DR_gpws_terr_status = out.terr_status end
     B747_nav_put(B747DR_gpws_CAS_advisory, ADV_ALT_CALLOUTS, B747_nav_flag(out.msg_alt_callouts))
     B747_nav_put(B747DR_gpws_CAS_advisory, ADV_GND_PROX_SYS, B747_nav_flag(out.msg_gnd_prox_sys))
     B747_nav_put(B747DR_gpws_CAS_advisory, ADV_TERR_POS, B747_nav_flag(out.msg_terr_pos))

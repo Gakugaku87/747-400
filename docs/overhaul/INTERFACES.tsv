@@ -2063,6 +2063,7 @@ laminar/B747/nd/capt/tcas/tag_color	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/tcas/tag_dy	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/tcas_fail	dataref	panel	B747.34.nav
 laminar/B747/nd/capt/tcas_off	dataref	panel	B747.30.fltMgmt
+laminar/B747/nd/capt/terr_sel	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/bluetext0	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/bluetext1	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/bluetext10	dataref	panel	B747.61.nd
@@ -2288,6 +2289,8 @@ laminar/B747/nd/capt/text/redtext7	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/redtext8	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/redtext9	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/show	dataref	panel	B747.61.nd
+laminar/B747/nd/capt/text/terr_msg1	dataref	panel	B747.61.nd
+laminar/B747/nd/capt/text/terr_msg2	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/tilt	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/whitetext0	dataref	panel	B747.61.nd
 laminar/B747/nd/capt/text/whitetext1	dataref	panel	B747.61.nd
@@ -2514,6 +2517,7 @@ laminar/B747/nd/fo/tcas/tag_color	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/tcas/tag_dy	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/tcas_fail	dataref	panel	B747.34.nav
 laminar/B747/nd/fo/tcas_off	dataref	panel	B747.30.fltMgmt
+laminar/B747/nd/fo/terr_sel	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/bluetext0	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/bluetext1	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/bluetext10	dataref	panel	B747.61.nd
@@ -2739,6 +2743,8 @@ laminar/B747/nd/fo/text/redtext7	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/redtext8	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/redtext9	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/show	dataref	panel	B747.61.nd
+laminar/B747/nd/fo/text/terr_msg1	dataref	panel	B747.61.nd
+laminar/B747/nd/fo/text/terr_msg2	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/tilt	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/whitetext0	dataref	panel	B747.61.nd
 laminar/B747/nd/fo/text/whitetext1	dataref	panel	B747.61.nd

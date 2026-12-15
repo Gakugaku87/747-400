@@ -782,3 +782,16 @@ B747DR_nd_fo_crs_text3 = deferred_dataref("laminar/B747/nd/fo/crs/text3", "strin
 -- to [9]: the view (0 none, 1 MAP expanded, 2 MAP CTR, 3 PLAN), the map's
 -- centre's latitude and longitude, the true direction up, pixels per NM
 B747DR_nd_line_view = deferred_dataref("laminar/B747/nd/line/view", "array[10]")
+-- (2026-12-15; notes/ATA-34.md §28) each ND's terrain picture for the FMS
+-- bridge plugin (laminar/B747/nd/terr/view: the Captain's [0] to [5], the
+-- F/O's [6] to [11]: 0 none, 1 expanded, 2 MAP CTR; the airplane's latitude
+-- and longitude, the true direction up, pixels per NM; a spare), TERR
+-- selected in a terrain mode (the panel hides X-Plane's EFIS map: FCOM
+-- p.1540), TERR OVRD, FAIL or POS on two lines (FCOM p.1543)
+B747DR_nd_terr_view = deferred_dataref("laminar/B747/nd/terr/view", "array[12]")
+B747DR_nd_capt_terr_sel = deferred_dataref("laminar/B747/nd/capt/terr_sel", "number")
+B747DR_nd_fo_terr_sel = deferred_dataref("laminar/B747/nd/fo/terr_sel", "number")
+B747DR_text_capt_terr_msg1 = deferred_dataref("laminar/B747/nd/capt/text/terr_msg1", "string")
+B747DR_text_capt_terr_msg2 = deferred_dataref("laminar/B747/nd/capt/text/terr_msg2", "string")
+B747DR_text_fo_terr_msg1 = deferred_dataref("laminar/B747/nd/fo/text/terr_msg1", "string")
+B747DR_text_fo_terr_msg2 = deferred_dataref("laminar/B747/nd/fo/text/terr_msg2", "string")
