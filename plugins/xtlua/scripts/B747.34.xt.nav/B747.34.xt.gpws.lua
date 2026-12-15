@@ -8,9 +8,18 @@
 -- PROX light, PULL UP and WINDSHEAR on the PFDs, WINDSHEAR on the NDs, the
 -- warning for master WARNING, and the EICAS advisories.
 -- B747.34.xt.nav.lua loads it after B747.34.xt.ra.lua.
+-- (2026-12-15, GAP NAV-62; notes/ATA-34.md §31) the look-ahead terrain
+-- alerts and the terrain clearance floor: the FMS bridge's terrain profile
+-- in (laminar/B747/gpws/ta/profile, geom: gpws_ta.c), the runways near from
+-- X-Plane's navigation data (B747.34.gpws_rwy.lua), the floors of the
+-- solid terrain out to the bridge (ta/floor), TERRAIN on the NDs (pws,
+-- pws_text), and the alert for the NDs' automatic TERR (B747_gpws_out:
+-- B747.34.xt.wxr.lua, later in the frame).
 
 dofile("B747.34.gpws_model.lua")
 local GP = B747_gpws_model
+dofile("B747.34.gpws_rwy.lua")
+local RW = B747_gpws_rwy
 
 simDR_gpws_time                 = find_dataref("sim/time/total_running_time_sec")
 simDR_gpws_vs_inertial          = find_dataref("sim/flightmodel/position/vh_ind_fpm")
@@ -67,6 +76,18 @@ B747DR_gpws_terr_status         = find_dataref("laminar/B747/gpws/terr_status")
 B747DR_gpws_pws                 = find_dataref("laminar/B747/gpws/pws")
 B747DR_gpws_pws_text            = find_dataref("laminar/B747/gpws/pws_text")
 local PWS_TEXT = "WINDSHEAR"
+-- (2026-12-15, NAV-62) the look-ahead terrain
+simDR_gpws_lat                  = find_dataref("sim/flightmodel/position/latitude")
+simDR_gpws_lon                  = find_dataref("sim/flightmodel/position/longitude")
+simDR_gpws_true_track           = find_dataref("sim/flightmodel/position/hpath")
+simDR_gpws_groundspeed          = find_dataref("sim/flightmodel/position/groundspeed")
+B747DR_gpws_ta_profile          = find_dataref("laminar/B747/gpws/ta/profile")
+B747DR_gpws_ta_geom             = find_dataref("laminar/B747/gpws/ta/geom")
+B747DR_gpws_ta_floor            = find_dataref("laminar/B747/gpws/ta/floor")
+local TERR_TEXT = "TERRAIN"
+local TA_BINS = 40                              -- the profile's (the init script's array)
+local TA_STALE_S = 2                            -- a profile older: none (the bridge's every 0.5 s)
+local MS_TO_KT = 1.943844
 
 -- EICAS slots (B747.87.xt.warning.lua)
 local ADV_ALT_CALLOUTS, ADV_GND_PROX_SYS, ADV_TERR_POS, ADV_TERR_OVRD, ADV_WINDSHEAR_SYS = 6, 181, 288, 289, 298
@@ -89,6 +110,21 @@ local gpws_state = GP.new()
 local gpws_inputs = GP.inputs()
 local gpws_t0 = nil
 local gpws_pushes = nil
+-- the runway data base: X-Plane's navigation data, Custom Data's when it
+-- has them (a Navigraph cycle) else the default, as the FMC's (B747.68.
+-- xt.fms.lua); B747_GPWS_RWY_FOLDER for the tests
+local function rwy_folder()
+    if B747_GPWS_RWY_FOLDER then return B747_GPWS_RWY_FOLDER end
+    local f = io.open("Custom Data/earth_nav.dat", "rb")
+    if f then f:close() return "Custom Data/" end
+    return "Resources/default data/"
+end
+local RWY_FOLDER = rwy_folder()
+local gpws_rwy = RW.new(function(name) return io.open(RWY_FOLDER .. name, "rb") end)
+local gpws_rwy_out = {}
+local gpws_ta_count, gpws_ta_t = nil, 0
+local gpws_floor_put = {}                       -- the floors written last
+local gpws_floor_tail = {0, 0, 0}               -- the alert and the floors' profiles, this frame's
 
 -- (2026-12-15, NAV-62) the GPWS's outputs for the other glues (B747.34.
 -- xt.wxr.lua: the immediate windshear and the look-ahead alert, for the
@@ -98,6 +134,9 @@ function B747_gpws_out() return gpws_state.out end
 function B747_gpws()
     local now = simDR_gpws_time
     if gpws_t0 == nil then gpws_t0 = now end
+    -- (NAV-62) the runway data base reads a little each frame from the start
+    local lat, lon = simDR_gpws_lat, simDR_gpws_lon
+    RW.step(gpws_rwy, lat, lon, now)
     if now - gpws_t0 < INIT_S then return end
 
     local inp = gpws_inputs
@@ -157,6 +196,29 @@ function B747_gpws()
     end
     for code, n in pairs(OPTION) do inp.callout_off[code] = B747DR_gpws_snd_options[n] > 0.5 end
     inp.gps_valid = B747DR_gpws_gps_valid[0] > 0.5 or B747DR_gpws_gps_valid[1] > 0.5
+    -- (NAV-62) the look-ahead terrain and the TCF: the IRSs' positions, the
+    -- ground speed, the runways near, the bridge's profile when it is current
+    inp.irs_pos_valid = B747DR_gpws_irs_nav_valid[0] > 0.5 or B747DR_gpws_irs_nav_valid[1] > 0.5
+        or B747DR_gpws_irs_nav_valid[2] > 0.5
+    inp.gs = simDR_gpws_groundspeed * MS_TO_KT
+    local rw = RW.nearest(gpws_rwy, lat, lon, simDR_gpws_true_track, gpws_rwy_out)
+    inp.rwy_ready, inp.rwy_found = gpws_rwy.ready, rw.found
+    inp.rwy_seg_nm, inp.rwy_elev, inp.rwy_ahead, inp.rwy_tcf_nm = rw.seg_nm, rw.elev, rw.ahead, rw.tcf_nm
+    inp.apt_found, inp.apt_elev = rw.apt_found, rw.apt_elev
+    -- the profile and its number and start read every frame (a read of
+    -- another plugin's dataref gives the last read's fetch: these from one
+    -- frame, the number naming the profile read; 2026-12-16)
+    local geom = B747DR_gpws_ta_geom
+    local count, bin_nm, lat0, lon0 = geom[0], geom[1], geom[3], geom[4]
+    local prof = inp.ta_profile
+    for k = 1, TA_BINS do prof[k] = B747DR_gpws_ta_profile[k - 1] end
+    if count ~= gpws_ta_count then gpws_ta_count, gpws_ta_t = count, now end
+    inp.ta_valid = count > 0 and now - gpws_ta_t < TA_STALE_S
+    inp.ta_prof = count
+    if inp.ta_valid then
+        inp.ta_bin_nm = bin_nm
+        inp.ta_off_nm = RW.distance(lat0, lon0, lat, lon)
+    end
 
     local out = GP.update(gpws_state, inp, SIM_PERIOD)
     if B747DR_gpws_voice ~= out.voice then B747DR_gpws_voice = out.voice end
@@ -168,8 +230,29 @@ function B747_gpws()
     if B747DR_gpws_pull_up ~= v then B747DR_gpws_pull_up = v end
     v = B747_nav_flag(out.windshear)
     if B747DR_gpws_windshear ~= v then B747DR_gpws_windshear = v end
-    if B747DR_gpws_pws ~= out.pws then B747DR_gpws_pws = out.pws end
-    if B747DR_gpws_pws_text ~= PWS_TEXT then B747DR_gpws_pws_text = PWS_TEXT end
+    -- the NDs' WINDSHEAR or TERRAIN (NAV-62)
+    if B747DR_gpws_pws ~= out.nd_alert then B747DR_gpws_pws = out.nd_alert end
+    local text = out.nd_terrain and TERR_TEXT or PWS_TEXT
+    if B747DR_gpws_pws_text ~= text then B747DR_gpws_pws_text = text end
+    -- the floors of the solid terrain for the bridge, the changed ones
+    for k = 1, TA_BINS do
+        local c, w = out.ta_floor_c[k] or GP.TA_NO_FLOOR, out.ta_floor_w[k] or GP.TA_NO_FLOOR
+        if gpws_floor_put[k] ~= c then gpws_floor_put[k] = c; B747DR_gpws_ta_floor[k - 1] = c end
+        if gpws_floor_put[TA_BINS + k] ~= w then
+            gpws_floor_put[TA_BINS + k] = w
+            B747DR_gpws_ta_floor[TA_BINS + k - 1] = w
+        end
+    end
+    -- the alert, and the numbers of the profiles the caution's and the
+    -- warning's floors were set on (the bridge paints them on those)
+    local tail = gpws_floor_tail
+    tail[1], tail[2], tail[3] = out.ta, out.ta_prof_c, out.ta_prof_w
+    for i = 1, 3 do
+        if gpws_floor_put[2 * TA_BINS + i] ~= tail[i] then
+            gpws_floor_put[2 * TA_BINS + i] = tail[i]
+            B747DR_gpws_ta_floor[2 * TA_BINS + i - 1] = tail[i]
+        end
+    end
     v = B747_nav_flag(out.warning)
     if B747DR_gpws_warning ~= v then B747DR_gpws_warning = v end
     v = B747_nav_flag(out.alert)
@@ -188,4 +271,9 @@ function B747_gpws_flight_start()
     gpws_state = GP.new()
     gpws_t0 = nil
     gpws_pushes = nil
+    -- (NAV-62) the runways searched again where the flight starts (the
+    -- airports and the runways read kept); the profile and the floors anew
+    gpws_rwy.pending, gpws_rwy.search_t, gpws_rwy.ready = nil, nil, false
+    gpws_ta_count, gpws_ta_t = nil, 0
+    gpws_floor_put = {}
 end

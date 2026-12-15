@@ -1,9 +1,12 @@
--- 747-400 GPWS without X-Plane (5-1 step 4b): the GPWC's modes 1-7 (no
--- look-ahead terrain, no terrain clearance floor: no terrain data base), the
+-- 747-400 GPWS without X-Plane (5-1 step 4b): the GPWC's modes 1-7, the
 -- GND PROX panel, the voices one at a time, the altitude callouts of the 405,
 -- the lights and the EICAS messages. Logic and sources:
 -- docs/overhaul/notes/ATA-34.md §3.8, §4.9, §14 (ATA34_2 34-46 p.122-210;
--- FCOM p.1531-1539, p.1555, p.1571-1583, p.1604-1605).
+-- FCOM p.1531-1539, p.1555, p.1571-1583, p.1604-1605). (2026-12-15, GAP
+-- NAV-62: §31) the look-ahead terrain alerts over the FMS bridge's terrain
+-- profile (X-Plane's scenery as the GPWC's terrain data base) and the
+-- terrain clearance floor over the runways of B747.34.gpws_rwy.lua; before,
+-- neither (no terrain data base).
 --
 --   local G = B747_gpws_model               -- in XTLua, after dofile
 --   local G = dofile(".../B747.34.gpws_model.lua")  -- in the tests
@@ -160,6 +163,71 @@ M.FLAP_OVRD_KT, M.GEAR_OVRD_KT, M.OVRD_SPEED_S = 250, 290, 60
 -- terr_status, the ND module's TERR OVRD, FAIL and POS: FCOM p.1543)
 M.TERR_OK, M.TERR_OVRD, M.TERR_FAIL, M.TERR_POS = 0, 1, 2, 3
 
+-- (2026-12-15, GAP NAV-62; notes/ATA-34.md §31) the look-ahead terrain
+-- alerts (FCOM p.1571-1573: from "estimated time to impact", on the
+-- airplane's position, altitude, present track, vertical path and ground
+-- speed; ATA34_2 p.194: the caution about 60 s ahead, the warning about
+-- 30 s): over the FMS bridge's terrain along the projected track (plugins/
+-- b747_fms_bridge/src/gpws_ta.c: the highest terrain in each bin across
+-- Honeywell's ribbon), a caution where the terrain comes within the
+-- required terrain clearance (RTC) of the flight path within TA_CAUTION_S,
+-- a warning where it reaches the path within TA_WARN_S (projected impact:
+-- FCOM p.1573). Honeywell: the MK V and MK VII EGPWS Pilot's Guide
+-- 060-4241-000 Rev H (outside _ref): the warning "30-seconds or up to 4
+-- nm" (p.30). The RTC: TSO-C151's table (en route 700 ft level, 500 ft
+-- descending; terminal 350, 300; approach 150, 100), reduced toward the
+-- runway (its note 2) to nothing 1 NM from it. Estimates: the caution's
+-- 8 NM (twice the warning's), the phases by the distance to the nearest
+-- runway (approach within 5 NM, terminal within 15 NM: the TSO's
+-- definitions not seen), descending below -500 fpm, the RTC at most half
+-- the height above the nearest runway (Honeywell p.29: the look-down
+-- distance "a function of the aircraft's altitude with respect to the
+-- nearest or destination runway"; beyond the runway search, the nearest
+-- airport's elevation at any distance), the look-ahead ending 1 NM before a
+-- runway ahead (Honeywell p.29: its distance "depends on speed and
+-- distance to the nearest runway"), the path's slope smoothed over 1 s,
+-- each alert held 2 s, nothing below 30 ft RA (as the TCF: ATA34_2 p.198)
+-- nor before the runway data base is searched
+M.TA_NODATA = -99999          -- a bin without terrain data (the bridge's)
+M.TA_NO_FLOOR = 1e6           -- no floor: the bridge paints no solid terrain there
+M.TA_NONE, M.TA_CAUTION, M.TA_WARNING = 0, 1, 2
+M.TA_CAUTION_S, M.TA_WARN_S = 60, 30
+M.TA_CAUTION_MAX_NM, M.TA_WARN_MAX_NM = 8, 4
+M.TA_RWY_CAP_NM = 1
+M.RTC_ENROUTE, M.RTC_TERMINAL, M.RTC_APPROACH = {700, 500}, {350, 300}, {150, 100}
+M.TERMINAL_NM, M.APPROACH_NM, M.APPROACH_ZERO_NM = 15, 5, 1
+M.DESCENDING_FPM = -500
+M.RTC_HGT_FRACTION = 0.5
+M.TA_SLOPE_TAU_S, M.TA_HOLD_S, M.TA_LOW_FT = 1, 2, 30
+M.TA_MIN_GS_KT = 30           -- slower: a level path
+
+-- an alert's floors kept (2026-12-16, s516: a warning held by TA_HOLD_S, or
+-- its profile followed by a newer one from further on, painted no red: the
+-- newer profile's bins in reach lay elsewhere, under the floors)
+local function ta_keep(kept, floors, n)
+    for k = 1, n do kept[k] = floors[k] or M.TA_NO_FLOOR end
+    for k = n + 1, #kept do kept[k] = nil end
+end
+
+-- the terrain clearance floor (ATA34_2 p.197-198; FCOM p.1573 TOO LOW
+-- TERRAIN): the radio altitude against an envelope rising with the
+-- distance from the nearest runway (Honeywell p.26: from half the runway's
+-- length and a bias from its centre, to 400 ft at 4 NM, 400 ft to 12 NM,
+-- 700 ft from 15 NM); TOO LOW TERRAIN at once and again for each further
+-- 20 % loss of radio altitude, the GND PROX light until above it (ATA34_2
+-- p.198; Honeywell p.27); inhibited on the ground, within 20 s of takeoff,
+-- below 30 ft RA (p.198) and by TERR OVRD (FCOM p.1573). Estimates: the
+-- bias 0.5 NM (Honeywell: 1/2 to 2 NM by the position's accuracy), the
+-- envelope's 700 ft with no runway within the search
+M.TCF_BIAS_NM = 0.5
+M.TCF_FLOOR = {{0, 0}, {4, 400}, {12, 400}, {15, 700}}
+M.TCF_LOW_FT, M.TCF_AFTER_TAKEOFF_S, M.TCF_REPEAT_LOSS = 30, 20, 0.20
+M.TCF_VOICE_S = 1.0           -- once: the recording's 0.98 s (fmod/warnings.bank)
+-- the NDs' message (out.nd_alert as out.pws, out.nd_terrain: TERRAIN, else
+-- WINDSHEAR) in one place (FCOM p.1542 item 5, p.1544). Estimate: the
+-- PWS's warning first, then the look-ahead's warning, the PWS's caution,
+-- the look-ahead's caution
+
 function M.inputs()
     return {
         power = true,               -- the GPWC: AC bus 3
@@ -183,6 +251,19 @@ function M.inputs()
         mins_ref = 0, mins = 0,     -- the captain's minimums: the altitude it compares and the setting
         callout_off = {},           -- [code] = true: the CDU's sound option turns it off
         gps_valid = true,           -- any GPS navigating (TERR POS)
+        -- (2026-12-15, NAV-62) the look-ahead terrain and the TCF
+        irs_pos_valid = true,       -- an IRS position (the TCF's without GPS: ATA34_2 p.197)
+        gs = 0,                     -- kt, ground speed
+        ta_valid = false,           -- the bridge's terrain profile current
+        ta_profile = {},            -- [1..n] its bins' highest terrain, ft MSL (TA_NODATA: none)
+        ta_prof = 0,                -- the profile's number (the bridge's: geom[0])
+        ta_bin_nm = 0.25,           -- a bin's length
+        ta_off_nm = 0,              -- flown since the profile's start
+        rwy_ready = false,          -- the runway data base searched (B747.34.gpws_rwy.lua)
+        rwy_found = false,          -- a runway near
+        rwy_seg_nm = 0, rwy_elev = 0, rwy_ahead = false,    -- the nearest runway's
+        rwy_tcf_nm = 0,             -- the TCF's distance: to a centre less half the length
+        apt_found = false, apt_elev = 0,    -- the nearest airport at any distance, its elevation (ft)
     }
 end
 
@@ -200,6 +281,12 @@ function M.new()
         pws_prev = M.PWS_NONE, pws_voice = M.V_NONE, pws_voice_until = 0,
         callout = 0, callout_until = 0, last_callout = 0,
         flap_ovrd_s = 0, gear_ovrd_s = 0,
+        liftoff_t = nil,
+        ta_slope = 0, ta_c_until = 0, ta_w_until = 0, ta_w_since = nil, ta_fc = {}, ta_fw = {},
+        -- the floors of the evaluation that last gave the caution (warning)
+        -- and its profile's number, kept while the alert lasts
+        ta_lc = {}, ta_lw = {}, ta_lc_prof = 0, ta_lw_prof = 0,
+        tcf_on = false, tcf_ra = 0, tcf_voice_until = 0,
     }
     for _, v in ipairs(M.CALLOUTS) do s.armed[v] = false end
     s.out = {
@@ -219,6 +306,12 @@ function M.new()
         msg_terr_pos = false, msg_windshear_sys = false,
         -- (2026-12-15) the look-ahead terrain display's state for the NDs
         terr_status = M.TERR_OK,
+        -- (2026-12-15, NAV-62) the look-ahead alert (TA_*), each bin's
+        -- caution and warning floors (ft MSL, TA_NO_FLOOR: none) while it
+        -- lasts, for the NDs' solid terrain, and the numbers of the
+        -- profiles they were set on (0: none); the TCF; the NDs' message
+        ta = M.TA_NONE, ta_floor_c = {}, ta_floor_w = {}, ta_prof_c = 0, ta_prof_w = 0, tcf = false,
+        nd_alert = M.ND_WS_NONE, nd_terrain = false,
     }
     return s
 end
@@ -228,6 +321,38 @@ local function lerp(x, x1, y1, x2, y2)
     if x <= x1 then return y1 end
     if x >= x2 then return y2 end
     return y1 + (y2 - y1) * (x - x1) / (x2 - x1)
+end
+
+-- (2026-12-15, NAV-62) the required terrain clearance (feet) in the
+-- nearest runway's phase, at most a part of the height above it (beyond
+-- the runway search: above the nearest airport)
+function M.rtc(inp)
+    local col = inp.vs < M.DESCENDING_FPM and 2 or 1
+    local r = M.RTC_ENROUTE[col]
+    local ref = nil
+    if inp.rwy_found then
+        local d = inp.rwy_seg_nm
+        if d < M.APPROACH_NM then
+            r = lerp(d, M.APPROACH_ZERO_NM, 0, M.APPROACH_NM, M.RTC_APPROACH[col])
+        elseif d < M.TERMINAL_NM then
+            r = M.RTC_TERMINAL[col]
+        end
+        ref = inp.rwy_elev
+    elseif inp.apt_found then
+        ref = inp.apt_elev
+    end
+    if ref then r = math.min(r, math.max(0, M.RTC_HGT_FRACTION * (inp.alt - ref))) end
+    return r
+end
+
+-- the TCF's floor (feet of radio altitude) d NM out from the envelope's start
+function M.tcf_floor(d)
+    local f = M.TCF_FLOOR
+    if d <= f[1][1] then return f[1][2] end
+    for k = 2, #f do
+        if d <= f[k][1] then return lerp(d, f[k - 1][1], f[k - 1][2], f[k][1], f[k][2]) end
+    end
+    return f[#f][2]
 end
 
 -- the height the mode 2 curve reaches at a closure rate
@@ -267,6 +392,7 @@ function M.update(s, inp, dt)
     local t = s.t
     local liftoff = air_ground(s, inp)
     out.in_air = s.in_air
+    if liftoff then s.liftoff_t = t end
 
     local ra, vs = inp.ra, inp.vs
     local descent = -vs
@@ -484,9 +610,100 @@ function M.update(s, inp, dt)
     end
     if ws or t >= s.pws_voice_until then s.pws_voice = M.V_NONE end
 
+    -- (2026-12-15, NAV-62) the look-ahead terrain alerts: each bin of the
+    -- profile within the caution's (warning's) distance against the flight
+    -- path less the RTC (the path), the path the lower at the bin's ends.
+    -- Not with TERR OVRD (FCOM p.1573), TERR POS (p.1543), a windshear or
+    -- a PWS warning (p.1531, p.1582)
+    local n_bins = #inp.ta_profile
+    local fc, fw = s.ta_fc, s.ta_fw
+    for k = 1, n_bins do fc[k], fw[k] = nil, nil end
+    local slope = inp.gs > M.TA_MIN_GS_KT and inp.vs / (inp.gs / 60) or 0       -- ft a NM
+    s.ta_slope = s.ta_slope + (slope - s.ta_slope) * math.min(1, dt / M.TA_SLOPE_TAU_S)
+    local ta_on = inp.power and s.in_air and not inp.terr_ovrd and inp.gps_valid and not quiet
+        and inp.ta_valid and inp.alt_valid and inp.rwy_ready and not (inp.ra_valid and ra < M.TA_LOW_FT)
+    local ta_c, ta_w = false, false
+    if ta_on then
+        local nm_s = inp.gs / 3600
+        local dc = math.min(nm_s * M.TA_CAUTION_S, M.TA_CAUTION_MAX_NM)
+        local dw = math.min(nm_s * M.TA_WARN_S, M.TA_WARN_MAX_NM)
+        if inp.rwy_found and inp.rwy_ahead then
+            local cap = math.max(0, inp.rwy_seg_nm - M.TA_RWY_CAP_NM)
+            dc, dw = math.min(dc, cap), math.min(dw, cap)
+        end
+        local rtc = M.rtc(inp)
+        local bin, off, sl, prof = inp.ta_bin_nm, inp.ta_off_nm, s.ta_slope, inp.ta_profile
+        for k = 1, n_bins do
+            local x0 = (k - 1) * bin - off
+            local x1 = x0 + bin
+            local hi = prof[k]
+            if x1 > 0 and x0 < dc and hi > M.TA_NODATA then
+                -- the path at the bin's ends within the distance looked at
+                -- (2026-12-16: the first bin's end, 0.25 NM on, put the
+                -- landing path below the runway from 70 ft RA: s114)
+                local a = math.max(x0, 0) * sl
+                fc[k] = inp.alt + math.min(a, math.min(x1, dc) * sl) - rtc
+                if hi > fc[k] then ta_c = true end
+                if x0 < dw then
+                    fw[k] = inp.alt + math.min(a, math.min(x1, dw) * sl)
+                    if hi > fw[k] then ta_w = true end
+                end
+            end
+        end
+        if ta_c then
+            s.ta_c_until = t + M.TA_HOLD_S
+            ta_keep(s.ta_lc, fc, n_bins)
+            s.ta_lc_prof = inp.ta_prof
+        end
+        if ta_w then
+            s.ta_w_until = t + M.TA_HOLD_S
+            ta_keep(s.ta_lw, fw, n_bins)
+            s.ta_lw_prof = inp.ta_prof
+        end
+    else
+        s.ta_c_until, s.ta_w_until = 0, 0
+    end
+    local ta = M.TA_NONE
+    if t < s.ta_w_until then ta = M.TA_WARNING elseif t < s.ta_c_until then ta = M.TA_CAUTION end
+    if ta == M.TA_WARNING then s.ta_w_since = s.ta_w_since or t else s.ta_w_since = nil end
+    out.ta = ta
+    -- the floors while the alert lasts: the solid amber and red terrain
+    -- (FCOM p.1541, p.1573), those of the evaluation that last gave it,
+    -- with its profile's number: the bridge paints them on that profile
+    -- (the terrain that gave the alert, through its hold and a pause)
+    for k = 1, n_bins do
+        out.ta_floor_c[k] = ta ~= M.TA_NONE and s.ta_lc[k] or M.TA_NO_FLOOR
+        out.ta_floor_w[k] = ta == M.TA_WARNING and s.ta_lw[k] or M.TA_NO_FLOOR
+    end
+    for k = n_bins + 1, #out.ta_floor_c do out.ta_floor_c[k], out.ta_floor_w[k] = nil, nil end
+    out.ta_prof_c = ta ~= M.TA_NONE and s.ta_lc_prof or 0
+    out.ta_prof_w = ta == M.TA_WARNING and s.ta_lw_prof or 0
+
+    -- (2026-12-15, NAV-62) the terrain clearance floor, on GPS or IRS
+    -- positions (ATA34_2 p.197)
+    local tcf = false
+    if inp.power and s.in_air and not inp.terr_ovrd and not quiet and (inp.gps_valid or inp.irs_pos_valid)
+        and inp.rwy_ready and inp.ra_valid and ra >= M.TCF_LOW_FT
+        and not (s.liftoff_t and t - s.liftoff_t < M.TCF_AFTER_TAKEOFF_S) then
+        local d = inp.rwy_found and inp.rwy_tcf_nm - M.TCF_BIAS_NM or math.huge
+        tcf = ra < M.tcf_floor(d)
+    end
+    if tcf then
+        if not s.tcf_on then
+            s.tcf_on, s.tcf_ra, s.tcf_voice_until = true, ra, t + M.TCF_VOICE_S
+        elseif ra <= s.tcf_ra * (1 - M.TCF_REPEAT_LOSS) then
+            s.tcf_ra, s.tcf_voice_until = ra, t + M.TCF_VOICE_S
+        end
+    else
+        s.tcf_on, s.tcf_voice_until = false, 0
+    end
+    out.tcf = tcf
+
     -- lights
     local alert = m1 > 0 or s.m2_on or s.m2_gain or m3 or m4 ~= M.V_NONE or m5
-    out.pull_up = not quiet and (m1 == 2 or (s.m2_on and s.m2_warn))
+    -- (NAV-62) the look-ahead warning: PULL UP and the master WARNING, its
+    -- caution and the TCF the GND PROX light (FCOM p.1573)
+    out.pull_up = not quiet and (m1 == 2 or (s.m2_on and s.m2_warn) or ta == M.TA_WARNING)
     out.windshear = ws or pws_warn
     if pws_warn then out.pws = M.ND_WS_RED
     elseif pws == M.PWS_CAUTION then out.pws = M.ND_WS_AMBER
@@ -494,8 +711,16 @@ function M.update(s, inp, dt)
     -- the radar's PWS test lights the master WARNING before its warning
     -- (p.1224)
     out.warning = out.pull_up or ws or pws_warn or (inp.pws_test_master and not ws)
-    out.gnd_prox_light = not quiet and alert
-    out.alert = alert or ws
+    out.gnd_prox_light = not quiet and (alert or ta == M.TA_CAUTION or tcf)
+    out.alert = alert or ws or ta ~= M.TA_NONE or tcf
+    out.nd_alert, out.nd_terrain = out.pws, false
+    if out.pws ~= M.ND_WS_RED then
+        if ta == M.TA_WARNING then
+            out.nd_alert, out.nd_terrain = M.ND_WS_RED, true
+        elseif ta == M.TA_CAUTION and out.pws == M.ND_WS_NONE then
+            out.nd_alert, out.nd_terrain = M.ND_WS_AMBER, true
+        end
+    end
 
     -- the voice: each mode's request, the highest priority one
     local want = {}
@@ -511,6 +736,13 @@ function M.update(s, inp, dt)
         if m4 ~= M.V_NONE then want[m4] = true end
         if m5 then want[M.V_GLIDE_SLOPE] = true end
         if t < s.bank_until then want[M.V_BANK_ANGLE] = true end
+        -- (NAV-62) TERRAIN, TERRAIN, then PULL UP (FCOM p.1573); TOO LOW
+        -- TERRAIN (no CAUTION TERRAIN: the sound bank has no such recording)
+        if ta == M.TA_WARNING then
+            if t - s.ta_w_since >= M.TERRAIN_TWICE_S then want[M.V_PULL_UP] = true
+            else want[M.V_TERRAIN] = true end
+        end
+        if t < s.tcf_voice_until then want[M.V_TOO_LOW_TERRAIN] = true end
     end
     local voice = M.V_NONE
     for _, v in ipairs(M.PRIORITY) do

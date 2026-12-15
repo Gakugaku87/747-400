@@ -1,6 +1,6 @@
 {
   "name": "s114_autoland",
-  "description": "AFDS の作り直し 6-3 段 4b（FLARE）の X-Plane での確認、空中から接地まで。RJAA 34L の進入路の G/S のアンテナ（X-Plane の航法データ：35.745350、140.387600、139 ft）から 12 NM、2,500 ft・フラップ 20・脚下げ・170 kt で開始（機体を読み直す）。スピードブレーキ ARM、オートブレーキ 2、CMD L、ALT HOLD、HDG SEL 337、A/T の SPD、CDU で ILS を同調、APP、G/S の捕捉でフラップ 30・150 kt、1,500 ft の下で LAND 3。FLARE（降下率で 40〜60 ft：ATA22 p.342）、25 ft で A/T の IDLE（FCOM p.671）、接地で FLARE が消え、スピードブレーキが出て、機首を下ろす（NOSE LETDOWN：ATA22 p.294）。跳ねずに地上にいること（段 4b から WARN。接地は FLARE が消えるので待つ：onground_any は最初の短い接地を取りこぼす）。接地の降下率と、接地の位置（アンテナから滑走路の向きに何 ft：資料は 450 ft 先に 1.5 ft/s）を snapshot で見る。段 4c：電波高度 5 ft の下で ROLLOUT（FCOM p.664）、方向舵と前輪で LOC の中心線を 60 kt まで（ATA22 p.362）、65 kt の下でも A/P のまま（FCTM p.159）、止まって操縦輪のスイッチで外すと ROLLOUT が終わる（FCOM p.671）。",
+  "description": "AFDS の作り直し 6-3 段 4b（FLARE）の X-Plane での確認、空中から接地まで。RJAA 34L の進入路の G/S のアンテナ（X-Plane の航法データ：35.745350、140.387600、139 ft）から 12 NM、2,500 ft・フラップ 20・脚下げ・170 kt で開始（機体を読み直す）。スピードブレーキ ARM、オートブレーキ 2、CMD L、ALT HOLD、HDG SEL 337、A/T の SPD、CDU で ILS を同調、APP、G/S の捕捉でフラップ 30・150 kt、1,500 ft の下で LAND 3。FLARE（降下率で 40〜60 ft：ATA22 p.342）、25 ft で A/T の IDLE（FCOM p.671）、接地で FLARE が消え、スピードブレーキが出て、機首を下ろす（NOSE LETDOWN：ATA22 p.294）。跳ねずに地上にいること（段 4b から WARN。接地は FLARE が消えるので待つ：onground_any は最初の短い接地を取りこぼす）。接地の降下率と、接地の位置（アンテナから滑走路の向きに何 ft：資料は 450 ft 先に 1.5 ft/s）を snapshot で見る。段 4c：電波高度 5 ft の下で ROLLOUT（FCOM p.664）、方向舵と前輪で LOC の中心線を 60 kt まで（ATA22 p.362）、65 kt の下でも A/P のまま（FCTM p.159）、止まって操縦輪のスイッチで外すと ROLLOUT が終わる（FCOM p.671）。G/S の捕捉から FLARE まで GPWS の警報なし（2026-12-15、NAV-62 の先読みの地形と TCF の誤警報もなし：notes/ATA-34.md §31）。",
   "reload": true,
   "flight": {
     "lle_air_start": { "latitude": 35.572774, "longitude": 140.512164, "elevation_in_meters": 762.0, "heading_true": 329.6, "speed_in_meters_per_second": 92.6 },
@@ -39,10 +39,12 @@
     { "do": "wait", "note": "G/S を捕まえる", "dref": "laminar/B747/autopilot/FMA/active_pitch_mode", "op": "==", "value": 2, "timeout": 300 },
     { "do": "set", "note": "レバー 30", "dref": "sim/cockpit2/controls/flap_ratio", "value": 1.0 },
     { "do": "set", "note": "MCP 速度 150 kt", "dref": "laminar/B747/autopilot/ias_dial_value", "value": 150 },
+    { "do": "watch", "note": "LAND 3 まで GPWS の警報なし（先読みの地形・TCF を含む：NAV-62）", "dref": "laminar/B747/gpws/alert", "max": 0, "until": { "dref": "laminar/B747/autopilot/AFDS/status_annun_pilot", "op": "==", "value": 4 }, "timeout": 200 },
     { "do": "wait", "note": "LAND 3", "dref": "laminar/B747/autopilot/AFDS/status_annun_pilot", "op": "==", "value": 4, "timeout": 200 },
     { "do": "check", "note": "FLARE の arm", "dref": "laminar/B747/autopilot/FMA/armed_pitch_mode", "op": "==", "value": 3 },
 
     { "do": "mark", "note": "FLARE" },
+    { "do": "watch", "note": "FLARE まで GPWS の警報なし（NAV-62）", "dref": "laminar/B747/gpws/alert", "max": 0, "until": { "dref": "laminar/B747/autopilot/FMA/active_pitch_mode", "op": "==", "value": 3 }, "timeout": 200 },
     { "do": "wait", "note": "FLARE（FMA のピッチ 3）", "dref": "laminar/B747/autopilot/FMA/active_pitch_mode", "op": "==", "value": 3, "timeout": 200 },
     { "do": "snapshot", "note": "FLARE の engage", "drefs": [ "sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot", "sim/cockpit2/gauges/indicators/pitch_AHARS_deg_pilot", "sim/flightmodel/position/vh_ind_fpm", "sim/flightmodel/position/latitude", "sim/flightmodel/position/longitude", "laminar/B747/autopilot/pitch_law" ] },
     { "do": "check", "note": "FLARE は新しい則（ピッチの則 1）", "dref": "laminar/B747/autopilot/pitch_law", "op": "==", "value": 1 },

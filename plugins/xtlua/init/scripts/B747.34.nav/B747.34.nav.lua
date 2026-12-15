@@ -124,6 +124,21 @@ B747DR_gpws_terr_status         = deferred_dataref("laminar/B747/gpws/terr_statu
 -- UP and WINDSHEAR on the PFDs, the warning, also for a PWS warning
 B747DR_gpws_pws                 = deferred_dataref("laminar/B747/gpws/pws", "number")
 B747DR_gpws_pws_text            = deferred_dataref("laminar/B747/gpws/pws_text", "string")
+-- (2026-12-15, GAP NAV-62; notes/ATA-34.md §31) the look-ahead terrain: the
+-- FMS bridge's terrain along the projected track (gpws_ta.c writes them:
+-- each 0.25 NM bin's highest terrain, ft MSL, -99999 no data; [0] the
+-- profiles made, [1] the bin's NM, [2] the bins, [3] [4] the start's
+-- latitude and longitude, [5] its true track, [6] its turn rate, [7] its
+-- ground speed) and the GPWS's floors for the NDs' solid terrain, read by
+-- the bridge (each bin's caution floor [0-39] and warning floor [40-79],
+-- ft MSL, 1e6 none; [80] the alert: 0 none, the floors unused, 1 caution,
+-- 2 warning; [81] [82] the numbers of the profiles, [0] above, the caution's
+-- and the warning's floors were set on, 0 none: the bridge paints them on
+-- those). The look-ahead alerts also show TERRAIN on the NDs through pws
+-- and pws_text above (amber 1, red 2)
+B747DR_gpws_ta_profile          = deferred_dataref("laminar/B747/gpws/ta/profile", "array[40]")
+B747DR_gpws_ta_geom             = deferred_dataref("laminar/B747/gpws/ta/geom", "array[8]")
+B747DR_gpws_ta_floor            = deferred_dataref("laminar/B747/gpws/ta/floor", "array[83]")
 
 -- The transponders and the TCAS (B747.34.tcas_model.lua): failures for the
 -- tests (L, R; the TCAS computer); the voice the .snd plays (0 none, 1
