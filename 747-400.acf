@@ -92240,6 +92240,39 @@ GROUP First Officer ND
 
             END_GROUP
           END_GROUP
+          GROUP ND Hdg Bug Ctr
+            SHOW_GREATER 0.500000 laminar/B747/nd/fo/hdg_bug
+            gen_needle Hdg Bug Ctr
+              POS 1022.000000 306.500000
+              IMAGE EFIS/Maps/Expanded/heading_bugP
+              DATAREF laminar/B747/autopilot/heading/degrees
+              SHOW_GREATER 0.500000 laminar/B747/nd/fo/hdg_bug
+              HIDE
+              LIGHT_MODE GLASS_AUTO
+              LIGHT_RHEOSTAT 3
+              BUS_SRC 4
+              KEY_FRAME 0.000000 0.000000 1.000000
+              KEY_FRAME 90.000000 90.000000
+              IS_DRAGGABLE 0
+              OFFSET 235.500000
+              NEEDLE_OFFSET_Y -235.500000
+
+            gen_needle Hdg Bug Line Ctr
+              POS 1022.000000 187.000000
+              IMAGE EFIS/Maps/Centered/heading_bug_line_ctr
+              DATAREF laminar/B747/autopilot/heading/degrees
+              SHOW_GREATER 0.500000 laminar/B747/nd/fo/hdg_line
+              HIDE
+              LIGHT_MODE GLASS_AUTO
+              LIGHT_RHEOSTAT 3
+              BUS_SRC 4
+              KEY_FRAME 0.000000 0.000000 1.000000
+              KEY_FRAME 90.000000 90.000000
+              IS_DRAGGABLE 0
+              OFFSET 116.000000
+              NEEDLE_OFFSET_Y -116.000000
+
+          END_GROUP
           gen_needle Hdg Ptr:APP/VOR/MAP
             POS 1022.000000 302.000000
             IMAGE EFIS/Maps/hdg_ptr
@@ -115348,6 +115381,39 @@ GROUP Captain ND
                 OFFSET 0.000000
 
             END_GROUP
+          END_GROUP
+          GROUP ND Hdg Bug Ctr 2
+            SHOW_GREATER 0.500000 laminar/B747/nd/capt/hdg_bug
+            gen_needle Hdg Bug Ctr 2
+              POS 335.000000 306.500000
+              IMAGE EFIS/Maps/Expanded/heading_bugP
+              DATAREF laminar/B747/autopilot/heading/degrees
+              SHOW_GREATER 0.500000 laminar/B747/nd/capt/hdg_bug
+              HIDE
+              LIGHT_MODE GLASS_AUTO
+              LIGHT_RHEOSTAT 0
+              BUS_SRC 2
+              KEY_FRAME 0.000000 0.000000 1.000000
+              KEY_FRAME 90.000000 90.000000
+              IS_DRAGGABLE 0
+              OFFSET 235.500000
+              NEEDLE_OFFSET_Y -235.500000
+
+            gen_needle Hdg Bug Line Ctr 2
+              POS 335.000000 187.000000
+              IMAGE EFIS/Maps/Centered/heading_bug_line_ctr
+              DATAREF laminar/B747/autopilot/heading/degrees
+              SHOW_GREATER 0.500000 laminar/B747/nd/capt/hdg_line
+              HIDE
+              LIGHT_MODE GLASS_AUTO
+              LIGHT_RHEOSTAT 0
+              BUS_SRC 2
+              KEY_FRAME 0.000000 0.000000 1.000000
+              KEY_FRAME 90.000000 90.000000
+              IS_DRAGGABLE 0
+              OFFSET 116.000000
+              NEEDLE_OFFSET_Y -116.000000
+
           END_GROUP
           gen_needle Hdg Ptr:APP/VOR/MAP
             POS 335.000000 302.000000
