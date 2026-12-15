@@ -4241,3 +4241,31 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
   - LEGS（`s508`）：RJAA→N40W160 074`、N40W160→N35W155 130`、N35W155→N25W158 185`。Web API で読んだ格子から計算した値（リポジトリの外の `D:\b747_review\magvar_build\legs_expect.lua`）と同じ。前の作りなら 073`・140`T・195`T。
   - 1 回目は 8/4。FMC は 074`・130` を出していたが、シナリオが、針路の行（小さい字の `LineNN_S`）を大きい字の `_L` で見ていた。また、到着の手順を選ばないと PHNL は LEGS の点にならない（最後の点の次は `-----`、前からの作り）のに、3 つ目の点を PHNL と見込んでいた。シナリオを直して（針路は `_S` で期待値の ±1°、3 つ目の点を N25W158、EXEC のあとに LEGS）、2 回目は 11/1。落ちた 1 つは IDENT の頁の AIRAC を待つ所で、同じフライトの上で回し直したため、MENU の <FMC が IDENT でなく前の LEGS の頁に戻った（まっさらな開始では IDENT が出る）。
   - 回し方：コミットの空きが 1.2 GB だったので、キットが X-Plane を起動し直した。捨ての読み込みで 747 は RJAA 34L に載ったが、空きはまだ 1 GB で、キットは `s508` を始めなかった（8 GB 要る）。読み込み直しの無い `-NoFlight` で、そのフライトの上で回した。日付は Web API で 295 日に書いた（12 月 15 日では AIRAC 2611 の期限が過ぎていて、NAV DATA OUT OF DATE が経路の入力を止める）。偏差の確かめは、X-Plane を起動して最初に 747 を読み込んだときのもの。
+
+## 202. along-track の点（2026-12-16：比較調査の候補 1。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）
+
+- 資料：
+  - FCOM p.1251 (11.31.17)：経路の点の名前、`/`、前なら `-`、距離。元の点の上に入れ、その点の前か後に入る。経路は切れない。距離は次（前）の点までより短いこと。緯度・経度の点からは作れない。例：VAMPS/25 は VAMPS の 25 NM 後の VAM01、ELN/-30 は ELN の 30 NM 前の ELN01。
+  - FMSPG p.212–213 (4.1.2)：同じ内容。p.214 の表：LEGS で入れる。その点が LEGS にあること。ほかの点と重なったり越えたりしないこと。
+  - FMSPG p.141 (3.4-12)：DIRECT TO の 1L に入れられるものに、along-track の点がある。
+  - FCOM p.1250：名前は場所の頭 3 文字と 2 桁の番号。RTE 1 は 01〜49、RTE 2 は 51〜99。
+- 前の作り：段 7e3a（§38）は、緯度・経度、PBD、PB/PB だけ。along-track の入力は NOT IN DATA BASE だった。
+- 今の作り（`B747.68.route_model.lua`）：
+  - `parse_along`：場所（英字で始まる 5 文字まで）、`/`、`-` か無し、距離（PBD と同じ形：0 より大きく 999.9 まで、小数 1 桁）。`SEA330/10` のような PBD は場所が 6 文字になるので、こちらには入らない。
+  - `along_fix`：後なら次の脚、前ならその点の脚に沿って、点から大円で距離をとる。点の種類は PBD（番号と名前の付け方が同じ。X-Plane の FMS へは緯度・経度の点）。場所が PBD のときは、その PBD の元の場所の頭 3 文字（ABEAM PTS と同じ）。
+  - `along_entry`：その位置に脚を入れる。新しい脚は、次の脚のエアウェイや手順の名前を引き継ぐ（RTE の頁の区切りは前のまま）。次の脚が DIRECT TO の脚なら、その始まり（`dto`、`from`、`start`）も新しい脚へ移す。
+- LEGS の頁（`B744.fms.pages.legs.lua` の `legsfix`）：
+  - 場所の行の上に入れると、along-track の点が入る（MOD）。
+  - active な経路の 1L では、その点への DIRECT TO（場所は経路のどこでもよい）。経路に点を入れてから、前からの DIRECT TO の作りに渡す。
+  - 場所が経路にあって、ほかの行の上に入れたときは INVALID ENTRY（推定）。場所が経路に無いときは前のまま（PBD として読むか、NOT IN DATA BASE）。
+- 推定：
+  - 距離の形（PBD と同じ）。ほかの点から 0.05 NM の内は、その点と重なるとする（入力の 0.1 NM の半分）。
+  - 作れる脚：FMC の DIRECT・エアウェイの脚と TF だけ（弧、ホールド、条件点、discontinuity、INTC CRS の DIRECT TO の脚は INVALID ENTRY）。
+  - 最初の点の前は、脚の始まり（出発地か滑走路、最後に通った点、DIRECT TO の始まり）までを「前の点」とする。
+  - 新しい点に制限は付けない。エアウェイや手順の途中の点は、RTE の頁では区切りに出ない。
+  - ほかの行の上に入れたときの INVALID ENTRY。
+- 試験：
+  - `tests/fms/route_model_test.lua`：形（VAMPS/25、ELN/-30、小数、だめな形 11 個）、BRAVO/10（BRA01、10 NM 北、BRAVO の後、Z1 の区切りのまま）、CHARL/-5（CHA02、5 NM 前）、重なり（BRAVO/10 をもう一度）、越え（BRAVO/12）、最後の点の後、滑走路からの最初の脚、緯度・経度の点、discontinuity の前と後、active な経路での DIRECT TO。
+  - `tests/fms/legs_pages_test.lua`：LEGS の頁をキーで（`-` は `key/minus`）。DELTA の上の DELTA/-5 で DEL02、最後の点の後と、ほかの行の上の INVALID ENTRY、PBD はそのまま、EXEC で X-Plane の FMS に緯度・経度の点、1L の DEL02/-10 で DEL03 への DIRECT TO、ERASE。
+  - `s518_fmc_along_track`（新）：RJAA→XAC の脚の上で、1L の XAC/-20 で DIRECT TO し LNAV で順送り、KOUGA/10 と SAGRA/-10 を入れ、SPENS/30 とほかの行の上の KOUGA/-5 は INVALID ENTRY、EXEC、CDU と ND を撮る。
+  - X-Plane（2026-12-16 07:16、カスタム acf）：s518 は 35/0。XAC01 への直行の線を xtk 0.000〜0.018 NM で飛んで順送り（約 3 分半）、KOU02（KOUGA の 10 NM 先）と SAG03（SAGRA の 10 NM 前、SPENS から 18 NM）、SPENS/30 と SPENS の上の KOUGA/-5 は INVALID ENTRY。写真：CDU の MOD RTE 1 LEGS に KOU02・SAG03、ND の経路に 2 つの点。1 回目（07:05）はシナリオの誤りで流し直した（空中開始の後に CMD L を自分で押して FMS の空中開始の CMD L の押し直しとぶつかり A/P が入らなかった。CLR を 2 回だけ押して SPENS/3 が scratchpad に残り、KOUGA/-5 の行が NOT IN DATA BASE になった）。

@@ -699,3 +699,11 @@ ND（2026-11-05：PLAN の絵を FCOM の 3 通りに。利用者の依頼「ND�
 | 同（N19-ENG-16） | 下の EICAS の油圧の針（`Oil Pressure > Tape`、12 本） | `DATAREF oil_press_psi[n]` | `DATAREF laminar/B747/engines/oil_press_tape[n]`（型式ごとの赤線を、目盛りの 70 psi の印の位置に合わせた値）。色の条件は変えていない | TCDS_RB211 p.20（RR は 25／35 psi）、TCDS_PW4000 p.3（P&W は 70 psid） |
 
 上の 3 行は `docs/overhaul/tools/panel_oil_limits.lua` で書き換えた（132 か所。173,105 行が 172,868 行に。0a57fb4b）。key frame（油温 50 → −16、160 → 26、175 → 38。油圧 70 → −39、300 → 39）・背景・数字に出す値・位置は変えていない。2 つの変更の前の acf は git の 6e325220。外観は `aero_exterior_ground` の写真（`tests/flight/runs/20261204_060122_aero_exterior_ground_747-400_custom/shot_14_exterior_ground.png`）が 11-20 の写真と変わらない。計器は 12-04 の `s480_oil_limits_pw`・`s481_oil_limits_rr` の写真で、琥珀・赤・compact・OIL FILT を確かめた。
+
+表示（2026-12-16：ND の全周表示の選択方位。DSP-22 の残り）：
+
+| 日付・系統 | 場所（パネル） | 変更前 | 変更後 | 根拠 |
+|---|---|---|---|---|
+| 2026-12-16・ND の全周表示の選択方位 | 両席の全周の回る群（`GROUP Hdg Ofst:APP/VOR/MA`）の `gen_needle Hdg Ptr:APP/VOR/MAP` の前 | 無し（選択方位の印と破線は拡大表示の部品だけ） | `GROUP ND Hdg Bug Ctr`（`SHOW_GREATER 0.5 nd/<席>/hdg_bug`）：同じ席の拡大の `Heading Bug` の写し `Hdg Bug Ctr`（POS 中心＋235.5、OFFSET 235.5、NEEDLE_OFFSET_Y −235.5：印の底が目盛の外端に乗る）と、`Heading Bug Line` の写し `Hdg Bug Line Ctr`（新しい絵 `EFIS/Maps/Centered/heading_bug_line_ctr`、POS 中心＋116、OFFSET 116、NEEDLE_OFFSET_Y −116：印の真ん中から機体の記号の頂点まで） | FCOM p.1142、p.1009（図） |
+
+上の 1 行は `docs/overhaul/tools/panel_nd_ctr_hdg_bug.lua` で書き換えた（2 面で 66 行を足した。173,088 行が 173,154 行に）。破線の絵は `docs/overhaul/tools/make_nd_hdg_line_ctr_image.ps1`。変更前の acf は `D:\747-400-local-assets\acf_backup\747-400_custom.acf.20261216_before_nd_ctr_hdg_bug`。X-Plane の写真（`s519_nd_ctr_hdg_bug`、2026-12-16 25/0）で確かめた：MAP CTR の右下・左上・真上、VOR CTR・APP CTR、副操縦士の MAP CTR で、印の底が目盛の外の縁に乗り、破線が機体の記号へ伸びる。拡大の部品は前のとおりで、全周の部品は拡大では出ない。
