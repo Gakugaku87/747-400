@@ -16,6 +16,11 @@ simDR_wxr_stab                  = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_
 simDR_wxr_on                    = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_on"), find_dataref("sim/cockpit2/EFIS/EFIS_weather_on_copilot")}
 simDR_wxr_sector                = find_dataref("sim/cockpit2/EFIS/EFIS_weather_sector_width")
 simDR_wxr_antenna_limit         = find_dataref("sim/cockpit2/EFIS/EFIS_weather_antenna_limit")
+simDR_wxr_sweeps                = find_dataref("sim/cockpit2/EFIS/EFIS_weather_sweeps_per_sec")
+simDR_wxr_auto_tilt             = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_auto_tilt"), find_dataref("sim/cockpit2/EFIS/EFIS_weather_auto_tilt_copilot")}
+simDR_wxr_multiscan             = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_multiscan"), find_dataref("sim/cockpit2/EFIS/EFIS_weather_multiscan_copilot")}
+simDR_wxr_vertical              = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_vertical"), find_dataref("sim/cockpit2/EFIS/EFIS_weather_vertical_copilot")}
+simDR_wxr_shadowing             = {find_dataref("sim/cockpit2/EFIS/EFIS_weather_shadowing_pilot"), find_dataref("sim/cockpit2/EFIS/EFIS_weather_shadowing_copilot")}
 simDR_wxr_failure               = find_dataref("sim/operation/failures/rel_wxr_radar")
 simDR_wxr_time                  = find_dataref("sim/time/total_running_time_sec")
 B747DR_wxr_nd_range             = {find_dataref("laminar/B747/nd/range/capt/sel_dial_pos"), find_dataref("laminar/B747/nd/range/fo/sel_dial_pos")}
@@ -42,6 +47,15 @@ local XP_FAILED = 6
 local INIT_S = 3                                -- the first reads are 0
 -- the antenna scans 90 deg each side (ATA34_1 p.231; X-Plane's default is 50)
 local SCAN_DEG = 90
+-- 15 looks a minute (ATA34_1 p.231), a look read as one pass over the 180
+-- degrees (estimate): 4 s a pass at 45 deg/s. X-Plane takes 2 pi /
+-- sweeps_per_sec seconds for a left-right-left sweep (measured: 50.3 s at
+-- 0.125, a pass at 7.15 deg/s; notes/ATA-34.md §29), so pi / 4 for 4 s a pass
+local SWEEPS_PER_S = math.pi / 4
+-- the returns attenuated in heavy rain behind a cell and not compensated:
+-- X-Plane's masking 1 (estimate: an X-band radar's physics; the FCOM shows no
+-- compensation, its returns are only red, amber, green and magenta, p.1151)
+local SHADOWING = 1
 local SEL_OF_XP = {[WX.XP_WX] = WX.SEL_WX, [WX.XP_WXT] = WX.SEL_WXT, [WX.XP_MAP] = WX.SEL_MAP}
 
 local wxr_state = WX.new()
@@ -136,6 +150,13 @@ function B747_wxr()
         local gcs = B747_nav_flag(out.gcs[i])
         if simDR_wxr_gcs[i] ~= gcs then simDR_wxr_gcs[i] = gcs end
         if simDR_wxr_stab[i] ~= stab then simDR_wxr_stab[i] = stab end
+        -- the panel's tilt only: no auto tilt, multiscan or vertical scan on
+        -- this radar (FCOM p.1221-1224; X-Plane's notes say it turns auto tilt
+        -- on at a start with the engines running, and it ignores the tilt then)
+        if simDR_wxr_auto_tilt[i] ~= 0 then simDR_wxr_auto_tilt[i] = 0 end
+        if simDR_wxr_multiscan[i] ~= 0 then simDR_wxr_multiscan[i] = 0 end
+        if simDR_wxr_vertical[i] ~= 0 then simDR_wxr_vertical[i] = 0 end
+        if simDR_wxr_shadowing[i] ~= SHADOWING then simDR_wxr_shadowing[i] = SHADOWING end
         B747_nav_put(B747DR_wxr_lamp_sel, i - 1, out.lamp_sel[i])
         B747_nav_put(B747DR_wxr_lamp_gcs, i - 1, B747_nav_flag(out.lamp_gcs[i]))
         B747_nav_put(B747DR_wxr_nd_fail, i - 1, B747_nav_flag(out.nd_fail[i]))
@@ -145,6 +166,7 @@ function B747_wxr()
     end
     if simDR_wxr_sector ~= SCAN_DEG then simDR_wxr_sector = SCAN_DEG end
     if simDR_wxr_antenna_limit ~= SCAN_DEG then simDR_wxr_antenna_limit = SCAN_DEG end
+    if differs(simDR_wxr_sweeps, SWEEPS_PER_S) then simDR_wxr_sweeps = SWEEPS_PER_S end
     local v = B747_nav_flag(out.lamp_test)
     if B747DR_wxr_lamp_test ~= v then B747DR_wxr_lamp_test = v end
     if B747DR_wxr_lamp_rt ~= out.lamp_rt then B747DR_wxr_lamp_rt = out.lamp_rt end

@@ -67,19 +67,28 @@ sim/cockpit2/EFIS/EFIS_terrain_on_copilot	int number
 sim/cockpit2/EFIS/EFIS_vor_on	int number
 sim/cockpit2/EFIS/EFIS_vor_on_copilot	int number
 sim/cockpit2/EFIS/EFIS_weather_antenna_limit	number
+sim/cockpit2/EFIS/EFIS_weather_auto_tilt	int number
+sim/cockpit2/EFIS/EFIS_weather_auto_tilt_copilot	int number
 sim/cockpit2/EFIS/EFIS_weather_gain	number
 sim/cockpit2/EFIS/EFIS_weather_gain_copilot	number
 sim/cockpit2/EFIS/EFIS_weather_gcs	int number
 sim/cockpit2/EFIS/EFIS_weather_gcs_copilot	int number
 sim/cockpit2/EFIS/EFIS_weather_mode	int number
 sim/cockpit2/EFIS/EFIS_weather_mode_copilot	int number
+sim/cockpit2/EFIS/EFIS_weather_multiscan	int number
+sim/cockpit2/EFIS/EFIS_weather_multiscan_copilot	int number
 sim/cockpit2/EFIS/EFIS_weather_on	int number
 sim/cockpit2/EFIS/EFIS_weather_on_copilot	int number
 sim/cockpit2/EFIS/EFIS_weather_sector_width	number
+sim/cockpit2/EFIS/EFIS_weather_shadowing_copilot	int number
+sim/cockpit2/EFIS/EFIS_weather_shadowing_pilot	int number
 sim/cockpit2/EFIS/EFIS_weather_stab	int number
 sim/cockpit2/EFIS/EFIS_weather_stab_copilot	int number
+sim/cockpit2/EFIS/EFIS_weather_sweeps_per_sec	number
 sim/cockpit2/EFIS/EFIS_weather_tilt	number
 sim/cockpit2/EFIS/EFIS_weather_tilt_copilot	number
+sim/cockpit2/EFIS/EFIS_weather_vertical	int number
+sim/cockpit2/EFIS/EFIS_weather_vertical_copilot	int number
 sim/cockpit2/EFIS/map_mode	int number
 sim/cockpit2/EFIS/map_mode_copilot	int number
 sim/cockpit2/EFIS/map_mode_is_HSI	int number

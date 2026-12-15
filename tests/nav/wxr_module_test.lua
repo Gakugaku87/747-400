@@ -40,6 +40,17 @@ rt:set(E .. "tilt", 3.1)
 rt:set(E .. "tilt_copilot", -1)
 rt:set(E .. "gain", 1)
 rt:set(E .. "gain_copilot", 1)
+-- and as X-Plane's notes say it sets at a start with the engines running: auto tilt on
+-- (developer.x-plane.com, "Weather Radar for X-Plane 12.3"), and the rest
+-- away from this radar's
+for _, sfx in ipairs({"", "_copilot"}) do
+    rt:set(E .. "auto_tilt" .. sfx, 1)
+    rt:set(E .. "multiscan" .. sfx, 1)
+    rt:set(E .. "vertical" .. sfx, 1)
+end
+rt:set(E .. "shadowing_pilot", 0)
+rt:set(E .. "shadowing_copilot", 2)
+rt:set(E .. "sweeps_per_sec", 0.5)
 rt:callout("flight_start")
 rt:command("laminar/B747/irs/align_now")
 frames(4)
@@ -51,6 +62,15 @@ T.equal(rt:get(E .. "mode_copilot"), 0, "and F/O")
 T.equal(rt:get(L .. "rt"), 0, "the panel dark without the R/T")
 T.equal(rt:get(E .. "sector_width"), 90, "the antenna scans 90 deg each side (ATA34_1 p.231)")
 T.equal(rt:get(E .. "antenna_limit"), 90, "antenna limit 90 deg")
+T.near(rt:get(E .. "sweeps_per_sec"), math.pi / 4, 1e-6, "15 looks a minute: a 180 deg pass in 4 s (ATA34_1 p.231, estimate)")
+for _, sfx in ipairs({"", "_copilot"}) do
+    local who = (sfx == "") and "Captain" or "F/O"
+    T.equal(rt:get(E .. "auto_tilt" .. sfx), 0, "no auto tilt: the panel's tilt (" .. who .. ")")
+    T.equal(rt:get(E .. "multiscan" .. sfx), 0, "no multiscan (" .. who .. ")")
+    T.equal(rt:get(E .. "vertical" .. sfx), 0, "no vertical scan (" .. who .. ")")
+end
+T.equal(rt:get(E .. "shadowing_pilot"), 1, "attenuation not compensated (estimate, Captain)")
+T.equal(rt:get(E .. "shadowing_copilot"), 1, "and F/O")
 rt:set(E .. "on", 1)
 frames(0.1)
 T.equal(rt:get(E .. "mode"), 3, "the Captain's WXR: WX+T as X-Plane's radar was left")
