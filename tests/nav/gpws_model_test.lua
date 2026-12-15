@@ -395,4 +395,22 @@ run(59)
 T.check(not out.msg_gnd_prox_sys, "FLAP OVRD above 250 kt: not yet")
 run(2)
 T.check(out.msg_gnd_prox_sys, "for more than 60 s: GND PROX SYS")
+
+-- (2026-12-15) the look-ahead terrain display's state for the NDs (FCOM
+-- p.1543: TERR OVRD, TERR FAIL, TERR POS; one at a time, FAIL first: estimate)
+fresh(3000)
+run(0.2)
+T.equal(out.terr_status, G.TERR_OK, "terrain display: working")
+inp.gps_valid = false
+run(0.2)
+T.equal(out.terr_status, G.TERR_POS, "no GPS: TERR POS")
+inp.terr_ovrd = true
+run(0.2)
+T.equal(out.terr_status, G.TERR_OVRD, "TERR OVRD pushed: TERR OVRD (before POS)")
+inp.power = false
+run(0.2)
+T.equal(out.terr_status, G.TERR_FAIL, "GPWC unpowered or failed: TERR FAIL (before OVRD)")
+inp.power, inp.terr_ovrd, inp.gps_valid = true, false, true
+run(0.2)
+T.equal(out.terr_status, G.TERR_OK, "all back: working")
 T.done()

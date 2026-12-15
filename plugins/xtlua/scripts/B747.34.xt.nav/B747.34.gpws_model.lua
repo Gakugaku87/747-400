@@ -140,6 +140,10 @@ M.M7_TOP_FT, M.M7_MIN_S = 1500, 5
 -- than 60 s (FCOM p.1538)
 M.FLAP_OVRD_KT, M.GEAR_OVRD_KT, M.OVRD_SPEED_S = 250, 290, 60
 
+-- (2026-12-15) the look-ahead terrain display's state (laminar/B747/gpws/
+-- terr_status, the ND module's TERR OVRD, FAIL and POS: FCOM p.1543)
+M.TERR_OK, M.TERR_OVRD, M.TERR_FAIL, M.TERR_POS = 0, 1, 2, 3
+
 function M.inputs()
     return {
         power = true,               -- the GPWC: AC bus 3
@@ -191,6 +195,8 @@ function M.new()
         -- EICAS advisories
         msg_alt_callouts = false, msg_gnd_prox_sys = false, msg_terr_ovrd = false,
         msg_terr_pos = false, msg_windshear_sys = false,
+        -- (2026-12-15) the look-ahead terrain display's state for the NDs
+        terr_status = M.TERR_OK,
     }
     return s
 end
@@ -480,6 +486,15 @@ function M.update(s, inp, dt)
         or s.flap_ovrd_s > M.OVRD_SPEED_S or s.gear_ovrd_s > M.OVRD_SPEED_S
     out.msg_terr_ovrd = inp.terr_ovrd
     out.msg_terr_pos = inp.power and not inp.gps_valid
+    -- (2026-12-15, notes/ATA-34.md §28) the look-ahead terrain display on the
+    -- NDs: TERR FAIL without the GPWC, TERR OVRD with the switch pushed (it
+    -- "inhibits look-ahead terrain alerts and terrain display": FCOM
+    -- p.1538), TERR POS with no GPS position (p.1543 item 1). One at a time,
+    -- FAIL first, then OVRD (estimate: the FCOM gives no order)
+    if not inp.power then out.terr_status = M.TERR_FAIL
+    elseif inp.terr_ovrd then out.terr_status = M.TERR_OVRD
+    elseif out.msg_terr_pos then out.terr_status = M.TERR_POS
+    else out.terr_status = M.TERR_OK end
     out.msg_windshear_sys = not inp.power or not inp.ra_valid or not inp.roll_valid or not inp.cas_valid
     return out
 end

@@ -613,9 +613,50 @@ local function wxrTexts(on, mode, tilt, ndMode, center, fail, fault, msg, gain)
     t[3], c[3] = WXR_GAIN_TEXT[gain], WXR_CYAN
   end
 end
+-- (2026-12-15, the user's 「3 つ目に進む」; notes/ATA-34.md §28) the GPWS's
+-- look-ahead terrain on each ND (updateNDTerrView: the picture the FMS
+-- bridge plugin draws). TERR selected in MAP, MAP CTR, and VOR and APP not
+-- centred (FCOM p.1540; none in VOR CTR, APP CTR and PLN: p.1038) deselects
+-- the weather radar's picture whatever the WXR switch (p.1540): the WXR
+-- lines carry TERR in cyan ("terrain display enabled": p.1542 item 2), the
+-- highest and the lowest elevations painted in hundreds of feet with three
+-- digits, each in its terrain's colour (items 3 and 4: the bridge's
+-- laminar/B747/nd/terr/peaks; 2 amber, 3 green, 4 red; the lowest none when
+-- it would read as the highest: estimate, as Honeywell p.33's flat terrain);
+-- nothing when no picture (no IRS, or TERR OVRD, FAIL or POS). Those three
+-- in amber on two lines at the display's left in the terrain modes (p.1543
+-- item 1; whatever TERR: estimate, the FCOM gives no condition on the switch)
+local TERR_CYAN = 1
+local TERR_MSG = {[1] = "OVRD", [2] = "FAIL", [3] = "POS"}
+local terrState = {sel = {0, 0}, view = {0, 0}, msg = {0, 0}}
+-- the terrain picture a mode shows: 0 none, 1 expanded, 2 centred (MAP CTR)
+local function terrMode(ndMode, center)
+  if ndMode == 2 then return center > 0.5 and 2 or 1 end
+  if ndMode < 2 and center < 0.5 then return 1 end
+  return 0
+end
+-- an elevation in hundreds of feet, three digits ("025": FCOM p.1541)
+local function terrNumber(ft)
+  local h = math.floor(ft / 100 + 0.5)
+  if h < 0 then h = 0 end
+  if h > 999 then h = 999 end
+  return string.format("%03d", h)
+end
+local function terrTexts(side)
+  if terrState.sel[side + 1] == 0 then return end
+  local t, c = wxrLine, wxrColor
+  t[1], t[2], t[3], c[1], c[2], c[3] = " ", " ", " ", 0, 0, 0
+  if terrState.view[side + 1] == 0 then return end
+  t[1], c[1] = "TERR", TERR_CYAN
+  local b = side * 4
+  local hc, lc = math.floor(B747DR_nd_terr_peaks[b + 1] + 0.5), math.floor(B747DR_nd_terr_peaks[b + 3] + 0.5)
+  if hc >= 2 and hc <= 4 then t[2], c[2] = terrNumber(B747DR_nd_terr_peaks[b]), hc end
+  if lc >= 2 and lc <= 4 then t[3], c[3] = terrNumber(B747DR_nd_terr_peaks[b + 2]), lc end
+end
 function updateIcons()
   wxrTexts(simDR_EFIS_wxr_on, simDR_wxrMode_cpt, simDR_wxrTilt_cpt, B747DR_nd_mode_capt_sel_dial_pos, B747_nd_map_center_capt,
     B747DR_wxr_nd_fail[0], B747DR_wxr_nd_fault[0], B747DR_wxr_nd_msg[0], B747DR_wxr_nd_gain[0])
+  terrTexts(0)
   if B747DR_text_capt_wxrtext ~= wxrLine[1] then B747DR_text_capt_wxrtext = wxrLine[1] end
   if B747DR_text_capt_wxrtilt ~= wxrLine[2] then B747DR_text_capt_wxrtilt = wxrLine[2] end
   if B747DR_text_capt_wxr3 ~= wxrLine[3] then B747DR_text_capt_wxr3 = wxrLine[3] end
@@ -624,6 +665,7 @@ function updateIcons()
   end
   wxrTexts(simDR_EFIS_wxr_on_copilot, simDR_wxrMode_fo, simDR_wxrTilt_fo, B747DR_nd_mode_fo_sel_dial_pos, B747_nd_map_center_fo,
     B747DR_wxr_nd_fail[1], B747DR_wxr_nd_fault[1], B747DR_wxr_nd_msg[1], B747DR_wxr_nd_gain[1])
+  terrTexts(1)
   if B747DR_text_fo_wxrtext ~= wxrLine[1] then B747DR_text_fo_wxrtext = wxrLine[1] end
   if B747DR_text_fo_wxrtilt ~= wxrLine[2] then B747DR_text_fo_wxrtilt = wxrLine[2] end
   if B747DR_text_fo_wxr3 ~= wxrLine[3] then B747DR_text_fo_wxr3 = wxrLine[3] end
@@ -1411,6 +1453,60 @@ function updateNDLineView()
   end
 end
 
+-- (2026-12-15, the user's 「3 つ目に進む」; notes/ATA-34.md §28) each ND's
+-- terrain picture the FMS bridge plugin draws (laminar/B747/nd/terr/view:
+-- plugins/b747_fms_bridge/src/nd_terr.c), the Captain's [0] to [5], the
+-- F/O's [6] to [11]: the picture (0 none, 1 expanded, 2 MAP CTR) with TERR
+-- selected in a terrain mode (terrMode), the side's IRS (the map's symbols:
+-- newIcons) and the GPWS's terrain working (laminar/B747/gpws/terr_status
+-- 0: no TERR OVRD, FAIL or POS, FCOM p.1538, p.1543); the airplane's
+-- latitude and longitude, the true direction up (nd_bearing's), the pixels
+-- per NM (map_scale's). laminar/B747/nd/<side>/terr_sel (TERR selected in
+-- a terrain mode) hides X-Plane's EFIS map, the weather radar's picture
+-- (the panel: FCOM p.1540); the TERR OVRD, FAIL and POS lines
+-- (laminar/B747/nd/<side>/text/terr_msg1, terr_msg2)
+B747DR_nd_terr_view = find_dataref("laminar/B747/nd/terr/view")
+B747DR_nd_terr_peaks = find_dataref("laminar/B747/nd/terr/peaks")
+B747DR_gpws_terr_status = find_dataref("laminar/B747/gpws/terr_status")
+B747DR_nd_capt_terr_sel = find_dataref("laminar/B747/nd/capt/terr_sel")
+B747DR_nd_fo_terr_sel = find_dataref("laminar/B747/nd/fo/terr_sel")
+B747DR_text_capt_terr_msg1 = find_dataref("laminar/B747/nd/capt/text/terr_msg1")
+B747DR_text_capt_terr_msg2 = find_dataref("laminar/B747/nd/capt/text/terr_msg2")
+B747DR_text_fo_terr_msg1 = find_dataref("laminar/B747/nd/fo/text/terr_msg1")
+B747DR_text_fo_terr_msg2 = find_dataref("laminar/B747/nd/fo/text/terr_msg2")
+function updateNDTerrView()
+  local status = math.floor(B747DR_gpws_terr_status + 0.5)
+  for side = 0, 1 do
+    local isCapt = side == 0
+    local mode = isCapt and B747DR_nd_mode_capt or B747DR_nd_mode_fo
+    local center = isCapt and B747_nd_map_center_capt or B747_nd_map_center_fo
+    local terr = isCapt and B747DR_nd_capt_terr or B747DR_nd_fo_terr
+    local irs = isCapt and captIRS or foIRS
+    local tmode = terrMode(mode, center)
+    local sel = (terr > 0.5 and tmode > 0) and 1 or 0
+    local view = (sel == 1 and irs ~= 0 and status == 0) and tmode or 0
+    local msg = (tmode > 0 and TERR_MSG[status]) and status or 0
+    terrState.sel[side + 1], terrState.view[side + 1], terrState.msg[side + 1] = sel, view, msg
+    local b = side * 6
+    B747DR_nd_terr_view[b] = view
+    B747DR_nd_terr_view[b + 1] = simDR_latitude
+    B747DR_nd_terr_view[b + 2] = simDR_longitude
+    B747DR_nd_terr_view[b + 3] = -nd_bearing(isCapt, 0)
+    B747DR_nd_terr_view[b + 4] = map_scale(isCapt) / UNITS_PER_PX
+    local l1, l2 = " ", " "
+    if msg > 0 then l1, l2 = "TERR", TERR_MSG[msg] end
+    if isCapt then
+      if B747DR_nd_capt_terr_sel ~= sel then B747DR_nd_capt_terr_sel = sel end
+      if B747DR_text_capt_terr_msg1 ~= l1 then B747DR_text_capt_terr_msg1 = l1 end
+      if B747DR_text_capt_terr_msg2 ~= l2 then B747DR_text_capt_terr_msg2 = l2 end
+    else
+      if B747DR_nd_fo_terr_sel ~= sel then B747DR_nd_fo_terr_sel = sel end
+      if B747DR_text_fo_terr_msg1 ~= l1 then B747DR_text_fo_terr_msg1 = l1 end
+      if B747DR_text_fo_terr_msg2 ~= l2 then B747DR_text_fo_terr_msg2 = l2 end
+    end
+  end
+end
+
 -- PLAN's centre: the FMC's row (laminar/B747/fms/plan_ctr_row; 6-1/6-2
 -- step 6d2: X-Plane keeps its displayed waypoint at or after its current
 -- one, its plan's last row now), else X-Plane's displayed waypoint
@@ -1500,6 +1596,7 @@ function after_physics()
 
   updateNDLatLong()
   updateNDLineView()
+  updateNDTerrView()
 
   --force new icons if range dial changes (stop bleed into other displays)
   if simDR_range_dial_capt~=last_range_dial then

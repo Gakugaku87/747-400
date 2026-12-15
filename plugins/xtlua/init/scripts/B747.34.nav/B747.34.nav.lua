@@ -114,6 +114,9 @@ B747DR_gpws_alert               = deferred_dataref("laminar/B747/gpws/alert", "n
 B747DR_gpws_gs_inhibited        = deferred_dataref("laminar/B747/gpws/gs_inhibited", "number")
 B747DR_gpws_gs_inhb_pushes      = deferred_dataref("laminar/B747/gpws/gs_inhb_pushes", "number")
 B747DR_gpws_fail                = deferred_dataref("laminar/B747/gpws/fail", "number")
+-- (2026-12-15) the look-ahead terrain display's state for the NDs (0 ok, 1
+-- TERR OVRD, 2 TERR FAIL, 3 TERR POS: FCOM p.1543; B747.34.gpws_model.lua)
+B747DR_gpws_terr_status         = deferred_dataref("laminar/B747/gpws/terr_status", "number")
 
 -- The transponders and the TCAS (B747.34.tcas_model.lua): failures for the
 -- tests (L, R; the TCAS computer); the voice the .snd plays (0 none, 1

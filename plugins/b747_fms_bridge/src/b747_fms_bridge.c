@@ -508,6 +508,7 @@ static XPLMDataRef text_ref(const char *name, XPLMGetDatab_f get)
 #include "perf_window.c"
 #include "magvar.c"
 #include "ils_stn.c"
+#include "nd_terr.c"
 
 PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
 {
@@ -566,6 +567,7 @@ PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
     pw_start(menu);
     mv_start();
     is_start();
+    ndt_start();
     return 1;
 }
 
@@ -593,6 +595,7 @@ PLUGIN_API void XPluginStop(void)
     pw_stop();
     mv_stop();
     is_stop();
+    ndt_stop();
     if (menu) XPLMDestroyMenu(menu);
     if (menu_item >= 0) XPLMRemoveMenuItem(XPLMFindPluginsMenu(), menu_item);
     menu = NULL;
