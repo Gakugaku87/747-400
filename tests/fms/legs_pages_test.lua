@@ -5,7 +5,8 @@
 -- their magnetic courses and distances, the constraints entered and
 -- deleted (FCOM p.1330-1332; FMSPG p.125-128), a waypoint inserted with a
 -- ROUTE DISCONTINUITY and the discontinuity closed (FMSPG p.91), DELETE,
--- ACTIVATE and EXEC, DIRECT TO and INTC CRS (FMSPG p.141-144).
+-- ACTIVATE and EXEC, DIRECT TO and INTC CRS (FMSPG p.141-144), the
+-- along-track waypoints (2026-12-16; FCOM p.1251; FMSPG p.141, p.212-214).
 B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("legs_pages")
 local xtlua = dofile("tests/lib/xtlua.lua")
@@ -48,7 +49,7 @@ local function key(k, held)
 end
 local function type_in(text)
     for ch in text:gmatch(".") do
-        rt:command(K .. (ch == "/" and "key/slash" or ch == "." and "key/period" or "alphanum_key/" .. ch))
+        rt:command(K .. (ch == "/" and "key/slash" or ch == "." and "key/period" or ch == "-" and "key/minus" or "alphanum_key/" .. ch))
     end
     frames(0.1)
 end
@@ -248,5 +249,34 @@ key("ls_key/L6")                 -- ERASE
 enter("RW27", "L1")
 T.equal(pad(), "NOT IN DATA BASE", "a runway the airports do not have: NOT IN DATA BASE")
 clear()
+
+-- (2026-12-16) along-track waypoints (FCOM p.1251; FMSPG p.141,
+-- p.212-214): the active route CHA01, DELTA
+T.check(line(3):find("^CHA01") and line(5):find("^DELTA"), "the route: CHA01, DELTA: " .. line(3) .. "|" .. line(5))
+enter("DELTA/-5", "L2")
+T.check(line(1):find("MOD RTE 1 LEGS"), "DELTA/-5 over DELTA: MOD RTE 1 LEGS: " .. line(1))
+T.equal(line(5), "DEL02                   ", "DEL02 before DELTA (FCOM p.1251; the number after CHA01)")
+T.equal(line(7):sub(1, 5), "DELTA", "then DELTA, no discontinuity")
+T.check(small(6):find(" 5NM"), "DEL02 to DELTA 5 NM: " .. small(6))
+enter("DELTA/5", "L3")
+T.equal(pad(), "INVALID ENTRY", "DELTA/5: no waypoint after DELTA (FCOM p.1251)")
+clear()
+enter("DELTA/-3", "L2")
+T.equal(pad(), "INVALID ENTRY", "DELTA/-3 over DEL02: on DELTA's line only (estimate)")
+clear()
+enter("DELTA180/10", "L4")
+T.equal(line(9):sub(1, 5), "DEL03", "DELTA180/10 still a place/bearing/distance waypoint: DEL03")
+key("key/del")
+key("ls_key/L4")
+key("key/execute")
+T.check(line(1):find("ACT RTE 1 LEGS") and line(5):find("^DEL02"), "EXEC: DEL02 in the route")
+T.check(xpfms():find("\n28 DEL02 DRCT [^\n]*\n11 DELTA DRCT "), "X-Plane's FMS: DEL02 a latitude/longitude point, then DELTA")
+enter("DEL02/-10", "L1")
+T.check(line(1):find("MOD RTE 1 LEGS") and line(3):sub(1, 5) == "DEL03",
+    "DEL02/-10 on 1L: DIRECT TO DEL03 10 nm before DEL02 (FMSPG p.141; named by DEL02's place): " .. line(3))
+T.equal(line(5):sub(1, 5), "DEL02", "then DEL02")
+T.equal(line(7):sub(1, 5), "DELTA", "and DELTA")
+key("ls_key/L6")                 -- ERASE
+T.check(line(1):find("ACT RTE 1 LEGS") and line(3):sub(1, 5) == "CHA01", "ERASE: CHA01 active again")
 
 T.done()

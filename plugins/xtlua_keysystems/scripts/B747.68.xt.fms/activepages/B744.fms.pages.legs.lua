@@ -625,10 +625,11 @@ function fmsFunctions.legsfix(fmsO, value)
   if st == B747_fmc_route and B747_cdu_hold_at_entry(fmsO, i) then return end
   if i > #r.legs + 1 then fmsO["notify"] = "INVALID ENTRY" return end
   local near = leg_start(st, r, i) or (i == 1 and airplane()) or r.origin
-  B747_fmc_with_fix(fmsO, sp, near, function(p)
+  local function dto_or_entry(p)
     if st.active and i == 1 then
       -- the route's course into it when it is later in the route
       local rc = nil
+      local r = R.shown(st)
       for j = 1, #r.legs do
         local f = r.legs[j].fix
         if f and f.ident == p.ident and math.abs(f.lat - p.lat) < 1e-4 and math.abs(f.lon - p.lon) < 1e-4 then
@@ -645,7 +646,26 @@ function fmsFunctions.legsfix(fmsO, value)
     else
       B747_fmc_route_entry(fmsO, R.legs_entry(st, i, p))
     end
-  end, st)
+  end
+  -- (2026-12-16) an along-track waypoint (route model's parse_along: FCOM
+  -- p.1251; FMSPG p.141, p.212-214) over its waypoint's line, inserted
+  -- there; on the active route's first line a DIRECT TO it, its waypoint
+  -- anywhere in the route. Over another line with its waypoint in the
+  -- route: INVALID ENTRY (estimate); its waypoint not in the route: as
+  -- before (a place/bearing/distance entry, NOT IN DATA BASE)
+  local at = R.parse_along(sp)
+  if at then
+    local k = (l and l.fix and not l.disc and l.fix.ident == at.place) and i or nil
+    if not k and st.active and i == 1 then k = R.along_place(r, at.place) end
+    if k then
+      local err, f = R.along_entry(st, k, at)
+      if err or not (st.active and i == 1) then B747_fmc_route_entry(fmsO, err) return end
+      dto_or_entry(f)
+      return
+    end
+    if R.along_place(r, at.place) then fmsO["notify"] = "INVALID ENTRY" return end
+  end
+  B747_fmc_with_fix(fmsO, sp, near, dto_or_entry, st)
 end
 
 -- a speed and altitude constraint "XXX/", "XXX/ALT", "/ALT" or "ALT", ALT

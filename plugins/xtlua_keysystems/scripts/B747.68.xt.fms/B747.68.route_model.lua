@@ -783,6 +783,89 @@ function M.pbd_fix(st, e, place, place2)
         place = place, brg = brg, dist = dist, lat = p.lat, lon = p.lon}
 end
 
+-- (2026-12-16) along-track waypoints (FCOM p.1251; FMSPG p.141 (3.4-12),
+-- p.212-214 (4.1.2)): a route waypoint's identifier, a slash, a minus sign
+-- for a point before it, and the distance: VAMPS/25 25 nm after VAMPS on
+-- the route, ELN/-30 30 nm before ELN. Entered over that waypoint on the
+-- LEGS pages, where it goes in with no discontinuity; less than the way
+-- to the next (previous) waypoint (FMSPG p.214: not on or past another
+-- one); not from a latitude/longitude waypoint; named as a place/bearing/
+-- distance waypoint with its numbers (VAM01, ELN01: FCOM p.1250-1251). On
+-- the active route's first line a DIRECT TO it (FMSPG p.141). Estimates:
+-- the distance as a place/bearing/distance waypoint's (more than 0, up to
+-- 999.9 nm), within 0.05 nm of the other waypoint on it; only along a
+-- straight leg (the FMC's DIRECT and airway legs,
+-- TF; not an arc, a hold, a conditional leg, a discontinuity, nor a
+-- direct-to with an intercept course); before the first waypoint, from the
+-- leg's start (the origin or its runway, the last passed waypoint, a
+-- direct-to's start); no constraints; the new leg on the next one's
+-- airway or procedure (the RTE pages' segment as it was)
+-- {place, dist} (negative: before), nil for another entry
+function M.parse_along(s)
+    local p, minus, d = string.match(s, "^(%w+)/(%-?)([%d%.]+)$")
+    if not p or #p > 5 or not string.match(p, "^%a") then return nil end
+    local v = tonumber(string.match(d, "^%d%d?%d?$") or string.match(d, "^%d?%d?%d?%.%d$") or "")
+    if not v or v <= 0 then return nil end
+    return {place = p, dist = minus == "-" and -v or v}
+end
+-- a leg straight from the point before it to its waypoint
+local function straight_leg(l)
+    return l ~= nil and l.fix ~= nil and not (l.disc or l.pending or l.crs or M.is_hold(l))
+        and (l.pt == nil or l.pt == "TF")
+end
+-- the route's first leg from `from` on to a waypoint with this identifier
+-- (not a hold at it); nil when none
+function M.along_place(r, ident, from)
+    for i = from or 1, #r.legs do
+        local l = r.legs[i]
+        if l.fix and not (l.disc or l.pending or M.is_hold(l)) and l.fix.ident == ident then return i end
+    end
+    return nil
+end
+-- the along-track waypoint `dist` nm after (negative: before) leg k's
+-- waypoint on the route `r` and the leg it goes in before; nil when none
+function M.along_fix(st, r, k, dist)
+    local l = r.legs[k]
+    if not (l and l.fix) or l.disc or l.pending or M.is_hold(l) or l.fix.kind == "LL" then return nil end
+    local other, at
+    if dist > 0 then
+        local nxt = r.legs[k + 1]
+        if not straight_leg(nxt) then return nil end
+        other, at = nxt.fix, k + 1
+    else
+        if not straight_leg(l) then return nil end
+        other, at = M.leg_from(r, k), k
+    end
+    if not other then return nil end
+    local f = l.fix
+    local crs, len = M.course(f.lat, f.lon, other.lat, other.lon)
+    -- on the other waypoint within half the entry's tenth: on it (estimate)
+    if math.abs(dist) >= len - 0.05 then return nil end
+    local n = pbd_number(st, {})
+    if not n then return nil end
+    local p = course_point(f, crs, math.abs(dist))
+    local place = f.kind == "PBD" and f.place or f
+    local brg, d = M.course(place.lat, place.lon, p.lat, p.lon)
+    return {kind = "PBD", ident = string.format("%s%02d", string.sub(place.ident, 1, 3), n), seq = n,
+        place = place, brg = brg, dist = d, along = dist, lat = p.lat, lon = p.lon}, at
+end
+-- the along-track waypoint `e` (M.parse_along's) entered over leg k:
+-- inserted; nil and the waypoint, or the message
+function M.along_entry(st, k, e)
+    local r = M.shown(st)
+    local f, at = M.along_fix(st, r, k, e.dist)
+    if not f then return M.INVALID_ENTRY end
+    if full(r, 1) then return M.ROUTE_FULL end
+    r = M.edit(st)
+    local nxt = r.legs[at]
+    local l = {via = nxt.via, proc = nxt.proc, pt = nxt.pt, fix = f}
+    -- before a leg's waypoint: the new leg starts where that one did
+    l.dto, l.dto_exec, l.from, l.start, l.route_crs = nxt.dto, nxt.dto_exec, nxt.from, nxt.start, nxt.route_crs
+    nxt.dto, nxt.dto_exec, nxt.from, nxt.start, nxt.route_crs = nil, nil, nil, nil, nil
+    table.insert(r.legs, at, l)
+    return nil, f
+end
+
 -- FIX INFO (step 7e3b; FCOM p.1358-1359; FMSPG p.166-169): the active
 -- route's path, its points from where the active leg starts through the
 -- waypoints to the first discontinuity (conditional legs and holds left
