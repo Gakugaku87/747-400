@@ -79,6 +79,7 @@ sim/cockpit2/EFIS/EFIS_weather_multiscan	int number
 sim/cockpit2/EFIS/EFIS_weather_multiscan_copilot	int number
 sim/cockpit2/EFIS/EFIS_weather_on	int number
 sim/cockpit2/EFIS/EFIS_weather_on_copilot	int number
+sim/cockpit2/EFIS/EFIS_weather_pws	int number
 sim/cockpit2/EFIS/EFIS_weather_sector_width	number
 sim/cockpit2/EFIS/EFIS_weather_shadowing_copilot	int number
 sim/cockpit2/EFIS/EFIS_weather_shadowing_pilot	int number

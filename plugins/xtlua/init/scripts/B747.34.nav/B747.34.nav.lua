@@ -117,6 +117,13 @@ B747DR_gpws_fail                = deferred_dataref("laminar/B747/gpws/fail", "nu
 -- (2026-12-15) the look-ahead terrain display's state for the NDs (0 ok, 1
 -- TERR OVRD, 2 TERR FAIL, 3 TERR POS: FCOM p.1543; B747.34.gpws_model.lua)
 B747DR_gpws_terr_status         = deferred_dataref("laminar/B747/gpws/terr_status", "number")
+-- (2026-12-15, notes/ATA-34.md §30) the 570's PWS: WINDSHEAR on the NDs (0
+-- none, 1 amber: caution, 2 red: warning; FCOM p.1544-1545) and its text
+-- for the panel. The voice above gains 11 WINDSHEAR AHEAD, WINDSHEAR AHEAD,
+-- 12 GO AROUND, WINDSHEAR AHEAD, 13 MONITOR RADAR DISPLAY (p.1580); PULL
+-- UP and WINDSHEAR on the PFDs, the warning, also for a PWS warning
+B747DR_gpws_pws                 = deferred_dataref("laminar/B747/gpws/pws", "number")
+B747DR_gpws_pws_text            = deferred_dataref("laminar/B747/gpws/pws_text", "string")
 
 -- The transponders and the TCAS (B747.34.tcas_model.lua): failures for the
 -- tests (L, R; the TCAS computer); the voice the .snd plays (0 none, 1
@@ -203,6 +210,10 @@ B747DR_ils_rx_gs_lost           = deferred_dataref("laminar/B747/ils/rx/gs_lost"
 B747DR_ils_rx_off_deg           = deferred_dataref("laminar/B747/ils/rx/off_deg", "array[2]")
 B747DR_ils_rx_dist_nm           = deferred_dataref("laminar/B747/ils/rx/dist_nm", "array[2]")
 B747DR_wxr_nd_gain              = deferred_dataref("laminar/B747/wxr/nd_gain", "array[2]")
+-- (2026-12-15, notes/ATA-34.md §30) each ND showing the returns for a PWS
+-- alert (FCOM p.1544: with neither WXR switch pushed, or over the terrain);
+-- the ND module takes the terrain off for it
+B747DR_wxr_pws_show             = deferred_dataref("laminar/B747/wxr/pws_show", "array[2]")
 -- (2026-12-15) the standby instruments (B747.34.xt.stby.lua: notes/ATA-34.md
 -- §27), the 3D's: the standby attitude indicator's sphere (degrees, pitch up
 -- and roll right +), its GYRO flag (1 in view; no 3D flag), its rotor's speed

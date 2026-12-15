@@ -42,6 +42,8 @@ B747DR_tcas_pseu_air            = find_dataref("laminar/B747/gear/air_ground/pri
 B747DR_tcas_gpws_warning        = find_dataref("laminar/B747/gpws/warning")
 B747DR_tcas_gpws_windshear      = find_dataref("laminar/B747/gpws/windshear")
 B747DR_tcas_gpws_voice          = find_dataref("laminar/B747/gpws/voice")
+-- (2026-12-15) WINDSHEAR on the NDs, the PWS's (2 red: its warning)
+B747DR_tcas_gpws_pws            = find_dataref("laminar/B747/gpws/pws")
 B747DR_tcas_display_power       = find_dataref("laminar/B747/electrical/display_has_power")
 B747DR_tcas_nd_mode_capt        = find_dataref("laminar/B747/nd/mode/capt/sel_dial_pos")
 B747DR_tcas_nd_mode_fo          = find_dataref("laminar/B747/nd/mode/fo/sel_dial_pos")
@@ -127,7 +129,10 @@ function B747_tcas()
     inp.on_ground = B747DR_tcas_pseu_air < 0.5
     inp.ra, inp.ra_valid, inp.ra_ncd = B747_ra_tcas()
     inp.gpws_warning = B747DR_tcas_gpws_warning > 0.5
-    inp.windshear = B747DR_tcas_gpws_windshear > 0.5
+    -- the immediate windshear (FCOM p.1582-1583): WINDSHEAR on the PFDs
+    -- without the PWS's red (a PWS warning puts TCAS in TA ONLY through the
+    -- GPWS warning)
+    inp.windshear = B747DR_tcas_gpws_windshear > 0.5 and B747DR_tcas_gpws_pws < 1.5
     inp.gpws_voice = B747DR_tcas_gpws_voice > 0.5
     local dp = B747DR_tcas_display_power
     inp.pfd_ok[1], inp.pfd_ok[2] = dp[DSP_PFD_CAPT] > 0.1, dp[DSP_PFD_FO] > 0.1

@@ -5966,6 +5966,9 @@ END_SOUND_ATTACHMENT
 #   laminar/B747/gpws/voice: one at a time, each event repeating while it lasts:
 #     1 SINK RATE, 2 PULL UP, 3 TERRAIN, 4 DON'T SINK, 5 TOO LOW GEAR,
 #     6 TOO LOW FLAPS, 7 TOO LOW TERRAIN, 8 GLIDE SLOPE, 9 BANK ANGLE, 10 WINDSHEAR
+#     (2026-12-15, the PWS of the GE airplanes, ATA-34.md section 30) 11 WINDSHEAR
+#     AHEAD, WINDSHEAR AHEAD, 12 GO AROUND, WINDSHEAR AHEAD, 13 MONITOR RADAR
+#     DISPLAY, each held as long as its recording, so played once
 #   laminar/B747/gpws/callout: each callout once: the radio altitude of the
 #     405 (2500, 1000, 500, 100, 50, 40, 30, 20, 10), 1 APPROACHING MINIMUMS,
 #     2 MINIMUMS; 0 between
@@ -6104,6 +6107,27 @@ BEGIN_SOUND_ATTACHMENT
     VEH_XYZ 0 4.2 -26.8
     EVENT_START_COND laminar/B747/gpws/voice == 10
     EVENT_END_COND laminar/B747/gpws/voice != 10
+END_SOUND_ATTACHMENT
+
+BEGIN_SOUND_ATTACHMENT
+    EVENT_NAME /Boeing/747/-400/Warnings/PWS/wsa
+    VEH_XYZ 0 4.2 -26.8
+    EVENT_START_COND laminar/B747/gpws/voice == 11
+    EVENT_END_COND laminar/B747/gpws/voice != 11
+END_SOUND_ATTACHMENT
+
+BEGIN_SOUND_ATTACHMENT
+    EVENT_NAME /Boeing/747/-400/Warnings/PWS/ga_wsa
+    VEH_XYZ 0 4.2 -26.8
+    EVENT_START_COND laminar/B747/gpws/voice == 12
+    EVENT_END_COND laminar/B747/gpws/voice != 12
+END_SOUND_ATTACHMENT
+
+BEGIN_SOUND_ATTACHMENT
+    EVENT_NAME /Boeing/747/-400/Warnings/PWS/mrd
+    VEH_XYZ 0 4.2 -26.8
+    EVENT_START_COND laminar/B747/gpws/voice == 13
+    EVENT_END_COND laminar/B747/gpws/voice != 13
 END_SOUND_ATTACHMENT
 
 BEGIN_SOUND_ATTACHMENT

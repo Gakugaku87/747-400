@@ -1474,6 +1474,10 @@ B747DR_text_capt_terr_msg1 = find_dataref("laminar/B747/nd/capt/text/terr_msg1")
 B747DR_text_capt_terr_msg2 = find_dataref("laminar/B747/nd/capt/text/terr_msg2")
 B747DR_text_fo_terr_msg1 = find_dataref("laminar/B747/nd/fo/text/terr_msg1")
 B747DR_text_fo_terr_msg2 = find_dataref("laminar/B747/nd/fo/text/terr_msg2")
+-- (2026-12-15, the user's 「PWSから」; notes/ATA-34.md §30) a PWS alert's
+-- weather radar returns replace the terrain on an ND (FCOM p.1544; the
+-- radar's laminar/B747/wxr/pws_show: B747.34.xt.wxr.lua)
+B747DR_nd_wxr_pws_show = find_dataref("laminar/B747/wxr/pws_show")
 function updateNDTerrView()
   local status = math.floor(B747DR_gpws_terr_status + 0.5)
   for side = 0, 1 do
@@ -1483,7 +1487,8 @@ function updateNDTerrView()
     local terr = isCapt and B747DR_nd_capt_terr or B747DR_nd_fo_terr
     local irs = isCapt and captIRS or foIRS
     local tmode = terrMode(mode, center)
-    local sel = (terr > 0.5 and tmode > 0) and 1 or 0
+    local pws = B747DR_nd_wxr_pws_show[side] > 0.5
+    local sel = (terr > 0.5 and tmode > 0 and not pws) and 1 or 0
     local view = (sel == 1 and irs ~= 0 and status == 0) and tmode or 0
     local msg = (tmode > 0 and TERR_MSG[status]) and status or 0
     terrState.sel[side + 1], terrState.view[side + 1], terrState.msg[side + 1] = sel, view, msg

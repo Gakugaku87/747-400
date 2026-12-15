@@ -1066,7 +1066,7 @@
 - **推定**：1 look を片道と読んだこと、減衰を補正しないこと、帯の境目（X-Plane の帯のまま）、乱気流の色を帯の最後の点と読んだこと。
 - 作らなかったもの：
   - ビームの幅（X-Plane は約 3°、実機は高さ 3.6°・幅 3.5°）と TEST の絵は X-Plane のまま。
-  - PWS は X-Plane の既定（入）のまま。X-Plane の PWS が ND や音に何を出すかは確かめていない。
+  - PWS は X-Plane の既定（入）のまま。X-Plane の PWS が ND や音に何を出すかは確かめていない（§30 で作った）。
   - 自前の絵（上の下調べのとおり）。
 - 試験：
   - `tests/nav/wxr_module_test.lua`（76）：X-Plane がエンジンを回した開始で入れるとされる設定（自動チルト・マルチスキャン・縦の走査が 1、減衰が左 0・右 2、走査 0.5）から始め、新しい値を確かめる。`tests/static/sim_datarefs.tsv` に X-Plane の dataref 9 つ。
@@ -1086,3 +1086,125 @@
   - 減衰の 0・1・2 の写真（s512 の 1 回目）は同じに見えた（40 NM の端の雷雨 1 つで、その向こうに何もない）。減衰の見え方も確かめられていない。
   - Lua・FlyWithLua の誤りなし。
 - 利用者の目視確認：雷雨の色（琥珀と赤）、WX+T の乱気流がマゼンタで出るか、強い雨の向こうが暗くなるか、チルトのつまみが効くか、走査の速さ。
+
+## 30. 予知型ウインドシア（PWS、2026-12-15、利用者の「PWSから」）
+
+- 前の形：
+  - X-Plane 12.3 のレーダーの PWS（`sim/cockpit2/EFIS/EFIS_weather_pws`）は、既定の 1（Auto）のままだった（§29）。型式によらず入っていた。
+  - X-Plane が見つけた予知のウインドシア（`sim/cockpit2/annunciators/windshear_warning_systems` の 2〜4）は、何にも使われていなかった。GPWS が読むのは 5（反応型。mode 7 の元）だけ。
+  - ND の WINDSHEAR の文字も、PWS の声（.snd）も無かった。
+- 資料（FCOM の 570 が GE。P&W・RR の 109 には PWS が無い）：
+  - FCOM p.1544 (15.10.18)：PWS の記号（赤と黒）と、琥珀の放射線 2 本。どちらの ND も WXR を選んでいないときの PWS の警報では、MAP・MAP CTR・VOR・APP の ND に、記号・放射線・レーダーの絵が自動で出る。TERR を選んだ ND では、地形の代わりに気象レーダーの絵が出る。琥珀の WINDSHEAR は PWS の注意。
+  - FCOM p.1545 (15.10.19)：赤の WINDSHEAR は PWS の警告で、ND のどのモードでも出る。
+  - FCOM p.1531：PWS の警告で PFD に赤の WINDSHEAR。ほかの GPWS の警報は止まる。
+  - FCOM p.1555：警告の声で master WARNING が点く。MONITOR RADAR DISPLAY では点かない（琥珀の WINDSHEAR だけ）。
+  - FCOM p.1579 (15.20.33)：
+    - 警報は、走査を始めて約 12 秒から。
+    - 地上では、WXR を押すか、推力レバー 2・3 が離陸の範囲で走査を始める。空中では、WXR によらず電波高度 2,300 ft の下で走査し、1,200 ft の下で警報を出す。
+    - 570 は PWS の間、アンテナの走査の幅を狭める（値は無い）。
+    - 図の警報の範囲：注意は前方 ±25°・0.5〜3 NM。警告は真正面の細い帯で、地上は 0.5〜3 NM、空中は 0.5〜1.5 NM。
+  - FCOM p.1580：声は WINDSHEAR AHEAD, WINDSHEAR AHEAD（離陸）、GO AROUND, WINDSHEAR AHEAD（進入）、MONITOR RADAR DISPLAY（注意）。
+  - FCOM p.1582：即時のウインドシア（反応型）は、PWS・TCAS・GPWS の警報を止める。GPWS や PWS の警告で、TCAS は TA ONLY になる。
+  - FCOM p.1583：即時のウインドシアは、新しい TCAS の警報の自動表示を止める。
+  - FCOM p.1224 (11.10.18)：570 では、地上で WXR を入れてから TEST を押すと、12 秒の試験になる。
+    1. 琥珀の WINDSHEAR と MONITOR RADAR DISPLAY。
+    2. master WARNING と WINDSHEAR SYS。
+    3. 赤の WINDSHEAR、GO AROUND, WINDSHEAR AHEAD、WINDSHEAR AHEAD, WINDSHEAR AHEAD。
+    - 試験の絵は、WXR を切る・モードを替える・本当の警報まで残る。
+  - FCOM p.1222：109 の TEST は絵だけ。
+- X-Plane の下調べ（`s513_pws_probe`、2026-12-15 22:04。シナリオは git の外、D:\b747_review\pws）：GE（Saudia）、RJAA 34L の進入、対流性の天気。
+  - `EFIS_weather_pws` は 1。`EFIS_weather_pws_mode` は、空中の電波高度 約 2,300 ft の下で 2（APP）、その上で 0、地上で 1（T/O）。
+  - 微下降気流の故障（`sim/operation/failures/rel_wind_shear` 6、電波高度 約 1,140 ft）を入れると、`windshear_warning_systems` が変わった。
+    - 0.65 秒後に 2（注意）。
+    - 約 6 秒後（1,026 ft）に 4（進入の警告）。
+    - さらに約 23 秒後（839 ft）に 5（反応型）。
+  - 両 EFIS の WXR を切ったまま（`EFIS_weather_on` 0、モード 0）でも、X-Plane は見つけた。ただし ND には何も描かない。
+  - WXR を入れると、X-Plane は ND の前方 1〜2 NM に赤と黒の弧の記号を描き、黄の放射線 2 本を添える（FCOM の記号に合う）。WINDSHEAR の文字は描かない。
+- 作ったもの：
+  - 型式：GE（`engines/type` 1、570）だけ X-Plane の PWS を入れる（`EFIS_weather_pws` 1）。P&W・RR（109）では切る（0）。
+  - 気象レーダーのモデル（`B747.34.wxr_model.lua`）：
+    - 走査：
+      - 地上は、どちらかの EFIS の WXR、または推力レバー 2・3 の離陸の範囲（`flt_ctrls/takeoff_thrust_range`）。
+      - 空中は電波高度 2,300 ft の下。
+      - 選んだ R/T に電源があり、故障していないときだけ（推定：WXR と同じ）。
+    - 警報：走査を始めて 12 秒から、地上か 1,200 ft の下で出す。
+      - X-Plane の 2 は注意、3 は離陸の警告、4 は進入の警告。
+      - 1（X-Plane の advisory）は出さない（FCOM に無い）。
+      - 本当の警報は TEST を終わらせる。
+    - 自動の表示（`wxr/pws_show`）：どちらの EFIS も WXR を選んでいないときの警報で、MAP・MAP CTR・VOR・APP の ND に出す。TERR を選んだ ND にも出す（地形の代わり）。
+    - 試験：570 が地上で、WXR の後に TEST を押すと 12 秒続く（段の時間は推定。FCOM は順番だけ）。
+      - 0 秒：注意。
+      - 3 秒：master WARNING と WINDSHEAR SYS。
+      - 6 秒：進入の警告（GO AROUND, WINDSHEAR AHEAD）。
+      - 8.5 秒：離陸の警告（WINDSHEAR AHEAD, WINDSHEAR AHEAD）。
+      - WXR を切る、モードを替える（TEST が終わる）、空中、本当の警報で終わる。
+  - 気象レーダーのモジュール（`B747.34.xt.wxr.lua`）：
+    - 自動の表示では、その ND の X-Plane の `EFIS_weather_on` を 1 にして、X-Plane のレーダーの絵と PWS の記号を出す。
+    - 乗員の WXR の選択は別に持つ。保持の間に乗員が WXR を押すと、X-Plane のスイッチで 0 になる。これを WXR を入れたことと読み、1 に戻す。
+    - 書いた後の 1 秒は読まない（推定：XTLua の読みが遅れるため）。
+  - GPWS のモデル（`B747.34.gpws_model.lua`）：
+    - 新しい声は 3 つ：11（WINDSHEAR AHEAD ×2）、12（GO AROUND, WINDSHEAR AHEAD）、13（MONITOR RADAR DISPLAY）。
+      - どれも警報の始まりに 1 回、録音の長さだけ鳴らす（3.5・2.45・2.45 秒。`fmod/warnings.bank` の録音。推定）。
+    - 声の優先：即時の WINDSHEAR、PWS の進入の警告、離陸の警告、PULL UP、…、BANK ANGLE、MONITOR RADAR DISPLAY。
+      - 注意の声を最後にした（推定）。
+      - MONITOR RADAR DISPLAY は、警報なしから注意になったときだけ鳴らす。警告から注意に下がったときは鳴らさない（推定）。
+    - 抑止：
+      - 即時のウインドシアは PWS を止める（p.1582）。
+      - PWS の警告は、PFD の WINDSHEAR と master WARNING を出し、ほかの GPWS の警報（灯・声・コール）を止める（p.1531）。
+    - 出力：`gpws/pws`（ND の WINDSHEAR：0 なし、1 琥珀、2 赤）、`gpws/pws_text`、TEST の master WARNING と WINDSHEAR SYS。
+  - TCAS（`B747.34.xt.tcas.lua`）：
+    - TA ONLY には、今までどおり GPWS の警告から入る（PWS の警告も含む：p.1582）。
+    - 新しい TCAS の警報の自動表示を止めるのは、即時のウインドシアだけにした（p.1583）。PWS の警告の赤の WINDSHEAR では止めない。
+  - ND のモジュール（`B747.61.xt.nd.lua`）：`wxr/pws_show` の間は TERR を外し（`terr_sel` 0、地形の絵なし）、X-Plane の地図（気象レーダーの絵）を出す。
+  - 音（`fmod/747-400_custom.snd`。手元の `747-400.snd` も同じ）：PWS の声 3 つを `gpws/voice` の 11・12・13 に結んだ。音のバンクの `/Boeing/747/-400/Warnings/PWS/wsa`・`ga_wsa`・`mrd` を使う。
+  - カスタム acf のパネル（バックアップ `D:\b747_review\pws\acf_backup\747-400_custom.acf`）：
+    - 両方の ND に、琥珀と赤の WINDSHEAR を足した（各側 2 つ）。
+      - 画像は `CRT Displays/TEXT/TXT.2.28.amber`・`.red`。
+      - 文字は `gpws/pws_text`。`gpws/pws` が 1 なら琥珀、2 なら赤（`SHOW_EQUAL`）。
+      - 新しい群は `PWS Messages`（副操縦士）と `PWS Messages 2`（機長）。
+    - 位置は FCOM p.1544 の図の右上（コンパスの弧の右端のすぐ下）：機長 x 546.5・y 190.5、副操縦士 x 1224.5（推定：図から）。
+    - 位置・大きさ・ほかの計器は変えていない。
+    - `INTERFACES.tsv` に、パネルが読む新しい 2 つ（`gpws/pws`、`gpws/pws_text`）を足した。
+- **推定**：
+  - 試験の段の時間。声の長さ（録音の長さ）と、1 回だけ鳴らすこと。
+  - R/T の電源と故障で走査を止めること。
+  - WINDSHEAR の位置（図から）。
+  - MONITOR RADAR DISPLAY を最後の優先にしたことと、警告から下がったときに鳴らさないこと。
+  - 書いた後 1 秒の読み止め。
+  - 検知そのもの（範囲・強さ・時間）は X-Plane のまま。実機の R/T の検知の値は資料に無い。
+- 作らなかったもの：
+  - PWS の間にアンテナの走査を狭めること（FCOM p.1579 に値が無い）。
+  - FCOM の図の警報の範囲（±25°、3 NM、1.5 NM）に X-Plane の検知が合うかは、確かめていない。
+  - TEST の終わりの PWS の記号は、X-Plane の TEST の絵のまま。
+- 試験：
+  - `tests/nav/wxr_model_test.lua`（134）：型式、走査（地上の WXR と推力レバー、空中の 2,300 ft）、12 秒、1,200 ft、X-Plane の段、TEST の段と終わり方、自動の表示（WXR、TERR、ND のモード）、R/T の電源。
+  - `tests/nav/gpws_model_test.lua`（130）：声と優先、MONITOR RADAR DISPLAY の条件、即時のウインドシアによる抑止、PWS の警告による抑止（PULL UP・コール）、TEST の master WARNING と WINDSHEAR SYS。
+  - `tests/nav/wxr_module_test.lua`（104）：型式で `EFIS_weather_pws`、X-Plane の注意と警告から `gpws/pws`・声・master WARNING、WXR の保持と乗員の WXR、地上の TEST の段。
+  - `tests/nav/tcas_module_test.lua`（74）：PWS の警告で TA ONLY でも新しい TA は自動で出る。即時のウインドシアでは出ない。
+  - `tests/displays/nd_terrain_test.lua`（61）：`wxr/pws_show` の間は地形を外す。
+  - `tests/static/sim_datarefs.tsv` に `EFIS_weather_pws`。
+  - `bash tests/run.sh` は 366 本すべて合格（25,500 件）。構文の検査は 753 ファイルで誤りなし。
+- X-Plane（カスタム acf、2026-12-15 22:30〜22:51、A330 のセッションと時間を決めた。xp_restart.ps1 で 1 回起動し直した）：
+  - 新しい `s513_pws_approach`（25 合格・0 不合格・0 注意、`tests/flight/runs/20261215_223740_s513_pws_approach_747-400_custom`）：GE（Saudia）、RJAA 34L の進入、対流性の天気。両 EFIS の WXR を切り、副操縦士の ND に TERR、TCAS は TA/RA。
+    - 電波高度 1,190 ft の下で微下降気流の故障を入れると、次の読み（0.1 秒）で琥珀の WINDSHEAR（`gpws/pws` 1）と MONITOR RADAR DISPLAY（声 13）。master WARNING と PFD の WINDSHEAR はなし。
+    - 両 ND の `EFIS_weather_on` が 1、X-Plane のレーダーは WX、`wxr/pws_show` は両側。副操縦士の地形は気象レーダーに替わった（`terr_sel` 0）。
+    - 約 5.6 秒後、X-Plane の 4 で赤の WINDSHEAR（`gpws/pws` 2）と GO AROUND, WINDSHEAR AHEAD（声 12）。PFD の WINDSHEAR、GPWS の警告、master WARNING。電波高度 1,039 ft（1,000 ft の上）で TCAS は TA ONLY になった（警告の前は TA/RA）。
+    - さらに約 17 秒後、X-Plane の 5（反応型）で PWS の警報は消え（`gpws/pws` 0）、WINDSHEAR（声 10）。自動の表示も消えた。
+    - 写真（機長の ND）：注意で琥珀の WINDSHEAR がコンパスの弧の右端のすぐ下に出た。レーダーの絵（掃引の途中）に、X-Plane の PWS の記号（前方約 1 NM の赤と黒の弧）と放射線が出た。警告では赤の WINDSHEAR、放射線 2 本、左下に TA ONLY（シアン）。反応型では絵が消え、TA ONLY だけが残った。
+    - 機長の PFD の写真では、赤の WINDSHEAR が操縦輪の陰（姿勢表示の下の真ん中）で見えなかった（前からの PULL UP と同じ位置。s43 の写真も同じ）。下の s514 で操縦輪を隠して撮った。
+    - 誤り：Log.txt に機体の誤りなし。XTLua の誤りのファイルなし。
+  - 新しい `s514_pws_test_ge`（20 合格・0 不合格・0 注意、`tests/flight/runs/20261215_224730_s514_pws_test_ge_747-400_custom`）：GE、RJAA 34L でエンジンを回して開始。機長の WXR の後に TEST。
+    - 琥珀の WINDSHEAR と MONITOR RADAR DISPLAY（声 13）。X-Plane のレーダーは TEST の絵。
+    - 約 3 秒後に master WARNING と WINDSHEAR SYS。PFD の WINDSHEAR はまだなし。
+    - 約 6 秒後に赤の WINDSHEAR と GO AROUND, WINDSHEAR AHEAD（声 12）、PFD の赤の WINDSHEAR。続いて WINDSHEAR AHEAD, WINDSHEAR AHEAD（声 11）。
+    - 約 12 秒で終わり（WINDSHEAR も PFD の WINDSHEAR も消える）、試験の絵は残った。master WARNING はリセットで消えた。WXR を切ると R/T が切れた。
+    - PFD の写真は操縦輪を隠して撮った（`sim/graphics/view/hide_yoke` 0。747 の操縦輪の OBJ は 0 で隠れる。撮った後に 1 に戻した）：赤の WINDSHEAR が姿勢表示のすぐ下の真ん中に出た。
+    - ND の写真：琥珀の WINDSHEAR は X-Plane の試験の絵の赤い帯の上でも読めた。赤の WINDSHEAR は赤い帯に重なって見えない（X-Plane の試験の絵の帯の位置による。s513 の本当の警告では、緑の絵の上で読めた）。
+    - 外の写真（acf の手順）：パネルの文字だけを足したので、外観は変わらない。写真でも翼・エンジン・脚・胴体に変わりはなかった。
+  - 新しい `s515_pws_none_pw`（9 合格・0 不合格・0 注意、`tests/flight/runs/20261215_225024_s515_pws_none_pw_747-400_custom`）：P&W（Northwest N663US）、RJAA 34L でエンジンを回して開始。X-Plane の PWS は 0。WXR の後の TEST は試験の絵だけで、WINDSHEAR・声・master WARNING は出なかった（FCOM p.1222）。
+  - 3 本とも、Log.txt に機体の誤りなし、XTLua の誤りのファイルなし。X-Plane は 22:52 に A330 のセッションへ返した。
+- 利用者の目視確認：
+  - 声 3 つ（WINDSHEAR AHEAD ×2、GO AROUND WINDSHEAR AHEAD、MONITOR RADAR DISPLAY）が、正しい録音で切れずに鳴るか（音は確かめられない）。
+  - ND の WINDSHEAR の位置・大きさ・色（FCOM p.1544 の図と比べて）。
+  - X-Plane の PWS の記号と放射線（放射線は X-Plane の黄で、FCOM の琥珀と少し違う）。
+  - TEST の赤の WINDSHEAR が、X-Plane の試験の絵の赤い帯に重なって読めないこと。

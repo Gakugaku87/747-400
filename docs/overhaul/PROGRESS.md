@@ -2,10 +2,33 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-15 夜（気象レーダーの映像：下の最初の項目。X-Plane の s45 は 2 回目で 59 項目すべて合格。コミット）。その前は 2026-12-15 夜（ND の地形：下の 2 つ目の項目。X-Plane の s511 は 3 回目で 56 項目すべて合格。コミット）。その前は 2026-12-15 夕方（予備計器の独立：下の 3 つ目の項目。X-Plane の s510 は 31 項目すべて合格。コミット）。その前は 2026-12-15 昼（ILS の電波の届く範囲：下の 3 つ目の項目。コミット）。
+最終更新：2026-12-15 夜（予知型ウインドシア：下の最初の項目。X-Plane の s513・s514・s515 はすべて合格。コミット）。その前は 2026-12-15 夜（気象レーダーの映像：下の 2 つ目の項目。X-Plane の s45 は 2 回目で 59 項目すべて合格。コミット）。その前は 2026-12-15 夜（ND の地形：下の 3 つ目の項目。X-Plane の s511 は 3 回目で 56 項目すべて合格。コミット）。その前は 2026-12-15 夕方（予備計器の独立：下の 4 つ目の項目。X-Plane の s510 は 31 項目すべて合格。コミット）。
 
 ## いまどこか
 
+- **予知型ウインドシア（PWS、2026-12-15 夜、利用者の「PWSから」と「僕の許可取らずに勝手に開発続けてていいよ」）**：気象レーダーの PWS を、FCOM の 570（GE）に合わせて作った（notes/ATA-34.md §30）。前は X-Plane 12.3 の PWS が型式によらず入っていて、見つけたウインドシアを何にも使っていなかった。
+  - 調べたこと（X-Plane の下調べ `s513_pws_probe`、git の外）：
+    - X-Plane は WXR を切っていても、微下降気流を見つける（`windshear_warning_systems` が注意 2、進入の警告 4、反応型 5 と進む）。ただし WXR なしでは ND に何も描かない。
+    - WXR を入れると、PWS の記号（赤と黒の弧）と放射線 2 本を描く。WINDSHEAR の文字は描かない。
+  - 作ったもの：
+    - GE だけ X-Plane の PWS を入れる。P&W・RR（109）では切る。
+    - 走査：地上は WXR か推力レバー 2・3 の離陸の範囲、空中は電波高度 2,300 ft の下。警報は走査の 12 秒後から（空中は 1,200 ft の下）。X-Plane の 2・3・4 を注意・離陸の警告・進入の警告にする。
+    - WXR を選んでいないときの警報で、ND に気象レーダーの絵を自動で出す（X-Plane の WXR を入れて保持し、乗員の選択は別に持つ）。TERR を選んだ ND では地形に替わる。
+    - 声 11〜13（WINDSHEAR AHEAD ×2、GO AROUND WINDSHEAR AHEAD、MONITOR RADAR DISPLAY）を .snd に結んだ。
+    - ND の琥珀と赤の WINDSHEAR（カスタム acf のパネルに各側 2 つ）。警告では PFD の赤の WINDSHEAR と master WARNING、ほかの GPWS の警報を止め、TCAS は TA ONLY。即時のウインドシアは PWS を止める。
+    - 地上の TEST：12 秒の段（注意、master WARNING と WINDSHEAR SYS、警告と 2 つの声）。
+  - 根拠：FCOM p.1222、p.1224、p.1531、p.1544–1545、p.1555、p.1579–1580、p.1582–1583。
+  - **推定**：試験の段の時間、声を録音の長さだけ 1 回鳴らすこと、R/T の電源と故障で走査を止めること、WINDSHEAR の位置（FCOM の図から）、MONITOR RADAR DISPLAY の優先を最後にしたこと、WXR を書いた後 1 秒の読み止め。検知（範囲・強さ）は X-Plane のまま。
+  - 作らなかったもの：PWS の間にアンテナの走査を狭めること（FCOM に値が無い）。X-Plane の検知が FCOM の図の範囲（±25°、3 NM、1.5 NM）に合うかは、確かめていない。
+  - 試験：
+    - `wxr_model_test` 134、`gpws_model_test` 130、`wxr_module_test` 104、`tcas_module_test` 74、`nd_terrain_test` 61 に PWS を足した。`sim_datarefs.tsv` に `EFIS_weather_pws`、`INTERFACES.tsv` に `gpws/pws`・`gpws/pws_text`。
+    - `bash tests/run.sh` は 366 本すべて合格（25,500 件）。構文の検査は 753 ファイルで誤りなし。
+  - X-Plane（2026-12-15 22:30〜22:51、A330 のセッションと時間を決めた。起動し直しは 1 回）：新しいシナリオ 3 本がすべて合格。
+    - `s513_pws_approach`（25/25）：GE の進入で、電波高度 1,190 ft の下に微下降気流の故障。琥珀の WINDSHEAR と MONITOR RADAR DISPLAY、WXR なしで両 ND に気象レーダーの絵と X-Plane の PWS の記号、副操縦士の地形が替わる。約 5.6 秒後に赤の WINDSHEAR、GO AROUND WINDSHEAR AHEAD、master WARNING、1,039 ft で TA ONLY。反応型（X-Plane の 5）で PWS は消える。
+    - `s514_pws_test_ge`（20/20）：地上の TEST の段が順に出た。PFD の赤の WINDSHEAR は、操縦輪を隠して写真で確かめた（いつもの視点では操縦輪の陰）。
+    - `s515_pws_none_pw`（9/9）：P&W では PWS が無く、TEST は絵だけ。
+    - Lua・XTLua の誤りなし。
+  - 利用者の目視確認：声 3 つが正しい録音で鳴るか、ND の WINDSHEAR の位置と色、X-Plane の PWS の記号と放射線（放射線は X-Plane の黄）、TEST の赤の WINDSHEAR が X-Plane の試験の絵の赤い帯に重なって読めないこと。
 - **気象レーダーの映像（2026-12-15 夜、利用者の「3 つ目に進む」と「僕の許可取らずに勝手に開発続けてていいよ」）**：別のアドオンとの比較で、向こうが優れていた点の 3 つ目（ND の地形・予備計器の独立・気象レーダーの映像）のうち、最後の気象レーダーの映像。notes/ATA-34.md §29。
   - 調べたこと：
     - ND のレーダーの絵は、X-Plane 12.3 からのレーダーが描いている（反射・減衰・地面と海の反射・乱気流まで模擬する。公開資料「Weather Radar for X-Plane 12.3」）。
@@ -17,7 +40,7 @@
     - 強い雨の向こうの減衰を、補正せずに模擬する（`shadowing` 1）。X-Plane の既定は 0（減衰なし）。
   - 色：X-Plane の色の帯を、機体の `cockpit/EFIS/RADAR.png` で替えた（`docs/overhaul/tools/make_radar_png.ps1` で作る）。中くらいの黄を ND の琥珀に、いちばん強い所のマゼンタを赤に、帯の最後の 1 点だけを ND のマゼンタに（FCOM p.1151：赤・琥珀・緑、乱気流はマゼンタ）。TEST の絵のマゼンタの帯はそのまま出る。
   - **推定**：1 look を片道と読んだこと、減衰を補正しないこと、帯の境目（X-Plane の帯のまま）、乱気流の色を帯の最後の点と読んだこと。
-  - 作らなかったもの：ビームの幅（X-Plane は約 3°、実機は高さ 3.6°・幅 3.5°）と TEST の絵は X-Plane のまま。PWS は X-Plane の既定（入）のまま（何を出すかは確かめていない）。
+  - 作らなかったもの：ビームの幅（X-Plane は約 3°、実機は高さ 3.6°・幅 3.5°）と TEST の絵は X-Plane のまま。PWS は、このときは X-Plane の既定（入）のままだった（上の項目で型式ごとに作った）。
   - 試験：
     - `wxr_module_test` 76 に、X-Plane がエンジンを回した開始で入れるとされる設定から直すことを足した。`tests/static/sim_datarefs.tsv` に 9 つ。
     - `bash tests/run.sh` は 366 本すべて合格（25,362 件）。構文の検査は 753 ファイルで誤りなし。
@@ -2229,7 +2252,7 @@ PLAN.md §3 に書いた。要点：
 | DSP-24 EICAS の形式 | 済（段 6b-1：部分表示、逸脱の印、電源投入時の自動表示。段 6b-2：主 EICAS の compact の形。空中の CUTOFF での自動表示は燃料 2-2 の ENG-23 で済。compact の始動の表示（X-BLD など）は無い） |
 | DSP-25・26 STATUS のメッセージ、CAS の 10 ページ | 済（警報 1-3 の WARN-17・WARN-09。カスタム acf） |
 | DSP-06 OVERSPEED | 済（5-1 段 1 の NAV-02：Vmo/Mmo だけ） |
-| DSP-19 | 作った（2026-12-15、notes/ATA-34.md §28：FMS ブリッジが X-Plane の地形を探って ND に地形の絵を掃引で描く。TERR・最高と最低の数字、TERR OVRD・FAIL・POS、X-Plane の地図を隠す。X-Plane の s511 で 56 項目すべて合格。先読みの警報での自動表示は NAV-62 で未。DSP-09・10 は 5-1 段 4、DSP-18 は 5-1 段 5、DSP-21 の一部は 5-1 段 5c で済） |
+| DSP-19 | 作った（2026-12-15、notes/ATA-34.md §28：FMS ブリッジが X-Plane の地形を探って ND に地形の絵を掃引で描く。TERR・最高と最低の数字、TERR OVRD・FAIL・POS、X-Plane の地図を隠す。X-Plane の s511 で 56 項目すべて合格。先読みの警報での自動表示は NAV-62 で未。PWS の警報での自動表示は 2026-12-15 に作った（notes/ATA-34.md §30）。DSP-09・10 は 5-1 段 4、DSP-18 は 5-1 段 5、DSP-21 の一部は 5-1 段 5c で済） |
 
 ## FMC と CDU（6-1・6-2）の段取りと GAP の状態
 

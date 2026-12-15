@@ -226,4 +226,167 @@ M.mode(s, 2, M.SEL_TFR)
 run()
 T.equal(out.nd_gain[2], M.GAIN_SHOW_VAR, "the F/O's TFR shows the Captain's MAP and gain")
 
+-- (2026-12-15) the 570's predictive windshear (FCOM p.1544, p.1579-1580,
+-- p.1224; notes/ATA-34.md §30)
+local function pws_fresh(ground)
+    s, inp = M.new(), M.inputs()
+    inp.pws = true
+    inp.on_ground = ground
+    inp.ra, inp.ra_valid = ground and 0 or 3000, true
+    inp.t = 0
+    run()
+end
+local function step(seconds)
+    local n = math.floor(seconds / 0.1 + 0.5)
+    for _ = 1, n do
+        inp.t = inp.t + 0.1
+        run()
+    end
+end
+-- the 109 (P&W, RR) has none
+s, inp = M.new(), M.inputs()
+inp.on_ground, inp.ra, inp.ra_valid = false, 1000, true
+inp.xp_ws = M.XP_WS_WARN_APP
+step(20)
+T.equal(out.xp_pws, 0, "no PWS: X-Plane's off")
+T.equal(out.pws_scan, false, "no scanning")
+T.equal(out.pws_alert, M.PWS_NONE, "no alert whatever X-Plane finds")
+-- in flight: scanning below 2,300 ft, alerts 12 s later and below 1,200 ft (p.1579)
+pws_fresh(false)
+T.equal(out.xp_pws, 1, "the 570: X-Plane's PWS on (Auto)")
+T.equal(out.pws_scan, false, "3,000 ft: not scanning")
+inp.ra = 2299
+step(0.1)
+T.equal(out.pws_scan, true, "below 2,300 ft: scanning, the WXR off")
+inp.ra = 1100
+inp.xp_ws = M.XP_WS_CAUTION
+step(11.5)
+T.equal(out.pws_alert, M.PWS_NONE, "before 12 s of scanning: no alert")
+step(0.6)
+T.equal(out.pws_alert, M.PWS_CAUTION, "12 s: the caution (X-Plane's 2)")
+inp.xp_ws = M.XP_WS_WARN_APP
+step(0.1)
+T.equal(out.pws_alert, M.PWS_WARN_APP, "X-Plane's 4: the approach warning")
+inp.xp_ws = M.XP_WS_WARN_TO
+step(0.1)
+T.equal(out.pws_alert, M.PWS_WARN_TO, "X-Plane's 3: the takeoff warning")
+inp.xp_ws = 1
+step(0.1)
+T.equal(out.pws_alert, M.PWS_NONE, "X-Plane's advisory: none (the FCOM has none)")
+inp.xp_ws = 5
+step(0.1)
+T.equal(out.pws_alert, M.PWS_NONE, "the reactive windshear is the GPWS's")
+inp.xp_ws, inp.ra = M.XP_WS_WARN_APP, 1250
+step(0.1)
+T.equal(out.pws_alert, M.PWS_NONE, "1,250 ft: scanning but no alert (below 1,200 ft)")
+inp.ra_valid = false
+step(0.1)
+T.equal(out.pws_scan, false, "no radio altitude: no scanning")
+inp.ra_valid, inp.ra = true, 1000
+step(0.1)
+T.equal(out.pws_alert, M.PWS_NONE, "scanning again: 12 s again")
+step(12)
+T.equal(out.pws_alert, M.PWS_WARN_APP, "then the warning")
+inp.power[1] = false
+step(0.1)
+T.equal(out.pws_scan, false, "the selected R/T unpowered: none (estimate)")
+T.equal(out.pws_alert, M.PWS_NONE, "no alert")
+-- the returns shown for an alert (p.1544)
+pws_fresh(false)
+inp.ra = 1000
+step(12.1)
+inp.xp_ws = M.XP_WS_CAUTION
+step(0.1)
+T.equal(out.pws_show[1], true, "an alert, WXR on neither ND: the returns on the Captain's ND")
+T.equal(out.pws_show[2], true, "and the F/O's")
+T.equal(out.operating, true, "the R/T on")
+T.equal(out.xp_mode[1], M.XP_WX, "X-Plane's radar in WX on the Captain's ND")
+inp.nd_shows[2] = false
+step(0.1)
+T.equal(out.pws_show[2], false, "the F/O's ND in PLN or centred VOR or APP: none there")
+inp.nd_shows[2] = true
+inp.on[1] = true
+step(0.1)
+T.equal(out.pws_show[1], false, "WXR on the Captain's ND: not automatic")
+T.equal(out.pws_show[2], false, "nor on the F/O's")
+inp.terr[2] = true
+step(0.1)
+T.equal(out.pws_show[2], true, "TERR on the F/O's ND: the returns replace the terrain")
+inp.on[1], inp.terr[2] = false, false
+inp.xp_ws = 0
+step(0.1)
+T.equal(out.pws_show[1], false, "the alert over: none")
+T.equal(out.operating, false, "the R/T off again")
+-- on the ground: scanning with WXR or the takeoff thrust (p.1579)
+pws_fresh(true)
+T.equal(out.pws_scan, false, "on the ground, no WXR, no takeoff thrust: not scanning")
+inp.to_thrust = true
+step(0.1)
+T.equal(out.pws_scan, true, "thrust lever 2 or 3 in the takeoff range: scanning")
+inp.xp_ws = M.XP_WS_WARN_TO
+step(12.1)
+T.equal(out.pws_alert, M.PWS_WARN_TO, "on the ground: the takeoff warning (no 1,200 ft limit)")
+inp.to_thrust, inp.xp_ws = false, 0
+inp.on[2] = true
+step(0.1)
+T.equal(out.pws_scan, true, "the F/O's WXR: scanning")
+-- TEST on the ground (p.1224; the steps' times estimates)
+pws_fresh(true)
+inp.on[1] = true
+step(0.1)
+M.test(s)
+step(0.1)
+T.equal(out.pws_test, true, "TEST with WXR on the ground: the PWS test")
+T.equal(out.pws_alert, M.PWS_CAUTION, "first the caution (amber WINDSHEAR, MONITOR RADAR DISPLAY)")
+T.equal(out.pws_test_master, false, "no master WARNING yet")
+step(3.2)
+T.equal(out.pws_test_master, true, "then the master WARNING light")
+T.equal(out.pws_sys_msg, true, "and WINDSHEAR SYS")
+T.equal(out.pws_alert, M.PWS_CAUTION, "the caution still")
+step(3)
+T.equal(out.pws_alert, M.PWS_WARN_APP, "then the warning: GO AROUND, WINDSHEAR AHEAD")
+step(2.5)
+T.equal(out.pws_alert, M.PWS_WARN_TO, "then WINDSHEAR AHEAD, WINDSHEAR AHEAD")
+step(3.5)
+T.equal(out.pws_test, false, "12 s: over")
+T.equal(out.pws_alert, M.PWS_NONE, "no alert")
+T.equal(out.pws_test_master, false, "no master")
+T.equal(out.xp_mode[1], M.XP_TEST, "the test pattern stays")
+M.test(s)
+step(1)
+T.equal(out.pws_test, true, "TEST again: again")
+M.mode(s, 1, M.SEL_MAP)
+M.mode(s, 2, M.SEL_MAP)
+step(0.2)
+T.equal(out.pws_test, false, "another mode: over")
+M.test(s)
+step(1)
+inp.on[1] = false
+step(0.2)
+T.equal(out.pws_test, false, "WXR off: over")
+inp.on[1], inp.to_thrust = true, true
+step(12.1)
+M.test(s)
+step(1)
+T.equal(out.pws_test, true, "scanning for 12 s, TEST: the test")
+inp.xp_ws = M.XP_WS_CAUTION
+step(0.1)
+T.equal(out.pws_test, false, "an actual alert ends the test (p.1224)")
+T.equal(out.pws_alert, M.PWS_CAUTION, "the alert's caution")
+T.equal(out.xp_mode[1], M.XP_MAP, "the test pattern gone: MAP as selected")
+-- no PWS test in flight, nor on the 109
+pws_fresh(false)
+inp.on[1] = true
+step(0.1)
+M.test(s)
+step(1)
+T.equal(out.pws_test, false, "TEST in flight: the pattern only")
+T.equal(out.xp_mode[1], M.XP_TEST, "the pattern")
+s, inp = M.new(), M.inputs()
+inp.on[1] = true
+step(0.1)
+M.test(s)
+step(1)
+T.equal(out.pws_test, false, "the 109: no PWS test (p.1222)")
+
 T.done()
