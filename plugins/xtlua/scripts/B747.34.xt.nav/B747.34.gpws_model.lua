@@ -26,8 +26,24 @@ B747_gpws_model = M
 M.V_NONE, M.V_SINK_RATE, M.V_PULL_UP, M.V_TERRAIN, M.V_DONT_SINK = 0, 1, 2, 3, 4
 M.V_TOO_LOW_GEAR, M.V_TOO_LOW_FLAPS, M.V_TOO_LOW_TERRAIN = 5, 6, 7
 M.V_GLIDE_SLOPE, M.V_BANK_ANGLE, M.V_WINDSHEAR = 8, 9, 10
-M.PRIORITY = {M.V_WINDSHEAR, M.V_PULL_UP, M.V_TERRAIN, M.V_TOO_LOW_TERRAIN, M.V_TOO_LOW_GEAR,
-    M.V_TOO_LOW_FLAPS, M.V_SINK_RATE, M.V_DONT_SINK, M.V_GLIDE_SLOPE, M.V_BANK_ANGLE}
+-- (2026-12-15, the user's 「PWSから」; notes/ATA-34.md §30) the 570's PWS
+-- (the weather radar: B747.34.wxr_model.lua) through the GPWC (ATA34_2
+-- p.124: its data "to inhibit lower priority GPWS alerts"): WINDSHEAR AHEAD,
+-- WINDSHEAR AHEAD; GO AROUND, WINDSHEAR AHEAD; MONITOR RADAR DISPLAY (FCOM
+-- p.1580). The immediate windshear inhibits them (p.1582); a PWS warning
+-- inhibits all other GPWS alerts (p.1531); the caution last (estimate)
+M.V_PWS_WSA, M.V_PWS_GA, M.V_PWS_MRD = 11, 12, 13
+M.PRIORITY = {M.V_WINDSHEAR, M.V_PWS_GA, M.V_PWS_WSA, M.V_PULL_UP, M.V_TERRAIN, M.V_TOO_LOW_TERRAIN,
+    M.V_TOO_LOW_GEAR, M.V_TOO_LOW_FLAPS, M.V_SINK_RATE, M.V_DONT_SINK, M.V_GLIDE_SLOPE, M.V_BANK_ANGLE,
+    M.V_PWS_MRD}
+-- the radar's PWS alert (as B747.34.wxr_model.lua's PWS_*)
+M.PWS_NONE, M.PWS_CAUTION, M.PWS_WARN_TO, M.PWS_WARN_APP = 0, 1, 2, 3
+-- each PWS voice once when its alert starts (estimate: the FCOM gives its
+-- words once), held for its recording (fmod/warnings.bank: 3.48 s, 2.41 s,
+-- 2.43 s), so that the .snd plays it once whether or not the event loops
+M.PWS_VOICE_S = {[M.V_PWS_WSA] = 3.5, [M.V_PWS_GA] = 2.45, [M.V_PWS_MRD] = 2.45}
+-- the NDs' WINDSHEAR (out.pws): none, amber (caution), red (warning)
+M.ND_WS_NONE, M.ND_WS_AMBER, M.ND_WS_RED = 0, 1, 2
 
 -- callouts (mode 6): the radio altitudes of the 405 (FCOM p.1578), and
 -- APPROACHING MINIMUMS, MINIMUMS at the captain's minimums + 80 ft and at
@@ -161,6 +177,9 @@ function M.inputs()
         gs_inhb_push = false,       -- G/S INHB pushed this frame
         flap_ovrd = false, gear_ovrd = false, terr_ovrd = false,
         windshear = false,          -- X-Plane's reactive windshear
+        pws = M.PWS_NONE,           -- the radar's PWS alert (or its test's)
+        pws_test_master = false,    -- the radar's PWS test lights the master WARNING
+        pws_sys_msg = false,        -- the radar's PWS test shows WINDSHEAR SYS
         mins_ref = 0, mins = 0,     -- the captain's minimums: the altitude it compares and the setting
         callout_off = {},           -- [code] = true: the CDU's sound option turns it off
         gps_valid = true,           -- any GPS navigating (TERR POS)
@@ -178,6 +197,7 @@ function M.new()
         armed = {}, mins_armed = {false, false},
         bank_step_done = {false, false, false}, bank_until = 0,
         m7_on = false, m7_since = 0,
+        pws_prev = M.PWS_NONE, pws_voice = M.V_NONE, pws_voice_until = 0,
         callout = 0, callout_until = 0, last_callout = 0,
         flap_ovrd_s = 0, gear_ovrd_s = 0,
     }
@@ -185,7 +205,9 @@ function M.new()
     s.out = {
         voice = M.V_NONE, callout = 0,
         last_callout = 0,           -- the last callout, held (for the tests)
-        gnd_prox_light = false, pull_up = false, windshear = false,
+        gnd_prox_light = false, pull_up = false,
+        windshear = false,          -- WINDSHEAR on the PFDs: the immediate or a PWS warning
+        pws = M.ND_WS_NONE,         -- WINDSHEAR on the NDs: the PWS's
         warning = false,            -- PULL UP or WINDSHEAR: master WARNING, TCAS to TA ONLY
         alert = false,              -- any GPWS alert or warning (to TCAS: inhibits advisories)
         in_air = false,
@@ -439,18 +461,47 @@ function M.update(s, inp, dt)
         s.bank_until = 0
     end
 
+    -- (2026-12-15) the PWS: the immediate windshear inhibits it (FCOM
+    -- p.1582); its warning shows WINDSHEAR on the PFDs, lights the master
+    -- WARNING (p.1580) and inhibits all other GPWS alerts (p.1531)
+    local pws = ws and M.PWS_NONE or inp.pws
+    local pws_warn = pws == M.PWS_WARN_TO or pws == M.PWS_WARN_APP
+    local quiet = ws or pws_warn
+    -- its voice once for each new alert: a caution's only after no alert and
+    -- not while a warning voice sounds (p.1583)
+    local prev_voice = out.voice
+    if pws ~= s.pws_prev then
+        local v = M.V_NONE
+        if pws == M.PWS_WARN_TO then v = M.V_PWS_WSA
+        elseif pws == M.PWS_WARN_APP then v = M.V_PWS_GA
+        elseif pws == M.PWS_CAUTION and s.pws_prev == M.PWS_NONE
+            and prev_voice ~= M.V_WINDSHEAR and prev_voice ~= M.V_PULL_UP
+            and prev_voice ~= M.V_PWS_WSA and prev_voice ~= M.V_PWS_GA then
+            v = M.V_PWS_MRD
+        end
+        if v ~= M.V_NONE then s.pws_voice, s.pws_voice_until = v, t + M.PWS_VOICE_S[v] end
+        s.pws_prev = pws
+    end
+    if ws or t >= s.pws_voice_until then s.pws_voice = M.V_NONE end
+
     -- lights
     local alert = m1 > 0 or s.m2_on or s.m2_gain or m3 or m4 ~= M.V_NONE or m5
-    out.pull_up = not ws and (m1 == 2 or (s.m2_on and s.m2_warn))
-    out.windshear = ws
-    out.warning = out.pull_up or ws
-    out.gnd_prox_light = not ws and alert
+    out.pull_up = not quiet and (m1 == 2 or (s.m2_on and s.m2_warn))
+    out.windshear = ws or pws_warn
+    if pws_warn then out.pws = M.ND_WS_RED
+    elseif pws == M.PWS_CAUTION then out.pws = M.ND_WS_AMBER
+    else out.pws = M.ND_WS_NONE end
+    -- the radar's PWS test lights the master WARNING before its warning
+    -- (p.1224)
+    out.warning = out.pull_up or ws or pws_warn or (inp.pws_test_master and not ws)
+    out.gnd_prox_light = not quiet and alert
     out.alert = alert or ws
 
     -- the voice: each mode's request, the highest priority one
     local want = {}
     if ws then want[M.V_WINDSHEAR] = true end
-    if not ws then
+    if s.pws_voice ~= M.V_NONE then want[s.pws_voice] = true end
+    if not quiet then
         if m1 == 2 then want[M.V_PULL_UP] = true elseif m1 == 1 then want[M.V_SINK_RATE] = true end
         if s.m2_on then
             if s.m2_warn and t - s.m2_since >= M.TERRAIN_TWICE_S then want[M.V_PULL_UP] = true
@@ -468,7 +519,8 @@ function M.update(s, inp, dt)
     out.voice = voice
 
     -- the callout: replaced by a newer one; none while a warning voice sounds
-    if new_callout and voice ~= M.V_PULL_UP and voice ~= M.V_WINDSHEAR then
+    if new_callout and voice ~= M.V_PULL_UP and voice ~= M.V_WINDSHEAR
+        and voice ~= M.V_PWS_WSA and voice ~= M.V_PWS_GA then
         s.callout, s.callout_until, s.last_callout = new_callout, t + M.CALLOUT_HOLD_S, new_callout
     end
     if t >= s.callout_until then s.callout = 0 end
@@ -496,6 +548,7 @@ function M.update(s, inp, dt)
     elseif out.msg_terr_pos then out.terr_status = M.TERR_POS
     else out.terr_status = M.TERR_OK end
     out.msg_windshear_sys = not inp.power or not inp.ra_valid or not inp.roll_valid or not inp.cas_valid
+        or inp.pws_sys_msg
     return out
 end
 

@@ -413,4 +413,104 @@ T.equal(out.terr_status, G.TERR_FAIL, "GPWC unpowered or failed: TERR FAIL (befo
 inp.power, inp.terr_ovrd, inp.gps_valid = true, false, true
 run(0.2)
 T.equal(out.terr_status, G.TERR_OK, "all back: working")
+
+-- (2026-12-15) the 570's PWS through the GPWC (FCOM p.1531, p.1555,
+-- p.1580-1583; ATA34_2 p.124; notes/ATA-34.md §30)
+fresh(1000)
+run(0.2)
+inp.pws = G.PWS_CAUTION
+run(0.1)
+T.equal(out.pws, G.ND_WS_AMBER, "the caution: amber WINDSHEAR on the NDs")
+T.equal(out.voice, G.V_PWS_MRD, "MONITOR RADAR DISPLAY")
+T.check(not out.windshear and not out.warning, "no PFD WINDSHEAR, no master WARNING (p.1555)")
+run(2.3)
+T.equal(out.voice, G.V_PWS_MRD, "held for its recording")
+run(0.2)
+T.equal(out.voice, G.V_NONE, "then once only")
+T.equal(out.pws, G.ND_WS_AMBER, "the amber WINDSHEAR stays with the alert")
+inp.pws = G.PWS_WARN_APP
+run(0.1)
+T.equal(out.pws, G.ND_WS_RED, "the approach warning: red WINDSHEAR on the NDs")
+T.check(out.windshear and out.warning, "red WINDSHEAR on the PFDs, master WARNING (p.1580)")
+T.equal(out.voice, G.V_PWS_GA, "GO AROUND, WINDSHEAR AHEAD")
+run(2.5)
+T.equal(out.voice, G.V_NONE, "once")
+inp.pws = G.PWS_WARN_TO
+run(0.1)
+T.equal(out.voice, G.V_PWS_WSA, "the takeoff warning: WINDSHEAR AHEAD, WINDSHEAR AHEAD")
+run(3.3)
+T.equal(out.voice, G.V_PWS_WSA, "held for its recording")
+run(0.3)
+T.equal(out.voice, G.V_NONE, "once")
+inp.pws = G.PWS_CAUTION
+run(0.1)
+T.equal(out.voice, G.V_NONE, "back to the caution: no MONITOR RADAR DISPLAY (a new alert only)")
+inp.pws = G.PWS_NONE
+run(0.1)
+T.equal(out.pws, G.ND_WS_NONE, "over: none")
+T.check(not out.windshear and not out.warning, "nor on the PFDs")
+-- a PWS warning inhibits the other GPWS alerts (p.1531)
+fresh(1000)
+inp.vs = -6000
+run(0.5)
+T.equal(out.voice, G.V_PULL_UP, "a mode 1 PULL UP")
+inp.pws = G.PWS_WARN_APP
+run(0.1)
+T.equal(out.voice, G.V_PWS_GA, "the PWS warning's voice first")
+T.check(not out.pull_up and not out.gnd_prox_light, "PULL UP and GND PROX inhibited")
+run(2.5)
+T.equal(out.voice, G.V_NONE, "after it, none: the PULL UP still inhibited")
+inp.pws = G.PWS_NONE
+run(0.2)
+T.equal(out.voice, G.V_PULL_UP, "the warning over: PULL UP again")
+-- the immediate windshear inhibits the PWS (p.1582)
+fresh(1000)
+inp.windshear = true
+inp.pws = G.PWS_WARN_APP
+run(0.2)
+T.equal(out.voice, G.V_WINDSHEAR, "the immediate WINDSHEAR's voice")
+T.equal(out.pws, G.ND_WS_NONE, "no PWS on the NDs")
+inp.windshear = false
+-- a new caution not over a warning voice (p.1583)
+fresh(1000)
+inp.vs = -6000
+run(0.5)
+inp.pws = G.PWS_CAUTION
+run(0.1)
+T.equal(out.voice, G.V_PULL_UP, "PULL UP sounding: no MONITOR RADAR DISPLAY")
+T.equal(out.pws, G.ND_WS_AMBER, "the amber WINDSHEAR still")
+-- no callouts during the PWS warning voices (as the existing PULL UP case)
+for _, pws in ipairs({G.PWS_NONE, G.PWS_WARN_APP}) do
+    fresh(1200)
+    inp.gear_down, inp.flaps_landing = true, true
+    inp.cas = 160
+    run(44, descend(900))
+    run(1, descend(1000))
+    inp.pws = pws
+    heard, last = {}, 0
+    run(2, function()
+        descend(1000)()
+        if out.callout ~= 0 and out.callout ~= last then heard[#heard + 1] = out.callout end
+        last = out.callout
+    end)
+    T.check(inp.ra < 500, "through 500 ft")
+    if pws == G.PWS_NONE then
+        T.equal(heard[1], 500, "no PWS: the 500 callout")
+    else
+        T.equal(out.voice, G.V_PWS_GA, "GO AROUND, WINDSHEAR AHEAD")
+        T.equal(#heard, 0, "no 500 callout during it")
+    end
+end
+-- the radar's PWS test (p.1224): the master WARNING and WINDSHEAR SYS
+fresh(0)
+inp.relay_air = false
+run(0.5)
+inp.pws_test_master, inp.pws_sys_msg = true, true
+run(0.1)
+T.check(out.warning, "the test's master WARNING")
+T.check(out.msg_windshear_sys, "and WINDSHEAR SYS")
+T.check(not out.windshear, "no PFD WINDSHEAR before its warning step")
+inp.pws_test_master, inp.pws_sys_msg = false, false
+run(0.1)
+T.check(not out.warning and not out.msg_windshear_sys, "the test over")
 T.done()

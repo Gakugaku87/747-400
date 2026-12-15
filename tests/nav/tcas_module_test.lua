@@ -199,6 +199,50 @@ rt:callout("flight_start")
 frames(4)
 T.equal(rt:get(XPDR_MODE), 7, "after a start: TA/RA")
 
+-- (2026-12-15) the 570's PWS (notes/ATA-34.md §30): its warning puts the TCAS
+-- in TA ONLY (FCOM p.1582) but, not being the immediate windshear, leaves a
+-- new TA's automatic TFC (p.1583)
+local function new_ta(on)
+    for j = 0, 63 do rt:set(TG .. "threat", j, -1) end
+    rt:set(TI .. "tcas_active_advisory", 0)
+    rt:set(TI .. "tcas_message", 0)
+    frames(0.2)
+    if on then
+        rt:set(TG .. "threat", 1, 2)
+        rt:set(TI .. "tcas_active_advisory", 1)
+        rt:set(TI .. "tcas_message", 14)
+        frames(0.2)
+    end
+end
+rt:set("laminar/B747/engines/type", 1)                            -- GE
+new_ta(false)
+ra(1100)
+frames(13)                                                        -- the PWS's 12 s of scanning
+rt:set("sim/cockpit2/annunciators/windshear_warning_systems", 4)
+frames(0.2)
+T.equal(rt:get("laminar/B747/gpws/pws"), 2, "the PWS warning (red WINDSHEAR on the NDs)")
+T.equal(rt:get(TC .. "ra_mode"), 0, "the PWS warning: TA ONLY (p.1582)")
+T.equal(rt:get("laminar/B747/nd/capt/tfc"), 0, "no TFC yet")
+new_ta(true)
+T.equal(rt:get("laminar/B747/nd/capt/tfc"), 1, "a new TA: TFC automatically (p.1583: only the immediate windshear stops it)")
+rt:set("sim/cockpit2/annunciators/windshear_warning_systems", 0)
+rt:callout("flight_start")
+new_ta(false)
+for i = 0, 2 do rt:set("laminar/B747/flt_mgmt/iru/mode_sel_dial_pos", i, 2) end   -- the GPWS's mode 7 needs the roll
+rt:command("laminar/B747/irs/align_now")
+frames(4)
+rt:set("sim/cockpit2/annunciators/windshear_warning_systems", 5)
+frames(0.2)
+T.equal(rt:get("laminar/B747/gpws/windshear"), 1, "the immediate windshear")
+T.equal(rt:get("laminar/B747/gpws/pws"), 0, "not the PWS's")
+new_ta(true)
+T.equal(rt:get("laminar/B747/nd/capt/tfc"), 0, "a new TA in it: no automatic TFC (p.1583)")
+rt:set("sim/cockpit2/annunciators/windshear_warning_systems", 0)
+new_ta(false)
+rt:set("laminar/B747/engines/type", 0)
+ra(3000)
+frames(6)
+
 -- the switches in xtlua_keysystems
 local ks = xtlua.new()
 ks:load("plugins/xtlua_keysystems/scripts/B747.30.xt.fltMgmt/B747.30.xt.fltMgmt.lua")

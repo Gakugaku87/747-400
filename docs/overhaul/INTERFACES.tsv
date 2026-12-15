@@ -1842,6 +1842,8 @@ laminar/B747/glareshiled/captain/chrono_switch_pos	dataref	obj	B747.60.fltInst,B
 laminar/B747/glareshiled/fo/chrono_switch_pos	dataref	obj	B747.60.fltInst,B747.60.xt.fltInst03
 laminar/B747/gpws/callout	dataref	snd	B747.34.nav
 laminar/B747/gpws/pull_up	dataref	panel	B747.34.nav
+laminar/B747/gpws/pws	dataref	panel	B747.34.nav
+laminar/B747/gpws/pws_text	dataref	panel	B747.34.nav
 laminar/B747/gpws/voice	dataref	snd	B747.34.nav
 laminar/B747/gpws/windshear	dataref	panel	B747.34.nav
 laminar/B747/hydraulics/aux_pressure	dataref	panel	B747.19.hydraulicsmodel,B747.19.xt.hydraulicsmodel

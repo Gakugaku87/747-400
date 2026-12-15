@@ -2,10 +2,11 @@
 -- inputs (its radio altitude from B747.34.xt.ra.lua; the L IRU's vertical
 -- speed and roll, else the L ADC's rate; the ADCs' CAS; the L ILS (X-Plane's
 -- NAV 1); the gear lever, the FCU's flaps, the PSEU's air/ground; the GND
--- PROX panel; X-Plane's reactive windshear; the Captain's minimums; the
--- CDU's GPWS sound options) and writes laminar/B747/gpws/*: the voice and
--- the callout the .snd plays, the GND PROX light, PULL UP and WINDSHEAR on
--- the PFDs, the warning for master WARNING, and the EICAS advisories.
+-- PROX panel; X-Plane's reactive windshear; the weather radar's PWS; the
+-- Captain's minimums; the CDU's GPWS sound options) and writes
+-- laminar/B747/gpws/*: the voice and the callout the .snd plays, the GND
+-- PROX light, PULL UP and WINDSHEAR on the PFDs, WINDSHEAR on the NDs, the
+-- warning for master WARNING, and the EICAS advisories.
 -- B747.34.xt.nav.lua loads it after B747.34.xt.ra.lua.
 
 dofile("B747.34.gpws_model.lua")
@@ -60,6 +61,12 @@ B747DR_gpws_warning             = find_dataref("laminar/B747/gpws/warning")
 B747DR_gpws_alert               = find_dataref("laminar/B747/gpws/alert")
 B747DR_gpws_gs_inhibited        = find_dataref("laminar/B747/gpws/gs_inhibited")
 B747DR_gpws_terr_status         = find_dataref("laminar/B747/gpws/terr_status")
+-- (2026-12-15, the user's 「PWSから」; notes/ATA-34.md §30) the 570's PWS
+-- from the weather radar (B747.34.xt.wxr.lua's B747_wxr_pws, a frame late):
+-- WINDSHEAR on the NDs and its text for the panel
+B747DR_gpws_pws                 = find_dataref("laminar/B747/gpws/pws")
+B747DR_gpws_pws_text            = find_dataref("laminar/B747/gpws/pws_text")
+local PWS_TEXT = "WINDSHEAR"
 
 -- EICAS slots (B747.87.xt.warning.lua)
 local ADV_ALT_CALLOUTS, ADV_GND_PROX_SYS, ADV_TERR_POS, ADV_TERR_OVRD, ADV_WINDSHEAR_SYS = 6, 181, 288, 289, 298
@@ -133,6 +140,10 @@ function B747_gpws()
     inp.gear_ovrd = B747DR_gpws_button[BTN_GEAR_OVRD] > 0.5
     inp.terr_ovrd = B747DR_gpws_button[BTN_TERR_OVRD] > 0.5
     inp.windshear = simDR_gpws_windshear == XP_REACTIVE_WINDSHEAR
+    if B747_wxr_pws then
+        local pw = B747_wxr_pws()
+        inp.pws, inp.pws_test_master, inp.pws_sys_msg = pw.pws_alert, pw.pws_test_master, pw.pws_sys_msg
+    end
     -- the Captain's minimums: RADIO (the GPWC's radio altitude) or BARO
     if B747DR_gpws_mins_sel_capt < 0.5 then
         inp.mins_ref, inp.mins = ra, simDR_gpws_dh_capt
@@ -152,6 +163,8 @@ function B747_gpws()
     if B747DR_gpws_pull_up ~= v then B747DR_gpws_pull_up = v end
     v = B747_nav_flag(out.windshear)
     if B747DR_gpws_windshear ~= v then B747DR_gpws_windshear = v end
+    if B747DR_gpws_pws ~= out.pws then B747DR_gpws_pws = out.pws end
+    if B747DR_gpws_pws_text ~= PWS_TEXT then B747DR_gpws_pws_text = PWS_TEXT end
     v = B747_nav_flag(out.warning)
     if B747DR_gpws_warning ~= v then B747DR_gpws_warning = v end
     v = B747_nav_flag(out.alert)

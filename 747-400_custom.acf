@@ -113152,6 +113152,34 @@ GROUP First Officer ND
 
         END_GROUP
       END_GROUP
+      GROUP PWS Messages
+        gen_text Text PWS WINDSHEAR Amber
+          POS 1224.500000 190.500000
+          IMAGE CRT Displays/TEXT/TXT.2.28.amber
+          DATAREF laminar/B747/gpws/pws_text
+          SHOW_EQUAL 1.000000 laminar/B747/gpws/pws
+          LIGHT_MODE GLASS_AUTO
+          LIGHT_RHEOSTAT 3
+          BUS_SRC 4
+          KEY_FRAME 0.000000 0.000000 1.000000
+          KEY_FRAME 1.000000 1.000000
+          OFFSET_X 0
+          OFFSET_Y 0.000000
+
+        gen_text Text PWS WINDSHEAR Red
+          POS 1224.500000 190.500000
+          IMAGE CRT Displays/TEXT/TXT.2.28.red
+          DATAREF laminar/B747/gpws/pws_text
+          SHOW_EQUAL 2.000000 laminar/B747/gpws/pws
+          LIGHT_MODE GLASS_AUTO
+          LIGHT_RHEOSTAT 3
+          BUS_SRC 4
+          KEY_FRAME 0.000000 0.000000 1.000000
+          KEY_FRAME 1.000000 1.000000
+          OFFSET_X 0
+          OFFSET_Y 0.000000
+
+      END_GROUP
       GROUP Radio Data
         HIDE
         GROUP Sel Rec ILS
@@ -136231,6 +136259,34 @@ GROUP Captain ND
             CLICK_DY 0
 
         END_GROUP
+      END_GROUP
+      GROUP PWS Messages 2
+        gen_text Text PWS WINDSHEAR Amber 2
+          POS 546.500000 190.500000
+          IMAGE CRT Displays/TEXT/TXT.2.28.amber
+          DATAREF laminar/B747/gpws/pws_text
+          SHOW_EQUAL 1.000000 laminar/B747/gpws/pws
+          LIGHT_MODE GLASS_AUTO
+          LIGHT_RHEOSTAT 0
+          BUS_SRC 2
+          KEY_FRAME 0.000000 0.000000 1.000000
+          KEY_FRAME 1.000000 1.000000
+          OFFSET_X 0
+          OFFSET_Y 0.000000
+
+        gen_text Text PWS WINDSHEAR Red 2
+          POS 546.500000 190.500000
+          IMAGE CRT Displays/TEXT/TXT.2.28.red
+          DATAREF laminar/B747/gpws/pws_text
+          SHOW_EQUAL 2.000000 laminar/B747/gpws/pws
+          LIGHT_MODE GLASS_AUTO
+          LIGHT_RHEOSTAT 0
+          BUS_SRC 2
+          KEY_FRAME 0.000000 0.000000 1.000000
+          KEY_FRAME 1.000000 1.000000
+          OFFSET_X 0
+          OFFSET_Y 0.000000
+
       END_GROUP
       GROUP Radio Data 2
         HIDE
