@@ -1406,6 +1406,9 @@ laminar/B747/flt_inst/nav_src/capt/sel_dial_up	command	obj	B747.60.fltInst,B747.
 laminar/B747/flt_inst/nav_src/fo/sel_dial_dn	command	obj	B747.60.fltInst,B747.60.xt.fltInst02
 laminar/B747/flt_inst/nav_src/fo/sel_dial_pos	dataref	obj,panel,snd	B747.60.fltInst,B747.60.xt.fltInst02
 laminar/B747/flt_inst/nav_src/fo/sel_dial_up	command	obj	B747.60.fltInst,B747.60.xt.fltInst02
+laminar/B747/flt_inst/stby/att_pitch_deg	dataref	obj	B747.34.nav,B747.34.xt.stby
+laminar/B747/flt_inst/stby/att_roll_deg	dataref	obj	B747.34.nav,B747.34.xt.stby
+laminar/B747/flt_inst/stby/baro_hpa	dataref	obj	B747.34.nav,B747.34.xt.stby
 laminar/B747/flt_mgmt/iru/mode_sel_dial_C_dn	command	obj	B747.30.fltMgmt,B747.30.xt.fltMgmt
 laminar/B747/flt_mgmt/iru/mode_sel_dial_C_up	command	obj	B747.30.fltMgmt,B747.30.xt.fltMgmt
 laminar/B747/flt_mgmt/iru/mode_sel_dial_L_dn	command	obj	B747.30.fltMgmt,B747.30.xt.fltMgmt

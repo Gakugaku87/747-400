@@ -455,6 +455,9 @@ sim/flightmodel/position/phi	number
 sim/flightmodel/position/psi	number
 sim/flightmodel/position/theta	number
 sim/flightmodel/position/true_airspeed	number
+sim/flightmodel/position/true_phi	number
+sim/flightmodel/position/true_psi	number
+sim/flightmodel/position/true_theta	number
 sim/flightmodel/position/vh_ind_fpm	number
 sim/flightmodel/position/vpath	number
 sim/flightmodel/position/y_agl	number
@@ -611,6 +614,7 @@ sim/private/controls/tonemap/contrast	-
 sim/private/controls/tonemap/exposure_fusion	-
 sim/private/controls/tonemap/mode	-
 sim/time/is_in_replay	int number
+sim/time/paused	int number
 sim/time/sim_speed	int number
 sim/time/total_flight_time_sec	number
 sim/time/total_running_time_sec	number

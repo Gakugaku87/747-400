@@ -200,3 +200,16 @@ B747DR_ils_rx_gs_lost           = deferred_dataref("laminar/B747/ils/rx/gs_lost"
 B747DR_ils_rx_off_deg           = deferred_dataref("laminar/B747/ils/rx/off_deg", "array[2]")
 B747DR_ils_rx_dist_nm           = deferred_dataref("laminar/B747/ils/rx/dist_nm", "array[2]")
 B747DR_wxr_nd_gain              = deferred_dataref("laminar/B747/wxr/nd_gain", "array[2]")
+-- (2026-12-15) the standby instruments (B747.34.xt.stby.lua: notes/ATA-34.md
+-- §27), the 3D's: the standby attitude indicator's sphere (degrees, pitch up
+-- and roll right +), its GYRO flag (1 in view; no 3D flag), its rotor's speed
+-- (0 to 1), its failure (1: the gyro's power lost) and its cage (pull and
+-- hold; no 3D knob); the standby altimeter's hPa counter (its own baro
+-- setting, X-Plane's standby one, in hPa)
+B747DR_stby_att_pitch           = deferred_dataref("laminar/B747/flt_inst/stby/att_pitch_deg", "number")
+B747DR_stby_att_roll            = deferred_dataref("laminar/B747/flt_inst/stby/att_roll_deg", "number")
+B747DR_stby_att_flag            = deferred_dataref("laminar/B747/flt_inst/stby/att_flag", "number")
+B747DR_stby_att_rotor           = deferred_dataref("laminar/B747/flt_inst/stby/att_rotor", "number")
+B747DR_stby_fail_att            = deferred_dataref("laminar/B747/flt_inst/stby/fail/att", "number")
+B747DR_stby_baro_hpa            = deferred_dataref("laminar/B747/flt_inst/stby/baro_hpa", "number")
+B747CMD_stby_att_cage           = deferred_command("laminar/B747/flt_inst/stby/att_cage", "Standby attitude: cage (pull and hold)", null_command)

@@ -616,6 +616,10 @@ F laminar/B747/ils/fail/loc_antenna[2] on LOC ANTENNA RELAY R
 F laminar/B747/ils/fail/gs_antenna[0] on G/S ANTENNA RELAY L
 F laminar/B747/ils/fail/gs_antenna[1] on G/S ANTENNA RELAY C
 F laminar/B747/ils/fail/gs_antenna[2] on G/S ANTENNA RELAY R
+G STANDBY INSTRUMENTS
+F laminar/B747/flt_inst/stby/fail/att on STANDBY ATTITUDE GYRO
+F sim/operation/failures/rel_pitot_stby xp PITOT STANDBY (AUX) BLOCKED
+F sim/operation/failures/rel_static_stby xp STATIC STANDBY (ALTERNATE) BLOCKED
 
 C 35 OXYGEN
 G PASSENGER OXYGEN

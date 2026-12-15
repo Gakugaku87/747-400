@@ -58,6 +58,9 @@ dofile("B747.34.xt.wxr.lua")
 -- the ILS receivers' signal in space: the localizer's and glide slope's
 -- coverage (2026-12-15)
 dofile("B747.34.xt.ils.lua")
+-- the standby instruments: the standby attitude indicator's gyro, the
+-- standby altimeter's hPa counter (2026-12-15)
+dofile("B747.34.xt.stby.lua")
 
 
 --*************************************************************************************--
@@ -73,6 +76,7 @@ function flight_start()
     B747_tcas_flight_start()
     B747_wxr_flight_start()
     B747_ils_flight_start()
+    B747_stby_flight_start()
 end
 
 function after_physics()
@@ -84,4 +88,5 @@ function after_physics()
     B747_tcas()
     B747_wxr()
     B747_ils()
+    B747_stby()
 end
