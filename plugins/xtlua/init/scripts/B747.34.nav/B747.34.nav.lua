@@ -210,10 +210,6 @@ B747DR_ils_rx_gs_lost           = deferred_dataref("laminar/B747/ils/rx/gs_lost"
 B747DR_ils_rx_off_deg           = deferred_dataref("laminar/B747/ils/rx/off_deg", "array[2]")
 B747DR_ils_rx_dist_nm           = deferred_dataref("laminar/B747/ils/rx/dist_nm", "array[2]")
 B747DR_wxr_nd_gain              = deferred_dataref("laminar/B747/wxr/nd_gain", "array[2]")
--- (2026-12-15, notes/ATA-34.md §30) each ND showing the returns for a PWS
--- alert (FCOM p.1544: with neither WXR switch pushed, or over the terrain);
--- the ND module takes the terrain off for it
-B747DR_wxr_pws_show             = deferred_dataref("laminar/B747/wxr/pws_show", "array[2]")
 -- (2026-12-15) the standby instruments (B747.34.xt.stby.lua: notes/ATA-34.md
 -- §27), the 3D's: the standby attitude indicator's sphere (degrees, pitch up
 -- and roll right +), its GYRO flag (1 in view; no 3D flag), its rotor's speed

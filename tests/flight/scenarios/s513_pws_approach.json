@@ -1,6 +1,6 @@
 {
   "name": "s513_pws_approach",
-  "description": "予知型ウインドシア（PWS、2026-12-15、利用者の「PWSから」。notes/ATA-34.md §30）の X-Plane での確認、空中。GE（Saudia、570 の PWS）。s114 と同じ RJAA 34L の進入路の 2,500 ft・フラップ 20・脚下げ・170 kt から、対流性の天気で両 EFIS の WXR を切ったまま、副操縦士の ND に TERR を選んで進入する（機体を読み直す：新しい Lua、acf のパネル、.snd）。電波高度 1,150 ft の下で X-Plane の微下降気流の故障（rel_wind_shear）を入れる。X-Plane の注意（2）で琥珀の WINDSHEAR（ND）と MONITOR RADAR DISPLAY（声 13）、WXR なしでも両 ND に気象レーダーの絵（X-Plane の PWS の記号と放射線は、その絵のときだけ描かれる）、副操縦士の ND の地形が気象レーダーに替わる（FCOM p.1544）。進入の警告（4）で赤の WINDSHEAR（ND・PFD）、master WARNING、GO AROUND, WINDSHEAR AHEAD（声 12）、TCAS は TA ONLY（p.1580、p.1582）。反応型（5）で PWS は消え、WINDSHEAR（声 10、p.1582）。ND と PFD を撮る。最後に故障を戻す。Lua の誤りも確かめる",
+  "description": "予知型ウインドシア（PWS、2026-12-15、利用者の「PWSから」。notes/ATA-34.md §30）の X-Plane での確認、空中。GE（Saudia、570 の PWS）。s114 と同じ RJAA 34L の進入路の 2,500 ft・フラップ 20・脚下げ・170 kt から、対流性の天気で両 EFIS の WXR を切ったまま、副操縦士の ND に TERR を選んで進入する（機体を読み直す：新しい Lua、acf のパネル、.snd）。電波高度 1,150 ft の下で X-Plane の微下降気流の故障（rel_wind_shear）を入れる。X-Plane の注意（2）で琥珀の WINDSHEAR（ND）と MONITOR RADAR DISPLAY（声 13）、両 EFIS に WXR が自動で入って両 ND に気象レーダーの絵（FCOM p.1585。X-Plane の PWS の記号と放射線は、その絵のときだけ描かれる）、副操縦士の ND の TERR は WXR に替わる（p.1544）。進入の警告（4）で赤の WINDSHEAR（ND・PFD）、master WARNING、GO AROUND, WINDSHEAR AHEAD（声 12）、TCAS は TA ONLY（p.1580、p.1582）。反応型（5）で PWS は消え、WINDSHEAR（声 10、p.1582）。ND と PFD を撮る。最後に故障を戻し、警報が止んだ後も WXR の選択が残ることを確かめる（p.1585。2026-12-15 の NAV-62 から：それまでは警報の間だけ気象レーダーを出していた）。Lua の誤りも確かめる",
   "reload": true,
   "livery": "Saudia",
   "flight": {
@@ -65,12 +65,13 @@
     { "do": "set", "note": "X-Plane の微下降気流の故障", "dref": "sim/operation/failures/rel_wind_shear", "value": 6 },
     { "do": "wait", "note": "X-Plane の注意：琥珀の WINDSHEAR（ND、p.1544）", "dref": "laminar/B747/gpws/pws", "op": "==", "value": 1, "timeout": 10, "stop": true },
     { "do": "wait", "note": "MONITOR RADAR DISPLAY（声 13、p.1580）", "dref": "laminar/B747/gpws/voice", "op": "==", "value": 13, "timeout": 2 },
-    { "do": "sleep", "seconds": 1, "note": "WXR の保持が ND に届く" },
-    { "do": "snapshot", "note": "注意", "drefs": [ "sim/cockpit2/annunciators/windshear_warning_systems", "laminar/B747/gpws/pws", "laminar/B747/gpws/voice", "laminar/B747/gpws/windshear", "laminar/B747/warning/master_warning", "sim/cockpit2/EFIS/EFIS_weather_on", "sim/cockpit2/EFIS/EFIS_weather_on_copilot", "sim/cockpit2/EFIS/EFIS_weather_mode", "laminar/B747/wxr/pws_show", "laminar/B747/nd/fo/terr_sel", "sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot" ] },
+    { "do": "sleep", "seconds": 1, "note": "自動の WXR の選択が ND に届く（p.1585）" },
+    { "do": "snapshot", "note": "注意", "drefs": [ "sim/cockpit2/annunciators/windshear_warning_systems", "laminar/B747/gpws/pws", "laminar/B747/gpws/voice", "laminar/B747/gpws/windshear", "laminar/B747/warning/master_warning", "sim/cockpit2/EFIS/EFIS_weather_on", "sim/cockpit2/EFIS/EFIS_weather_on_copilot", "sim/cockpit2/EFIS/EFIS_weather_mode", "laminar/B747/nd/data/capt/terr", "laminar/B747/nd/data/fo/terr", "laminar/B747/nd/fo/terr_sel", "sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot" ] },
     { "do": "check", "note": "WXR なしで機長の ND に気象レーダー（p.1544）", "dref": "sim/cockpit2/EFIS/EFIS_weather_on", "op": "==", "value": 1 },
     { "do": "check", "note": "副操縦士の ND にも", "dref": "sim/cockpit2/EFIS/EFIS_weather_on_copilot", "op": "==", "value": 1 },
     { "do": "check", "note": "X-Plane のレーダーは WX", "dref": "sim/cockpit2/EFIS/EFIS_weather_mode", "op": "==", "value": 2 },
-    { "do": "check", "note": "副操縦士の地形は気象レーダーに替わる（p.1544）", "dref": "laminar/B747/nd/fo/terr_sel", "op": "==", "value": 0 },
+    { "do": "check", "note": "副操縦士の TERR は WXR に替わる（p.1544、p.1585）", "dref": "laminar/B747/nd/data/fo/terr", "op": "==", "value": 0 },
+    { "do": "check", "note": "副操縦士の地形の絵も消える", "dref": "laminar/B747/nd/fo/terr_sel", "op": "==", "value": 0 },
     { "do": "check", "note": "注意では master WARNING なし（p.1555）", "dref": "laminar/B747/warning/master_warning", "op": "==", "value": 0 },
     { "do": "check", "note": "PFD の WINDSHEAR なし", "dref": "laminar/B747/gpws/windshear", "op": "==", "value": 0 },
     { "do": "shot", "name": "nd_caution" },
@@ -93,6 +94,10 @@
     { "do": "view", "name": "forward" },
     { "do": "set", "note": "故障を戻す", "dref": "sim/operation/failures/rel_wind_shear", "value": 0 },
     { "do": "sleep", "seconds": 8 },
+    { "do": "snapshot", "note": "警報の後", "drefs": [ "sim/cockpit2/annunciators/windshear_warning_systems", "laminar/B747/gpws/pws", "sim/cockpit2/EFIS/EFIS_weather_on", "sim/cockpit2/EFIS/EFIS_weather_on_copilot", "laminar/B747/nd/data/capt/terr", "laminar/B747/nd/data/fo/terr" ] },
+    { "do": "check", "note": "警報の後も機長の WXR は入ったまま（p.1585 の自動の選択）", "dref": "sim/cockpit2/EFIS/EFIS_weather_on", "op": "==", "value": 1 },
+    { "do": "check", "note": "副操縦士の WXR も", "dref": "sim/cockpit2/EFIS/EFIS_weather_on_copilot", "op": "==", "value": 1 },
+    { "do": "check", "note": "副操縦士の TERR は戻らない", "dref": "laminar/B747/nd/data/fo/terr", "op": "==", "value": 0 },
     { "do": "record_stop" }
   ]
 }

@@ -90,6 +90,11 @@ local gpws_inputs = GP.inputs()
 local gpws_t0 = nil
 local gpws_pushes = nil
 
+-- (2026-12-15, NAV-62) the GPWS's outputs for the other glues (B747.34.
+-- xt.wxr.lua: the immediate windshear and the look-ahead alert, for the
+-- NDs' automatic TERR and WXR: FCOM p.1583, p.1585)
+function B747_gpws_out() return gpws_state.out end
+
 function B747_gpws()
     local now = simDR_gpws_time
     if gpws_t0 == nil then gpws_t0 = now end
