@@ -107,6 +107,15 @@ M.RA_MAX = 2500
 M.CAPTURE_BANK = 25
 M.CAPTURE_LEAD_S = 4
 M.CAPTURE_BAND = 0.7
+-- (2026-12-15, the user's 「ILS に進む」) no capture on a deviation at the
+-- scale's end (estimate): X-Plane's stops at 2.5 dots (measured: 6,769 rows
+-- at 2.5 of s425's 2026-11-24 record), the ILS receivers' model gives 2.5
+-- from 10 to 35 degrees off (notes/ATA-34.md §26), where the standard's
+-- DDM is only at least full scale (ICAO Annex 10 Vol I 3.1.3.7.4): no
+-- distance to the beam in it. Taken as one at the radio altitude's
+-- distance (6.5 NM at 1,541 ft), 2.5 dots captured 21 degrees off at 17 NM
+-- in s509 (45 degrees, 185 kt), and LOC flew past the antenna 2.3 NM off
+M.CAPTURE_DOTS_MAX = 2.45
 -- the law (estimates): the track to the beam over LOOK_S of ground speed,
 -- the deviation blended with the inertial path over BLEND_S, LOC TRACK
 -- within TRACK_M and TRACK_DEG, the bank limits in the capture and in
@@ -239,9 +248,11 @@ local function cross_velocity(inp, bias) return inp.gs * KT * math.sin(math.rad(
 
 -- LOC's capture (ATA22 p.290: by the ground speed, the intercept angle and
 -- the deviation): closing on the beam with no more distance left than the
--- turn onto the course takes, or the deviation small
+-- turn onto the course takes, or the deviation small; none at the scale's
+-- end (CAPTURE_DOTS_MAX)
 function M.loc_capture(inp)
     if not inp.loc_valid or not inp.hdg_valid then return false end
+    if math.abs(inp.loc_dots) >= M.CAPTURE_DOTS_MAX then return false end
     if math.abs(M.loc_dev(inp)) <= M.CAPTURE_BAND then return true end
     local y, v = M.loc_lateral(inp), cross_velocity(inp)
     if y * v >= 0 then return false end

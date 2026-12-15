@@ -21,6 +21,14 @@ simDR_gpws_gs_dots              = find_dataref("sim/cockpit2/radios/indicators/n
 simDR_gpws_loc_dots             = find_dataref("sim/cockpit2/radios/indicators/nav1_hdef_dots_pilot")
 simDR_gpws_gs_shown             = find_dataref("sim/cockpit2/radios/indicators/nav1_display_vertical")
 simDR_gpws_loc_shown            = find_dataref("sim/cockpit2/radios/indicators/nav1_display_horizontal")
+-- (2026-12-15, the user's 「ILS に進む」) NAV 1's glide slope flag, and the ILS
+-- coverage (B747.34.xt.ils.lua: notes/ATA-34.md §26; written after the
+-- GPWS, a frame late here): no localizer or glide slope here whatever
+-- X-Plane shows, the localizer needle full scale (-1, 1); 0 X-Plane's
+simDR_gpws_gs_flag              = find_dataref("sim/cockpit2/radios/indicators/nav1_flag_glideslope")
+B747DR_gpws_ils_loc_lost        = find_dataref("laminar/B747/ils/rx/loc_lost")
+B747DR_gpws_ils_loc_full        = find_dataref("laminar/B747/ils/rx/loc_full")
+B747DR_gpws_ils_gs_lost         = find_dataref("laminar/B747/ils/rx/gs_lost")
 simDR_gpws_course               = find_dataref("sim/cockpit2/radios/actuators/nav1_course_deg_mag_pilot")
 simDR_gpws_track                = find_dataref("sim/cockpit2/gauges/indicators/ground_track_mag_pilot")
 simDR_gpws_gear_handle          = find_dataref("sim/cockpit2/controls/gear_handle_down")
@@ -98,9 +106,17 @@ function B747_gpws()
     -- the L ILS: the AC standby bus (notes/ATA-34.md §2.1)
     local ils = B747DR_gpws_bus_stby > 0.5
     inp.gs_dev = GS_SIGN * simDR_gpws_gs_dots
-    inp.gs_valid = ils and simDR_gpws_gs_shown == 1
-    inp.loc_dev = simDR_gpws_loc_dots
-    inp.loc_valid = ils and simDR_gpws_loc_shown == 1
+    -- X-Plane's glide slope without its flag (display_vertical stays 1 on an
+    -- ILS frequency without the station), in the coverage
+    inp.gs_valid = ils and simDR_gpws_gs_shown == 1 and simDR_gpws_gs_flag == 0
+        and B747DR_gpws_ils_gs_lost[0] < 0.5
+    local full, lost = B747DR_gpws_ils_loc_full[0], B747DR_gpws_ils_loc_lost[0]
+    if full > 0.5 or full < -0.5 then
+        inp.loc_dev, inp.loc_valid = full > 0 and 2.5 or -2.5, ils
+    else
+        inp.loc_dev = simDR_gpws_loc_dots
+        inp.loc_valid = ils and simDR_gpws_loc_shown == 1 and lost < 0.5
+    end
     local d = math.abs((simDR_gpws_course - simDR_gpws_track + 540) % 360 - 180)
     inp.back_course = d > 90
     inp.roll = simDR_gpws_roll

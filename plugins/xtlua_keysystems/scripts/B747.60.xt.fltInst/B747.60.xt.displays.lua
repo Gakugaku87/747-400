@@ -148,6 +148,15 @@ simDR_dsp_nav1_gs_rx            = find_dataref("sim/cockpit2/radios/indicators/n
 simDR_dsp_nav2_gs_rx            = find_dataref("sim/cockpit2/radios/indicators/nav2_display_vertical")
 simDR_dsp_nav1_gs_flag          = find_dataref("sim/cockpit2/radios/indicators/nav1_flag_glideslope")
 simDR_dsp_nav2_gs_flag          = find_dataref("sim/cockpit2/radios/indicators/nav2_flag_glideslope")
+-- (2026-12-15, the user's 「ILS に進む」) the ILS receivers' coverage (the
+-- nav module's B747.34.xt.ils.lua; notes/ATA-34.md §26), per X-Plane
+-- receiver (0 NAV 1, 1 NAV 2): no localizer or no glide slope here whatever
+-- X-Plane shows, the localizer needle full scale (-1, 1) without X-Plane's
+-- signal; 0 leaves X-Plane's. Read all once a frame (pfd_ils: another
+-- plugin's, a read gives the value fetched at the read before), a frame late
+B747DR_dsp_ils_loc_lost         = find_dataref("laminar/B747/ils/rx/loc_lost")
+B747DR_dsp_ils_loc_full         = find_dataref("laminar/B747/ils/rx/loc_full")
+B747DR_dsp_ils_gs_lost          = find_dataref("laminar/B747/ils/rx/gs_lost")
 simDR_dsp_nav1_id               = find_dataref("sim/cockpit2/radios/indicators/nav1_nav_id")
 simDR_dsp_nav2_id               = find_dataref("sim/cockpit2/radios/indicators/nav2_nav_id")
 simDR_dsp_nav1_freq             = find_dataref("sim/cockpit2/radios/actuators/nav1_frequency_hz")
@@ -504,19 +513,26 @@ local function ils_ref(k, nav2)
     return id_or_freq(k, simDR_dsp_nav1_id, simDR_dsp_nav1_freq)
 end
 
+-- (2026-12-15) the coverage's values, read in pfd_ils: [1] NAV 1, [2] NAV 2
+local ils_cov = {loc_lost = {0, 0}, loc_full = {0, 0}, gs_lost = {0, 0}}
+
 local function ils_side(i, rx, tuned, roll, trk, ra, ra_flag, ra_show, fd)
     local nav2 = rx == 3
+    local n = nav2 and 2 or 1
     i.tuned = tuned
     if rx == 1 then i.rx_fail = simDR_dsp_nav1_fail == 6 or B747DR_dsp_bus_stby_main < 0.5
     elseif nav2 then i.rx_fail = simDR_dsp_nav2_fail == 6 or B747DR_dsp_bus_ac[1] < 0.5
     else i.rx_fail = B747DR_dsp_bus_ac[0] < 0.5 end
     i.loc_fail, i.gs_fail = simDR_dsp_loc_fail == 6, simDR_dsp_gs_fail == 6
-    i.loc_rx = (nav2 and simDR_dsp_nav2_loc_rx or simDR_dsp_nav1_loc_rx) > 0.5
+    i.loc_rx = (nav2 and simDR_dsp_nav2_loc_rx or simDR_dsp_nav1_loc_rx) > 0.5 and ils_cov.loc_lost[n] < 0.5
     -- X-Plane's display_vertical stays 1 on an ILS frequency without the
     -- station; its EFIS glideslope flag marks "expected but not received"
     i.gs_rx = (nav2 and simDR_dsp_nav2_gs_rx or simDR_dsp_nav1_gs_rx) > 0.5
-        and (nav2 and simDR_dsp_nav2_gs_flag or simDR_dsp_nav1_gs_flag) < 0.5
+        and (nav2 and simDR_dsp_nav2_gs_flag or simDR_dsp_nav1_gs_flag) < 0.5 and ils_cov.gs_lost[n] < 0.5
     i.loc_dots = nav2 and simDR_dsp_nav2_hdef or simDR_dsp_nav1_hdef
+    -- 10 to 35 degrees off the course: full scale, X-Plane's signal or not
+    local full = ils_cov.loc_full[n]
+    if full > 0.5 or full < -0.5 then i.loc_rx, i.loc_dots = true, full > 0 and 2.5 or -2.5 end
     i.gs_dots = nav2 and simDR_dsp_nav2_vdef or simDR_dsp_nav1_vdef
     i.roll, i.trk = roll, trk
     i.ra, i.ra_valid, i.ra_show = ra, ra_flag < 0.5, ra_show > 0.5
@@ -530,6 +546,11 @@ local function pfd_ils(trk_capt, trk_fo)
     local tuned = B747DR_dsp_ils_dots > 0.1
     local rx_c, rx_f = ils_rx(B747DR_dsp_eiu_used[0], 1), ils_rx(B747DR_dsp_eiu_used[1], 3)
     local ci, fi = inp.side[IM.CAPT], inp.side[IM.FO]
+    for n = 1, 2 do
+        ils_cov.loc_lost[n] = B747DR_dsp_ils_loc_lost[n - 1]
+        ils_cov.loc_full[n] = B747DR_dsp_ils_loc_full[n - 1]
+        ils_cov.gs_lost[n] = B747DR_dsp_ils_gs_lost[n - 1]
+    end
     ils_side(ci, rx_c, tuned, simDR_dsp_roll_pilot, trk_capt, B747DR_dsp_ra_capt_value, B747DR_dsp_ra_capt_flag,
         B747DR_dsp_ra_capt_show, B747DR_dsp_toggle_switch[23])
     ils_side(fi, rx_f, tuned, simDR_dsp_roll_copilot, trk_fo, B747DR_dsp_ra_fo_value, B747DR_dsp_ra_fo_flag,

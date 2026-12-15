@@ -54,7 +54,9 @@ dofile("B747.34.xt.gpws.lua")
 dofile("B747.34.xt.tcas.lua")
 -- the weather radar control: the 570 panel, the R/T, X-Plane's radar for each ND
 dofile("B747.34.xt.wxr.lua")
--- the ILS antenna relays: their failures, G/S and LOC ANTENNA, ILS ANTENNA
+-- the ILS antenna relays: their failures, G/S and LOC ANTENNA, ILS ANTENNA;
+-- the ILS receivers' signal in space: the localizer's and glide slope's
+-- coverage (2026-12-15)
 dofile("B747.34.xt.ils.lua")
 
 

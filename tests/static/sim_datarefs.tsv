@@ -299,7 +299,9 @@ sim/cockpit2/radios/actuators/com2_standby_frequency_hz_833	int number
 sim/cockpit2/radios/actuators/hsi_obs_deg_mag_pilot	number
 sim/cockpit2/radios/actuators/nav1_course_deg_mag_pilot	number
 sim/cockpit2/radios/actuators/nav1_frequency_hz	int number
+sim/cockpit2/radios/actuators/nav1_power	int number
 sim/cockpit2/radios/actuators/nav2_frequency_hz	int number
+sim/cockpit2/radios/actuators/nav2_power	int number
 sim/cockpit2/radios/actuators/nav_course_deg_mag_pilot	array[12]
 sim/cockpit2/radios/actuators/nav_frequency_Mhz	int array[12]
 sim/cockpit2/radios/actuators/nav_frequency_hz	int array[12]

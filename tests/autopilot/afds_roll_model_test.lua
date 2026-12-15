@@ -169,6 +169,19 @@ T.check(R.loc_capture(loc_inp({loc_dots = 0.4, trk_mag = 307})), "within 0.7 deg
 T.check(R.loc_capture(loc_inp({loc_dots = 2.4, trk_mag = 67, gs = 220})), "closing at 90 at 220 kt from 2.4 dots: the turn needs it")
 T.check(not R.loc_capture(loc_inp({loc_dots = 1.0, loc_valid = false})), "no localizer: no capture")
 T.check(not R.loc_capture(loc_inp({loc_dots = 0.2, hdg_valid = false})), "NORM's polar areas: no capture (FCOM p.1046)")
+-- (2026-12-15) none at the scale's end, 2.5 dots (X-Plane's stop, the ILS
+-- receivers' full scale from 10 to 35 degrees off): s509's 45 degrees at
+-- 185 kt and 1,541 ft took its 2.5 dots for 740 m within the turn's 849 m
+-- and captured 21 degrees off at 17 NM
+local s509 = {course = 157, trk_mag = 202, gs = 185, ra = 1541}
+T.check(R.loc_capture(loc_inp(s509)), "s509's 45 degrees at 1.5 dots (444 m): captured")
+s509.loc_dots = 2.5
+T.check(not R.loc_capture(loc_inp(s509)), "2.5 dots, the scale's end, closing at 45 at 185 kt: no capture")
+s509.loc_dots, s509.trk_mag = -2.5, 112
+T.check(not R.loc_capture(loc_inp(s509)), "the other side: no capture")
+s509.loc_dots = -2.44
+T.check(R.loc_capture(loc_inp(s509)), "off the stop at 2.44 dots (722 m): captured")
+T.check(not R.loc_capture(loc_inp({loc_dots = 2.5, trk_mag = 67, gs = 220})), "closing at 90 at 220 kt from 2.5 dots: no capture")
 -- the law: from the capture, turning onto the course
 s = R.new()
 i = loc_inp({mode = "LOC", loc_dots = 1.0, tas = 180, bank = 0})

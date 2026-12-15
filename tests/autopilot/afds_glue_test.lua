@@ -834,6 +834,46 @@ rt:set(RI .. "nav1_hdef_dots_pilot", -2)
 rt:set("sim/cockpit2/gauges/indicators/ground_track_mag_pilot", 310)
 frames(10)
 T.equal(rt:get(NAV), 1, "2 dots right closing at 26 degrees: not yet captured")
+-- (2026-12-15, the user's 「ILS に進む」) the ILS coverage (the nav module's
+-- laminar/B747/ils/rx/*: notes/ATA-34.md §26): outside it, X-Plane's 0.8 dot
+-- is no localizer (s425: its needle coming from 0 at its sector's edge),
+-- not captured; 10 to 35 degrees off, full scale without X-Plane's signal: a
+-- localizer 2.5 dots out, not captured either
+local RX = "laminar/B747/ils/rx/"
+rt:set(RX .. "loc_lost", 0, 1)
+rt:set(RX .. "loc_lost", 1, 1)
+rt:set(RI .. "nav1_hdef_dots_pilot", -0.8)
+frames(10)
+T.equal(rt:get(NAV), 1, "outside the ILS coverage (loc_lost): X-Plane's 0.8 dot not captured")
+rt:set(RX .. "loc_lost", 0, 0)
+rt:set(RX .. "loc_lost", 1, 0)
+rt:set(RX .. "loc_full", 0, -1)
+rt:set(RX .. "loc_full", 1, -1)
+rt:set(RI .. "nav1_display_horizontal", 0)
+rt:set(RI .. "nav2_display_horizontal", 0)
+frames(10)
+T.equal(rt:get(NAV), 1, "full scale (loc_full) without X-Plane's signal: not captured")
+-- s509 (2026-12-15): 45 degrees at 185 kt, 1,541 ft: the radio altitude's
+-- distance made 2.5 dots 740 m, within the turn's 849 m, and LOC captured
+-- 21 degrees off at 17 NM; the scale's end starts no capture
+local raWas = rt:get(RA)
+rt:set(RA, 1541)
+rt:set("sim/flightmodel/position/groundspeed", 185 * 1852 / 3600)
+rt:set("sim/cockpit2/gauges/indicators/ground_track_mag_pilot", 291)
+frames(10)
+T.equal(rt:get(NAV), 1, "full scale closing at 45 degrees, 185 kt, 1,541 ft (s509): not captured")
+rt:set(RX .. "loc_full", 0, 0)
+rt:set(RX .. "loc_full", 1, 0)
+ils(true, false)
+rt:set(RI .. "nav1_hdef_dots_pilot", -2.5)
+frames(10)
+T.equal(rt:get(NAV), 1, "X-Plane's 2.5 dots there: not captured")
+rt:set(RA, raWas)
+rt:set("sim/flightmodel/position/groundspeed", 200 * 1852 / 3600)
+rt:set("sim/cockpit2/gauges/indicators/ground_track_mag_pilot", 310)
+rt:set(RI .. "nav1_display_horizontal", 0)
+rt:set(RI .. "nav2_display_horizontal", 0)
+ils(true, false)
 rt:set(RI .. "nav1_hdef_dots_pilot", -0.8)
 frames()
 T.check(rt:get(NAV) == 2 and rt:get(NAV_ACT) == 2, "0.8 dot: LOC captured (the old status 2)")
@@ -846,6 +886,20 @@ local r0 = rt:get("laminar/B747/autopilot/roll_cmd")
 frames(60)
 T.check(rt:get("laminar/B747/autopilot/roll_law") == 1 and rt:get("laminar/B747/autopilot/roll_cmd") > r0 + 3,
     "LOC's law: rolling right onto the course (not X-Plane's HDG SEL)")
+-- (2026-12-15) the coverage's full scale (loc_full) is a localizer: X-Plane's
+-- signals away for 2 s (past the AFDS's 1 s NCD confirm), LOC not failed
+rt:set(RX .. "loc_full", 0, -1)
+rt:set(RX .. "loc_full", 1, -1)
+rt:set(RI .. "nav1_display_horizontal", 0)
+rt:set(RI .. "nav2_display_horizontal", 0)
+frames(60)
+T.check(rt:get("laminar/B747/autopilot/FMA/roll_fail") == 0 and rt:get(ROLL) == 3,
+    "full scale (loc_full) 2 s without X-Plane's signals: LOC, not failed")
+rt:set(RX .. "loc_full", 0, 0)
+rt:set(RX .. "loc_full", 1, 0)
+ils(true, false)
+rt:set(RI .. "nav1_hdef_dots_pilot", -0.8)
+frames()
 -- G/S's capture by the pitch laws (step 3c): level under the beam at 200
 -- kt, its 1,061 fpm closing (17.7 ft/s: 203 ft to turn onto it at 0.05 g
 -- with the 6 s lead), at the radio altimeter's 2,500 ft (47,702 ft out):
