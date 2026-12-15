@@ -189,4 +189,14 @@ B747DR_wxr_nd_msg               = deferred_dataref("laminar/B747/wxr/nd_msg", "a
 -- VOR/LOC relay, the G/S relay
 B747DR_ils_fail_loc_antenna     = deferred_dataref("laminar/B747/ils/fail/loc_antenna", "array[3]")
 B747DR_ils_fail_gs_antenna      = deferred_dataref("laminar/B747/ils/fail/gs_antenna", "array[3]")
+-- (2026-12-15) the ILS receivers' signal in space, per X-Plane receiver
+-- (NAV 1: L and C, NAV 2: R; B747.34.xt.ils.lua describes them: notes/
+-- ATA-34.md §26): no localizer here, the needle full scale (-1, 1), no glide
+-- slope here; the airplane seen from the localizer antenna (degrees off the
+-- course, NM)
+B747DR_ils_rx_loc_lost          = deferred_dataref("laminar/B747/ils/rx/loc_lost", "array[2]")
+B747DR_ils_rx_loc_full          = deferred_dataref("laminar/B747/ils/rx/loc_full", "array[2]")
+B747DR_ils_rx_gs_lost           = deferred_dataref("laminar/B747/ils/rx/gs_lost", "array[2]")
+B747DR_ils_rx_off_deg           = deferred_dataref("laminar/B747/ils/rx/off_deg", "array[2]")
+B747DR_ils_rx_dist_nm           = deferred_dataref("laminar/B747/ils/rx/dist_nm", "array[2]")
 B747DR_wxr_nd_gain              = deferred_dataref("laminar/B747/wxr/nd_gain", "array[2]")

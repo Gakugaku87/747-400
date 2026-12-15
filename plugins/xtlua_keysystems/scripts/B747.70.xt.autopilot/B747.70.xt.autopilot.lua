@@ -767,10 +767,44 @@ local AFDS_RA_ZERO, AFDS_RA_ARM = 2.3, 10
 local function afds_gear_alt()
 	return simDR_radarAlt1 - AFDS_RA_ZERO - AFDS_RA_ARM * math.sin(math.rad(simDR_afds_pitch))
 end
+-- (2026-12-15, the user's 「ILS に進む」) the ILS receivers' coverage (the
+-- nav module's B747.34.xt.ils.lua; notes/ATA-34.md §26), per X-Plane
+-- receiver (0 NAV 1, 1 NAV 2): no localizer or no glide slope here whatever
+-- X-Plane shows, the localizer needle full scale (-1, 1) without X-Plane's
+-- signal; 0 (before the nav module writes them) leaves X-Plane's. Read all
+-- once a frame (afds_sensors: another plugin's, a read gives the value
+-- fetched at the read before); a frame late, X-Plane's signals read with them
+B747DR_afds_ils_loc_lost = find_dataref("laminar/B747/ils/rx/loc_lost")
+B747DR_afds_ils_loc_full = find_dataref("laminar/B747/ils/rx/loc_full")
+B747DR_afds_ils_gs_lost = find_dataref("laminar/B747/ils/rx/gs_lost")
+local afdsIlsRx = {loc_lost = {0, 0}, loc_full = {0, 0}, gs_lost = {0, 0}}
+local function afds_ils_rx_read()
+	local r = afdsIlsRx
+	for n = 0, 1 do
+		r.loc_lost[n + 1] = B747DR_afds_ils_loc_lost[n]
+		r.loc_full[n + 1] = B747DR_afds_ils_loc_full[n]
+		r.gs_lost[n + 1] = B747DR_afds_ils_gs_lost[n]
+	end
+end
+-- receiver n's localizer: valid, and its deviation (X-Plane's dots, or the
+-- full scale's 2.5)
+local function afds_loc_rx(n)
+	local r = afdsIlsRx
+	local full = r.loc_full[n + 1]
+	if full > 0.5 then return true, 2.5 end
+	if full < -0.5 then return true, -2.5 end
+	local sig = n == 0 and simDR_hsi_nav1_horizontal_signal or simDR_hsi_nav2_horizontal_signal
+	return sig == 1 and r.loc_lost[n + 1] < 0.5, n == 0 and simDR_hsi_ldef_dots_nav1 or simDR_hsi_ldef_dots_nav2
+end
+-- receiver n's glide slope: valid
+local function afds_gs_rx(n)
+	local v, f = simDR_hsi_nav1_vertical_signal, simDR_nav1_gs_flag
+	if n == 1 then v, f = simDR_hsi_nav2_vertical_signal, simDR_nav2_gs_flag end
+	return v == 1 and f == 0 and afdsIlsRx.gs_lost[n + 1] < 0.5
+end
 local function afds_gs_inputs(p)
 	p.gs_dots = simDR_afds_gs_dots_nav1
-	p.gs_valid = simDR_hsi_nav1_vertical_signal == 1 and simDR_hsi_nav2_vertical_signal == 1
-		and simDR_nav1_gs_flag == 0 and simDR_nav2_gs_flag == 0
+	p.gs_valid = afds_gs_rx(0) and afds_gs_rx(1)
 	p.ra = simDR_radarAlt1
 	p.gs = simDR_groundspeed * 1.94384
 	p.vs = B747_afds_ivs()
@@ -967,11 +1001,11 @@ local function afds_mode_inputs(inp)
 	local loc_ok = simDR_afds_fail_loc ~= AFDS_XP_FAILED
 	local gs_ok = simDR_afds_fail_gs ~= AFDS_XP_FAILED
 	local nav1, nav2 = simDR_afds_fail_nav1 ~= AFDS_XP_FAILED, simDR_afds_fail_nav2 ~= AFDS_XP_FAILED
-	local loc1 = loc_ok and nav1 and simDR_hsi_nav1_horizontal_signal == 1
-	local loc2 = loc_ok and nav2 and simDR_hsi_nav2_horizontal_signal == 1
+	local loc1 = loc_ok and nav1 and (afds_loc_rx(0))
+	local loc2 = loc_ok and nav2 and (afds_loc_rx(1))
 	inp.loc_rx = (loc1 and 2 or 0) + (loc2 and 1 or 0)
-	local gs1 = gs_ok and nav1 and simDR_hsi_nav1_vertical_signal == 1 and simDR_nav1_gs_flag == 0
-	local gs2 = gs_ok and nav2 and simDR_hsi_nav2_vertical_signal == 1 and simDR_nav2_gs_flag == 0
+	local gs1 = gs_ok and nav1 and afds_gs_rx(0)
+	local gs2 = gs_ok and nav2 and afds_gs_rx(1)
 	inp.gs_rx = (gs1 and 2 or 0) + (gs2 and 1 or 0)
 	inp.ra_n, inp.iru_nav = afdsCap.ra, afdsCap.iru
 	local hdg = 0
@@ -994,10 +1028,9 @@ local function afds_sensors()
 		if B747DR_afds_ra_valid[i] > 0.5 then ra = ra + 1 end
 	end
 	local gs_used = afds.pitch ~= "FLARE" and not afds.letdown
-	local l = simDR_hsi_nav1_horizontal_signal == 1
-		and (not gs_used or (simDR_hsi_nav1_vertical_signal == 1 and simDR_nav1_gs_flag == 0))
-	local r = simDR_hsi_nav2_horizontal_signal == 1
-		and (not gs_used or (simDR_hsi_nav2_vertical_signal == 1 and simDR_nav2_gs_flag == 0))
+	afds_ils_rx_read()
+	local l = afds_loc_rx(0) and (not gs_used or afds_gs_rx(0))
+	local r = afds_loc_rx(1) and (not gs_used or afds_gs_rx(1))
 	local ils = (l and 2 or 0) + (r and 1 or 0)
 	-- (2026-11-11 review) the ILS's count and the others' too: the AFDS
 	-- model confirms the ILS's loss for the autoland status
@@ -1007,8 +1040,9 @@ end
 -- dots), both receivers' localizer, the course and the track (magnetic),
 -- the ground speed, the radio altitude; no LOC in NORM's polar areas
 local function afds_loc_inputs(r)
-	r.loc_dots = simDR_hsi_ldef_dots_nav1
-	r.loc_valid = simDR_hsi_nav1_horizontal_signal == 1 and simDR_hsi_nav2_horizontal_signal == 1
+	local valid1, dots1 = afds_loc_rx(0)
+	r.loc_dots = dots1
+	r.loc_valid = valid1 and (afds_loc_rx(1))
 	r.course = simDR_radio_nav_obs_deg[0]
 	r.trk_mag = simDR_afds_track_mag
 	r.gs = simDR_groundspeed * 1.94384

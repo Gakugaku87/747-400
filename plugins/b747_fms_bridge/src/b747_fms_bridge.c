@@ -108,6 +108,11 @@
  * whole earth, laminar/B747/fms/magvar/grid and ready, for the FMS module's
  * variation at any point (XTLua: B747.68.magvar_glue.lua) (magvar.c).
  *
+ * The ILS receivers' stations (2026-12-15; docs/overhaul/notes/ATA-34.md
+ * §26): the localizer each X-Plane NAV receiver hears, its antenna and front
+ * course, laminar/B747/ils/stn/..., for the nav module's ILS coverage (XTLua:
+ * B747.34.xt.ils.lua) (ils_stn.c).
+ *
  * Built with docs/overhaul/tools/build_fms_bridge.sh (MinGW-w64, the X-Plane
  * SDK 4.3.0) into ../64/win.xpl. Windows only (2026-11-01 the user).
  */
@@ -502,6 +507,7 @@ static XPLMDataRef text_ref(const char *name, XPLMGetDatab_f get)
 #include "gh_window.c"
 #include "perf_window.c"
 #include "magvar.c"
+#include "ils_stn.c"
 
 PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
 {
@@ -559,6 +565,7 @@ PLUGIN_API int XPluginStart(char *name, char *sig, char *desc)
     gh_start(menu);
     pw_start(menu);
     mv_start();
+    is_start();
     return 1;
 }
 
@@ -585,6 +592,7 @@ PLUGIN_API void XPluginStop(void)
     gh_stop();
     pw_stop();
     mv_stop();
+    is_stop();
     if (menu) XPLMDestroyMenu(menu);
     if (menu_item >= 0) XPLMRemoveMenuItem(XPLMFindPluginsMenu(), menu_item);
     menu = NULL;
