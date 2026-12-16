@@ -321,6 +321,33 @@ end
 -- as {latitude, longitude, identifier, makeIcon's type}; a string that
 -- does not decode: none (an error here would stop this plugin's modules)
 B747DR_nd_fms_wpts = find_dataref("laminar/B747/fms/nd_wpts")
+-- (2026-12-16) the FMC's own names for X-Plane's flight plan's rows that
+-- X-Plane cut to six characters (laminar/B747/fms/route_idents,
+-- B747.68.xt.fms.lua's B747_route_idents: a JSON array of strings, one a
+-- row of xtlua/fms, "" where X-Plane's name is whole): the ND showed N35E13
+-- for N35E139 (FCOM p.1250 (11.31.16): seven characters, as entered).
+-- Decoded when the string changed; a row's name the FMC's only when
+-- X-Plane's is its start (the two plugins' plans a read apart: else
+-- X-Plane's)
+B747DR_nd_fms_idents = find_dataref("laminar/B747/fms/route_idents")
+local rowIdents, lastIdentsJSON={}, nil
+local function decodeRowIdents()
+  local s=B747DR_nd_fms_idents
+  if s==lastIdentsJSON then return end
+  lastIdentsJSON=s
+  rowIdents={}
+  if type(s)~="string" or string.len(s)<3 then return end
+  local ok, t=pcall(json.decode, s)
+  if not ok or type(t)~="table" then return end
+  for i, v in ipairs(t) do
+    if type(v)=="string" and v~="" then rowIdents[i]=v end
+  end
+end
+local function rowIdent(n, xp)
+  local full=rowIdents[n]
+  if full and type(xp)=="string" and string.len(full)>string.len(xp) and string.sub(full, 1, string.len(xp))==xp then return full end
+  return xp
+end
 local routeWpts, lastWptsJSON={}, nil
 local function decodeRouteWpts()
   local s=B747DR_nd_fms_wpts
@@ -1218,20 +1245,23 @@ function newIcons()
   -- X-Plane's current waypoint is its plan's last row, before the active
   -- one: xtlua/fms's [10])
   local active=B747DR_fmscurrentIndex
+  decodeRowIdents()
 
   for n=start,table.getn(fmsTable),1 do
     -- a direct-to's start (DTOPOS in the FMC's flight plan, 6-1/6-2 step
     -- 5e) is not a waypoint (the LEGS pages do not show it: FMSPG
     -- p.142-143), nor an arc's point (~: only the line's shape, step 6d)
     local wpt=fmsTable[n][8]~="DTOPOS" and fmsTable[n][8]~="~"
+    -- its name: the FMC's where X-Plane's plan cut it (2026-12-16)
+    local id=wpt and rowIdent(n, fmsTable[n][8]) or fmsTable[n][8]
     local distance = getDistance(display_latitude_cpt,display_longitude_cpt,fmsTable[n][5],fmsTable[n][6])
     --Captain flightplan
     if wpt and distance < ranges[simDR_range_dial_capt + 1] and (simDR_map_mode==2 or simDR_map_mode==4) then
 
       if n==active then
-	      makeIcon(iconTextDataCapt,3003,fmsTable[n][8],fmsTable[n][5],fmsTable[n][6],distance,n)
+	      makeIcon(iconTextDataCapt,3003,id,fmsTable[n][5],fmsTable[n][6],distance,n)
       else
-	      makeIcon(iconTextDataCapt,3005,fmsTable[n][8],fmsTable[n][5],fmsTable[n][6],distance,n)
+	      makeIcon(iconTextDataCapt,3005,id,fmsTable[n][5],fmsTable[n][6],distance,n)
       end
     end
     --FO flightplan
@@ -1239,9 +1269,9 @@ function newIcons()
     if wpt and distance < ranges[simDR_range_dial_fo + 1] and (backport_map_mode_copilot==2 or backport_map_mode_copilot==4) then
 
       if n==active then
-	      makeIcon(iconTextDataFO,3003,fmsTable[n][8],fmsTable[n][5],fmsTable[n][6],distance,n)
+	      makeIcon(iconTextDataFO,3003,id,fmsTable[n][5],fmsTable[n][6],distance,n)
       else
-	      makeIcon(iconTextDataFO,3005,fmsTable[n][8],fmsTable[n][5],fmsTable[n][6],distance,n)
+	      makeIcon(iconTextDataFO,3005,id,fmsTable[n][5],fmsTable[n][6],distance,n)
       end
     end
   end

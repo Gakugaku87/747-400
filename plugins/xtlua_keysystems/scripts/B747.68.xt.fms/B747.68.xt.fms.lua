@@ -6544,6 +6544,20 @@ B747DR_CAS_memo_status          = find_dataref("laminar/B747/CAS/memo_status")
 -- the current waypoint (or the next): the FMC's active one's row in
 -- xtlua/fms (6-1/6-2 step 6d2: fmscurrentIndex; before, X-Plane's current
 -- waypoint, now its plan's last row)
+-- (2026-12-16) X-Plane's flight plan keeps the first six characters of a
+-- name (s521: the ND showed N35E13 for the reporting point N35E139, as it
+-- showed VECTOR for VECTORS): the FMC's own name for xtlua/fms's row k, as
+-- the FMC loaded it (routeMap's), when X-Plane's name is its start; else
+-- X-Plane's (a row of another plan: its own name). FCOM p.1250 (11.31.16):
+-- a latitude/longitude waypoint's name is seven characters, N47W008
+function B747_fms_row_ident(k, xp)
+	local full = routeMap and routeMap.ident[k]
+	if type(xp) == "string" and type(full) == "string" and string.len(xp) >= 6
+		and string.len(full) > string.len(xp) and string.sub(full, 1, string.len(xp)) == xp then
+		return full
+	end
+	return xp
+end
 function getCurrentWayPoint(fms,usenext)
 	local i=B747DR_fmscurrentIndex
 	if i<1 or i>table.getn(fms) or (i<=1 and not B747_fmc_route.active) then return "" end  --NOT FOUND
@@ -6551,13 +6565,13 @@ function getCurrentWayPoint(fms,usenext)
 		if fms[i][8] == "latlon" then
 			return simDR_navID, fms[i][5], fms[i][6]
 		else
-			return fms[i][8], fms[i][5], fms[i][6]
+			return B747_fms_row_ident(i, fms[i][8]), fms[i][5], fms[i][6]
 		end
 	elseif i+1<table.getn(fms) then
 		if fms[i+1][8] == "latlon" then
 			return "-----", fms[i+1][5], fms[i+1][6]
 		else
-			return fms[i+1][8], fms[i+1][5], fms[i+1][6]
+			return B747_fms_row_ident(i + 1, fms[i+1][8]), fms[i+1][5], fms[i+1][6]
 		end
 	end
 	return ""  --NOT FOUND
@@ -6705,6 +6719,27 @@ function B747_route_eta(fms, airborne)
 	local s = "[" .. table.concat(out, ",") .. "]"
 	if B747DR_fms_route_eta ~= s then B747DR_fms_route_eta = s end
 end
+-- (2026-12-16) the FMC's own names for the ND module's symbols where
+-- X-Plane's flight plan cut them (B747_fms_row_ident): a JSON array
+-- (laminar/B747/fms/route_idents), one string for each row of xtlua/fms,
+-- "" where X-Plane's name is whole; written when it changes, once a
+-- second ("[]" without a route: XTLua does not pass a string turning "")
+B747DR_fms_route_idents = find_dataref("laminar/B747/fms/route_idents")
+do
+	local idents_t = -1
+	function B747_route_idents(fms)
+		if simDRTime - idents_t < 1 and simDRTime >= idents_t then return end
+		idents_t = simDRTime
+		local out = {}
+		for i = 1, table.getn(fms) do
+			local xp = fms[i][8]
+			local id = B747_fms_row_ident(i, xp)
+			out[i] = (id ~= xp) and ('"' .. (string.gsub(id, '["\\]', '')) .. '"') or '""'
+		end
+		local s = "[" .. table.concat(out, ",") .. "]"
+		if B747DR_fms_route_idents ~= s then B747DR_fms_route_idents = s end
+	end
+end
 
 function waypoint_eta_display()
 	local hours = 0
@@ -6754,10 +6789,12 @@ function waypoint_eta_display()
 			if t2 then time_to_waypoint, nhours, nmins, nsecs = get_ETA_for_Distance(0, t2) end
 		end
 		B747_route_eta(fms, simDR_onGround ~= 1)
+		B747_route_idents(fms)
 		B747_fms_publish_trans_lvl()
 	else
 		B747DR_destination="----"	
 		if B747DR_fms_route_eta ~= "[]" then B747DR_fms_route_eta = "[]" end
+		if B747DR_fms_route_idents ~= "[]" then B747DR_fms_route_idents = "[]" end
 		B747_fms_publish_trans_lvl()
 	end
 	
@@ -6796,7 +6833,9 @@ function waypoint_eta_display()
 		B747DR_next_waypoint = "-----"
 		B747DR_next_waypoint_eta = "------Z"
 		B747DR_next_waypoint_dist=0	
-	elseif fms_next_waypoint == "VECTOR" then
+	elseif fms_next_waypoint == "VECTOR" or fms_next_waypoint == "VECTORS" then
+		-- (2026-12-16) VECTORS whole now (B747_fms_row_ident), as the
+		-- active waypoint's
 		B747DR_next_waypoint = fms_next_waypoint
 		B747DR_next_waypoint_dist=fms_distance_to_next_waypoint
 		B747DR_next_waypoint_eta = "------Z"
