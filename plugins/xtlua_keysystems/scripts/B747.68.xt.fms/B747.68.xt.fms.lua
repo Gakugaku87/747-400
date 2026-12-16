@@ -1639,7 +1639,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- the distances: great circles from the point before (the airplane's
   -- for the first), across a conditional leg or a discontinuity too (an
   -- estimate; a conditional leg itself none)
-  local from = {lat = simDR_latitude, lon = simDR_longitude}
+  local from = {lat = B747_fmc_lat(), lon = B747_fmc_lon()}
   local total, lxs = 0, {}
   for i, l in ipairs(r.legs) do
     local d, p0 = 0, from
@@ -1701,7 +1701,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- as the predictions' direct; a leg without an end point ends the list
   local behind, behindList = nil, nil
   if phase == "des" then
-    local lat, lon, dacc = simDR_latitude, simDR_longitude, 0
+    local lat, lon, dacc = B747_fmc_lat(), B747_fmc_lon(), 0
     for k = #r.passed, 1, -1 do
       local pl = r.passed[k]
       if not pl.disc then
@@ -2851,7 +2851,7 @@ local function update_vnav()
           if l.fix and g.rem[l.fix] then p, rem = l.fix, g.rem[l.fix] break end
         end
       end
-      local _, d1 = B747_route_model.course(simDR_latitude, simDR_longitude, p.lat, p.lon)
+      local _, d1 = B747_route_model.course(B747_fmc_lat(), B747_fmc_lon(), p.lat, p.lon)
       inp.path = g.path
       inp.d_ed = d1 + rem
       -- (step LF2; notes/ATA-34-61-FMC.md §127) through a turn flown over
@@ -3631,7 +3631,7 @@ function B747_fmc_nd_line()
     -- its entry until EXEC). Before, from where the airplane was at its
     -- entry: the line fell behind the airplane
     local legs=m.legs
-    local from=B747_route_model.dto_pending_from(st,{lat=simDR_latitude,lon=simDR_longitude})
+    local from=B747_route_model.dto_pending_from(st,{lat=B747_fmc_lat(),lon=B747_fmc_lon()})
     if from then
       local l1={}
       for k,v in pairs(legs[1]) do l1[k]=v end
@@ -3813,15 +3813,26 @@ function B747_fmc_lnav_update()
   if engaged and not lnavWasEngaged and st.active then
     local l=st.rte.legs[1]
     if l and l.pt=="DF" and not l.dto then
-      l.start={lat=simDR_latitude,lon=simDR_longitude}
+      l.start={lat=B747_fmc_lat(),lon=B747_fmc_lon()}
       B747_fmc_lnav_build()
     end
   end
   lnavWasEngaged=engaged
   if st.active and not lnavPath then B747_fmc_lnav_build() end
+  -- (2026-12-16, notes/ATA-34-61-FMC.md §206) the FMC's track and ground
+  -- speed: the airplane's with the FMC's velocity error (the IRS's with no
+  -- updating; ATA34_2 p.602: the IRUs' average velocity, DME-DME's updates
+  -- correcting it), so LNAV keeps the FMC's position on the path
+  local gs,trk=simDR_groundspeed*1.94384,simDR_lnav_trk
+  local evn,eve=B747_fmc_vel_err()
+  if evn~=0 or eve~=0 then
+    local r=math.rad(trk)
+    local vn,ve=gs*math.cos(r)+evn,gs*math.sin(r)+eve
+    gs,trk=math.sqrt(vn*vn+ve*ve),math.deg(math.atan2(ve,vn))%360
+  end
   -- X-Plane's variation: west positive (magnetic = true + it)
-  local air={lat=simDR_latitude,lon=simDR_longitude,trk=simDR_lnav_trk,hdg=simDR_fms_true_psi,
-    gs=simDR_groundspeed*1.94384,tas=simDR_lnav_tas*1.94384,wind=simDR_wind_speed,
+  local air={lat=B747_fmc_lat(),lon=B747_fmc_lon(),trk=trk,hdg=simDR_fms_true_psi,
+    gs=gs,tas=simDR_lnav_tas*1.94384,wind=simDR_wind_speed,
     alt=simDR_pressureAlt1,var=-simDR_variation,ground=simDR_onGround==1,bank=simDR_lnav_bank,
     -- (2026-11-24, AFDS-6) the flaps' handle out of up: the fly-by turns'
     -- shorter roll lag (B747.68.lnav_model.lua's ROLL_LAG_FLAPS)
@@ -3963,10 +3974,11 @@ local VERIFY_RNP,SPLIT_IRS_OPERATION=52,43
 function B747_fms_navperf() return navperfState end
 -- the IRS position the FMC uses: the three's mix, else one (L or C, then
 -- R; L in polar operation: ATA34_2 p.601-602; FCOM p.1241): latitude,
--- longitude, ground speed (kt) and "3", "L", "C" or "R"; nil without one
+-- longitude, ground speed (kt) and "3", "L", "C" or "R"; nil without one.
+-- (2026-12-16) not a rejected IRU (B747.68.fmcpos_model.lua: FMSPG p.28)
 function B747_fms_irs_pos()
-  local v=B747DR_nav_irs_nav_valid
-  local ok={v[0]==1,v[1]==1,v[2]==1}
+  local v,rej=B747DR_nav_irs_nav_valid,B747_fmc_irs_rejected
+  local ok={v[0]==1 and not rej(1),v[1]==1 and not rej(2),v[2]==1 and not rej(3)}
   if ok[1] and ok[2] and ok[3] and not navperfState.polar then
     local lat0,lon0=B747DR_nav_irs_lat[0],B747DR_nav_irs_lon[0]
     local la,lo,gs=0,0,0
@@ -4080,7 +4092,7 @@ local function loc_find(db,lat,lon,alt)
   local rwy=r and r.appr and r.appr.rwy
   local brg=B747_route_model.course(db.lat[i],db.lon[i],lat,lon)
   return NP.loc_ok({dest_rwy=dest~=nil and rwy~=nil and rec.terminal==dest and "RW"..(rec.runway or "")==rwy,
-    alt_above=alt-(rec.elev or 0),dist=d,brg_from=brg,crs=rec.crs_true or 0,track=simDR_lnav_trk})
+    alt_above=alt-(rec.elev or 0),dist=d,brg_from=brg,crs=rec.crs_true or 0,track=simDR_lnav_trk}),rec.crs_true
 end
 -- a CDU on POS REF page 2 (or 3)
 local function cdu_on_pos_ref(page3)
@@ -4120,7 +4132,7 @@ function update_navperf()
     end
     inp.dd=ddPair
     inp.vd=vd_find(db,lat,lon,alt)
-    inp.loc=loc_find(db,lat,lon,alt)
+    inp.loc,inp.loc_crs=loc_find(db,lat,lon,alt)
   end
   local st=B747_fmc_route
   local r=st.active and st.rte or nil
@@ -4143,6 +4155,117 @@ function update_navperf()
   navperf_flag("advisory",B747DR_CAS_advisory_status,UNABLE_RNP_ADVISORY,out.advisory)
   navperf_flag("verify",B747DR_fmc_notifications,VERIFY_RNP,out.verify)
   navperf_flag("split",B747DR_fmc_notifications,SPLIT_IRS_OPERATION,out.polar)
+end
+-- (2026-12-16; the comparison's candidate 13, notes/ATA-34-61-FMC.md
+-- §206) the FMC's position (B747.68.fmcpos_model.lua) every frame: the
+-- IRUs' errors (laminar/B747/irs/pos_err_*, vel_err_*: their drift),
+-- navperf's source, PURGE's CONFIRM, the TO/GA switch on the ground when
+-- GPS is not updating (laminar/B747/autopilot/toga_pushes: the departure
+-- runway's threshold, POS SHIFT along its course: FCOM p.1240; FMSPG
+-- p.108). Out: laminar/B747/fms/pos_dlat, pos_dlon (what the FMC's
+-- position adds to the airplane's, degrees: LNAV, the ND's map),
+-- pos_err_n, pos_err_e (NM), irs_rejected[3], VERIFY POSITION (FCOM
+-- p.1435), B747_fmc_lat() and B747_fmc_lon() for the FMC's own uses
+-- (the sensors' geometry, DME distances and the like, stays the
+-- airplane's). Before, the FMC's position was X-Plane's (§86).
+dofile("B747.68.fmcpos_model.lua")
+B747DR_nav_irs_pos_err_n=find_dataref("laminar/B747/irs/pos_err_n")
+B747DR_nav_irs_pos_err_e=find_dataref("laminar/B747/irs/pos_err_e")
+B747DR_nav_irs_vel_err_n=find_dataref("laminar/B747/irs/vel_err_n")
+B747DR_nav_irs_vel_err_e=find_dataref("laminar/B747/irs/vel_err_e")
+B747DR_fms_pos_dlat=find_dataref("laminar/B747/fms/pos_dlat")
+B747DR_fms_pos_dlon=find_dataref("laminar/B747/fms/pos_dlon")
+B747DR_fms_pos_err_n=find_dataref("laminar/B747/fms/pos_err_n")
+B747DR_fms_pos_err_e=find_dataref("laminar/B747/fms/pos_err_e")
+B747DR_fms_irs_rejected=find_dataref("laminar/B747/fms/irs_rejected")
+do
+  local FP=B747_fmcpos_model
+  local fpState,fpIn=FP.new(),FP.inputs()
+  local fpT,fpToga,fpPurges=nil,nil,nil
+  local dlat,dlon=0,0
+  local fvn,fve=0,0
+  local VERIFY_POSITION=51
+  function B747_fmc_pos_state() return fpState end
+  function B747_fmc_irs_rejected(i) return fpState.rej[i] end
+  -- the FMC's velocity error (kt north, east; none with GPS or DME-DME
+  -- updating): LNAV's track and ground speed (B747_fmc_lnav_update)
+  function B747_fmc_vel_err() return fvn,fve end
+  -- (2026-12-16) the FMC's ground speed (kt): X-Plane's with that error
+  -- (IRS only: the IRUs' average, its drift at rest: ATA34_2 p.356, p.602)
+  function B747_fmc_gs()
+    local gs=simDR_groundspeed*1.943844
+    if fvn==0 and fve==0 then return gs end
+    local r=math.rad(simDR_lnav_trk)
+    local vn,ve=gs*math.cos(r)+fvn,gs*math.sin(r)+fve
+    return math.sqrt(vn*vn+ve*ve)
+  end
+  -- the FMC's position (degrees): the airplane's with its error
+  function B747_fmc_lat() return simDR_latitude+dlat end
+  function B747_fmc_lon()
+    local v=simDR_longitude+dlon
+    if v>=180 then v=v-360 elseif v<-180 then v=v+360 end
+    return v
+  end
+  -- the TO/GA switch's place: RTE 1's departure runway's threshold, POS
+  -- SHIFT (hundreds of meters, of feet on the 570) past it along its course
+  local function toga_place()
+    local st=B747_fmc_route
+    local rw=st.rte and st.rte.runway
+    if not (rw and rw.lat and rw.lon) then return nil end
+    local lat,lon=rw.lat,rw.lon
+    local shift=tonumber(string.match(fmsModules["data"].posshift or "","^%s*([+-]?%d+)%s*$") or "")
+    local crs=B747_route_model.departure_course(st)
+    if shift and shift~=0 and crs then
+      local nm=shift*100*((B747_fms_shift_ft and B747_fms_shift_ft()) and 0.3048 or 1)/1852
+      lat,lon=FP.moved(lat,lon,nm*math.cos(math.rad(crs)),nm*math.sin(math.rad(crs)))
+    end
+    return {FP.error_of(simDR_latitude,simDR_longitude,lat,lon)}
+  end
+  function update_fmcpos()
+    local now=simDRTime
+    local dt=(fpT and now>fpT) and math.min(now-fpT,1) or 0
+    fpT=now
+    local inp,np=fpIn,navperfState
+    inp.dt=dt
+    for i=1,3 do
+      local u=inp.iru[i]
+      u.nav=B747DR_nav_irs_nav_valid[i-1]==1
+      u.en,u.ee=B747DR_nav_irs_pos_err_n[i-1],B747DR_nav_irs_pos_err_e[i-1]
+      u.vn,u.ve=B747DR_nav_irs_vel_err_n[i-1],B747DR_nav_irs_vel_err_e[i-1]
+    end
+    inp.polar,inp.ground=np.polar,simDR_onGround==1
+    inp.src,inp.loc_crs,inp.rnp=np.src,navperfIn.loc_crs,NP.rnp(np)
+    -- PURGE's CONFIRM (the model counts them)
+    local p=np.purges or 0
+    inp.purge=fpPurges~=nil and p~=fpPurges
+    fpPurges=p
+    local g=B747DR_fms_toga_pushes
+    if fpToga~=nil and g~=fpToga and inp.ground and not np.gps then inp.toga=toga_place() end
+    fpToga=g
+    local out=FP.update(fpState,inp)
+    inp.purge,inp.toga=false,nil
+    local on,oe=0,0
+    if out.valid then on,oe=out.off_n,out.off_e end
+    local la,lo=FP.moved(simDR_latitude,simDR_longitude,on,oe)
+    dlat,dlon=la-simDR_latitude,(lo-simDR_longitude+540)%360-180
+    if B747DR_fms_pos_dlat~=dlat then B747DR_fms_pos_dlat=dlat end
+    if B747DR_fms_pos_dlon~=dlon then B747DR_fms_pos_dlon=dlon end
+    if B747DR_fms_pos_err_n~=on then B747DR_fms_pos_err_n=on end
+    if B747DR_fms_pos_err_e~=oe then B747DR_fms_pos_err_e=oe end
+    if out.valid then fvn,fve=out.vn,out.ve else fvn,fve=0,0 end
+    for i=1,3 do
+      local r=out.rej[i] and 1 or 0
+      if B747DR_fms_irs_rejected[i-1]~=r then B747DR_fms_irs_rejected[i-1]=r end
+    end
+    -- VERIFY POSITION: a condition's message (B747.68.cdu_model.lua)
+    navperf_flag("verify_pos",B747DR_fmc_notifications,VERIFY_POSITION,out.valid and out.verify)
+  end
+  function B747_fmcpos_flight_start()
+    fpState=FP.new()
+    fpT,fpToga,fpPurges=nil,nil,nil
+    dlat,dlon=0,0
+    fvn,fve=0,0
+  end
 end
 -- (6-1/6-2 step 10b) the VOR and ADF tuning (B747.68.tune_model.lua;
 -- notes/ATA-34-61-FMC.md §87). Once a second the FMC's stations for VOR
@@ -4483,7 +4606,7 @@ local function approach_phase(r)
     if l.proc=="APPR" then return true end
   end
   local f=r.legs[1] and r.legs[1].fix
-  return f~=nil and f.kind=="RWY" and B747_navdb.distance(simDR_latitude,simDR_longitude,f.lat,f.lon)<APPR_RWY_NM
+  return f~=nil and f.kind=="RWY" and B747_navdb.distance(B747_fmc_lat(),B747_fmc_lon(),f.lat,f.lon)<APPR_RWY_NM
 end
 function update_msg_inhibit()
   local ra=simDR_fms_radio_alt
@@ -4784,8 +4907,8 @@ do
     local k = math.cos(math.rad(simDR_latitude))
     for i = 0, 2 do
       if B747DR_nav_irs_nav_valid[i] > 0.5 then
-        out[i + 1] = {(B747DR_nav_irs_lat[i] - simDR_latitude) * 60,
-          ((B747DR_nav_irs_lon[i] - simDR_longitude + 540) % 360 - 180) * 60 * k}
+        out[i + 1] = {(B747DR_nav_irs_lat[i] - B747_fmc_lat()) * 60,
+          ((B747DR_nav_irs_lon[i] - B747_fmc_lon() + 540) % 360 - 180) * 60 * k}
       else
         out[i + 1] = false
       end
@@ -5299,7 +5422,7 @@ do
     local crz = B747_cdu_model.parse_alt((string.gsub(fmsModules["data"]["crzalt"] or "", "%s+$", "")))
     local res = L.load(items(i, s), {R = B747_route_model, st = B747_fmc_route, T = B747_rta_model,
       rta = B747_fms_rta_avail() and B747_fms_rta() or nil, has_rta = has_rta(),
-      ppos = {lat = simDR_latitude, lon = simDR_longitude}, airborne = simDR_onGround == 0, crz_alt = crz,
+      ppos = {lat = B747_fmc_lat(), lon = B747_fmc_lon()}, airborne = simDR_onGround == 0, crz_alt = crz,
       var = function(lat, lon) return B747_navdb.variation(B747_fmc_navdb, lat, lon) end})
     if res.route then B747_fmc_route_changed() end
     if res.rta then B747_fms_preds_now() end
@@ -5638,7 +5761,7 @@ do
       local off = B747_fmc_route.rte.offset
       if off and off ~= 0 then c.offset_text = string.format("%s%dNM", off < 0 and "L" or "R", math.abs(off)) end
     end
-    c.ppos = latlon(simDR_latitude, simDR_longitude)
+    c.ppos = latlon(B747_fmc_lat(), B747_fmc_lon())
     c.hdg = string.format("%03d", math.floor(simDR_fms_mag_psi + 0.5) % 360)
     c.trk = string.format("%03d", math.floor(simDR_lnav_trk - (simDR_fms_true_psi - simDR_fms_mag_psi) + 0.5) % 360)
     local ff = 0
@@ -6695,7 +6818,7 @@ function B747_route_eta(fms, airborne)
 	local active = nil
 	local k = B747DR_fmscurrentIndex
 	if k >= 1 and k <= table.getn(fms) then active = k end
-	local dist, lat, lon = 0, simDR_latitude, simDR_longitude
+	local dist, lat, lon = 0, B747_fmc_lat(), B747_fmc_lon()
 	local pred = predResult ~= nil and B747_fmc_route.active
 	for i = 1, table.getn(fms) do
 		local v = -1
@@ -6772,7 +6895,7 @@ function waypoint_eta_display()
 		-- and PLAN, no exception; PROGRESS shows them there). Before, dashes
 		-- on the ground with an active route
 		fms_current_waypoint, fms_latitude, fms_longitude = getCurrentWayPoint(fms,false)
-		fms_distance_to_waypoint,time_to_waypoint,hours,mins,secs = get_waypoint_estimate(simDR_latitude, simDR_longitude,fms_current_waypoint, fms_latitude, fms_longitude,0)
+		fms_distance_to_waypoint,time_to_waypoint,hours,mins,secs = get_waypoint_estimate(B747_fmc_lat(), B747_fmc_lon(),fms_current_waypoint, fms_latitude, fms_longitude,0)
 
 		fms_next_waypoint, fms_next_latitude, fms_next_longitude = getCurrentWayPoint(fms,true)
 		fms_distance_to_next_waypoint,time_to_waypoint,nhours,nmins,nsecs = get_waypoint_estimate(fms_latitude, fms_longitude,fms_next_waypoint, fms_next_latitude, fms_next_longitude,time_to_waypoint)
@@ -6962,6 +7085,7 @@ function do_flight_start()
 	B747_cmc_flight_start()
 	systemsWarmedUp=false
 	renew(ldgState,LA.new())
+	B747_fmcpos_flight_start()
 	msgInhibit=false
 	local difLat=simDR_latitude
   	local difLon=simDR_longitude
@@ -7221,6 +7345,7 @@ function after_physics()
     if B747_fms_bus_powered() then irsSystem.update() end
     if B747_fms_any_fmc() then
       update_navperf()
+      update_fmcpos()
       if B747_fms_master_ok() then update_tuning() end
     end
     local acarsOnline=acarsSystem.provider.online()

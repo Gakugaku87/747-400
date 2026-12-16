@@ -48,7 +48,9 @@
  * laminar/B747/nd/line/passes (bit n: sim/graphics/view/panel_render_type
  * n; 5: the 2D panel and the 3D panel's lit pass, the glass's). PLAN's
  * airplane symbol too (FCOM p.1147: the position and the track; X-Plane's
- * EFIS map drew one, its basemap none).
+ * EFIS map drew one, its basemap none): at the FMC's position (2026-12-16:
+ * X-Plane's plus laminar/B747/fms/pos_dlat, pos_dlon, as the ND module's
+ * map centre; notes/ATA-34-61-FMC.md §206), the track X-Plane's.
  *
  * The geometry's calibration (the tests'): laminar/B747/nd/line/cal_dx,
  * cal_dy (pixels), cal_scale, width (pixels), test (bit 0 the Captain's, bit
@@ -69,6 +71,7 @@
 static XPLMDataRef ndl_n_ref, ndl_lat_ref, ndl_lon_ref, ndl_pen_ref, ndl_view_ref;
 static XPLMDataRef ndl_power_ref, ndl_bright_ref, ndl_render_ref, ndl_pos_ref[2];
 static XPLMDataRef ndl_plat_ref, ndl_plon_ref, ndl_gs_ref, ndl_trk_ref, ndl_psi_ref, ndl_ctr_ref[2];
+static XPLMDataRef ndl_fdlat_ref, ndl_fdlon_ref;  /* the FMC's position less X-Plane's, degrees */
 static XPLMDataRef ndl_own[8], ndl_pnl_ref[2];
 static float ndl_cal_dx = 0.0f, ndl_cal_dy = 0.0f, ndl_cal_scale = 1.0f, ndl_width = 3.5f;
 static float ndl_pnl_l = 0.0f, ndl_pnl_b = 0.0f;
@@ -170,6 +173,8 @@ static int ndl_found(void)
         ndl_trk_ref = XPLMFindDataRef("sim/flightmodel/position/hpath");
         ndl_psi_ref = XPLMFindDataRef("sim/flightmodel/position/psi");
     }
+    if (!ndl_fdlat_ref) ndl_fdlat_ref = XPLMFindDataRef("laminar/B747/fms/pos_dlat");
+    if (!ndl_fdlon_ref) ndl_fdlon_ref = XPLMFindDataRef("laminar/B747/fms/pos_dlon");
     return ndl_n_ref && ndl_lat_ref && ndl_lon_ref && ndl_pen_ref && ndl_view_ref;
 }
 
@@ -366,7 +371,10 @@ static const float ndl_plane[][2] = {
 #define NDL_PLANE_N ((int)(sizeof ndl_plane / sizeof ndl_plane[0]))
 static void ndl_airplane(const float *v, int view, float ox, float oy, float bright)
 {
-    double lat = XPLMGetDatad(ndl_plat_ref), lon = XPLMGetDatad(ndl_plon_ref);
+    /* the FMC's position: the map's route and waypoints are placed about it
+       (B747.61.xt.nd.lua's centre in MAP); 0 offset without the FMS module */
+    double lat = XPLMGetDatad(ndl_plat_ref) + ndl_num(ndl_fdlat_ref);
+    double lon = XPLMGetDatad(ndl_plon_ref) + ndl_num(ndl_fdlon_ref);
     float gs = XPLMGetDataf(ndl_gs_ref);
     /* the track; the heading on the ground below 30 kt (estimate) */
     float trk = gs > 15.0f ? XPLMGetDataf(ndl_trk_ref) : XPLMGetDataf(ndl_psi_ref);

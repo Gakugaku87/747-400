@@ -41,7 +41,7 @@ local BLANK = "                        "
 
 local function pad(s) return string.sub((s or "") .. BLANK, 1, 24) end
 local function put(t, col, s) return string.sub(t, 1, col - 1) .. s .. string.sub(t, col + #s) end
-local function airplane() return {lat = simDR_latitude, lon = simDR_longitude} end
+local function airplane() return {lat = B747_fmc_lat(), lon = B747_fmc_lon()} end
 local function trans_alt() return tonumber(fmsModules["data"]["transalt"]) or 18000 end
 
 local MAX_RADIAL = 512
@@ -151,7 +151,7 @@ local function page_lines(pgNo)
   local f = pg.fix
   if f then
     local path = R.fix_path(B747_fmc_route, airplane())
-    local c, d = R.course(f.lat, f.lon, simDR_latitude, simDR_longitude)
+    local c, d = R.course(f.lat, f.lon, B747_fmc_lat(), B747_fmc_lon())
     L[3] = pad(string.format("%-8s%s/%s", f.ident, brg3(mag_of(f, c)), nm(d)))
     for k = 1, 3 do
       local n = 3 + 2 * k
@@ -247,7 +247,7 @@ function fmsFunctions.fixinfofix(fmsO, value)
   end
   if sp == "DELETE" then fmsO["notify"] = "INVALID DELETE" return end
   if not string.match(sp, "^%w%w?%w?%w?%w?$") then fmsO["notify"] = "NOT IN DATA BASE" return end
-  local list = R.candidates(B747_fmc_route, sp, simDR_latitude, simDR_longitude, true)
+  local list = R.candidates(B747_fmc_route, sp, B747_fmc_lat(), B747_fmc_lon(), true)
   B747_fmc_with_point(fmsO, sp, nil, function(p)
     pg.fix, pg.lines, pg.abeam = p, {}, false
     fmsO["scratchpad"] = ""

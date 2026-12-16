@@ -1523,6 +1523,7 @@ GPS・IRS の EICAS は各担当（FCOM p.1429–1430）。
   - 10c：ILS の同調（経路の進入から、PARK・A の条件、離陸後 10 分などの禁止、ILS TUNE INHIBITED、RW/ILS FREQ・CRS ERROR：FCOM p.1305–1307）、PFD の ILS 表示（DSP-14）、LOC 更新の X-Plane での確認。
   - 10d：flight complete（エンジン停止の 30 秒後：FCOM p.1236）で経路・搭載データ・便名（ATA34_2 p.521）・REF NAV DATA の抑止・GPS NAV・RNP の入力を消す。
 - 決めたこと：誘導は今までどおり X-Plane の位置で飛ぶ（IRU にドリフトが無い：B747.34.xt.irs.lua）。FMC の位置もそれとし、更新の源と ANP を資料どおりに見せる（推定・簡略）。
+  - 2026-12-16 に §206 で改めた：IRU に偏流を持たせ、LNAV・ND・CDU は FMC の位置（IRS の位置とバイアス）で動く。
 - 資料：FCOM p.1240–1245（GPS・無線・IRS、優先順位、LOC 更新の条件、POS REF と ND の表示の表、ANP と RNP、極地方）、p.1367–1370（POS REF 2/3・3/3）、p.1150（ND の FMC-IRS・FMC-radio・FMC-GPS の更新の表示）、p.1430（UNABLE RNP：approach の外は advisory、approach では caution、極地方では出さない）、p.1435–1436（VERIFY RNP、VERIFY RNP ENTRY）、p.1356–1357（REF NAV DATA の抑止）。ATA34_2 p.517（RNP の既定：離陸 1.00、洋上・遠隔 12.00、国内 2.00、ターミナル 1.00、進入 .50 NM、入力は 0.01–99.9 の大字）、p.601–602（IRS の混合：3 台の平均、2 台なら FMC-L は L か C、1 台ならそれ）、p.605（ILS の DME は DME のチャネル 5）。FMSPG p.25–28（DME-DME の組：12,500 ft の下は 30–150° で最良、上は 90° に近いもの。データベースの到達距離）、p.74–76（POS REF）。FCTM p.61（GPS なしでも最後の無線の更新から 6 時間は RNP 10）。LH3460 p.114（UNABLE RNP）。
 - 作ったもの：
   - `B747.68.navperf_model.lua`（新）：更新の源を FCOM p.1241 の順（LOC と GPS、LOC と DME-DME、LOC と VOR/DME、LOC、GPS、DME-DME、VOR/DME、IRS）で選ぶ。GPS は有効で GPS NAV で抑止されておらず、ACTUAL が RNP の 2 倍以上なら使わない（FCOM p.1368）。IRS が無ければ FMC の位置は無い（FCOM p.1240）。ANP、段階ごとの RNP の既定と入力、VERIFY RNP ENTRY・VERIFY RNP、UNABLE RNP、PURGE と CONFIRM、GPS NAV、極地方（84° から split IRS：無線の更新なしで SPLIT IRS OPERATION、88.5° から GPS なし、UNABLE RNP を出さない）。DME の到達、DME-DME の組、LOC 更新の条件。
@@ -1531,6 +1532,7 @@ GPS・IRS の EICAS は各担当（FCOM p.1429–1430）。
   - POS REF 2/3：1L FMC POS（源を見出しに：GPS L・GPS R・LOC-GPS L・LOC-DD・LOC-VD・LOC・RADIO・INERTIAL）と GS、2L IRS(X)、3L RNP/ACTUAL（既定は小字、入力は大字、NM は小字）、3R DME-DME・VOR-DME・NAV STA と局、5L <PURGE・<CONFIRM、5R GPS NAV の INHIBIT>・ENABLE>、6R BRG/DIST>・LAT/LON>（IRS の行を FMC の位置からの方位/距離に：FCOM p.1244 の 150°/3.7）。POS REF 3/3：IRS L・C・R、GPS L・R（無効なら空白、GPS は抑止中も空白）と BRG/DIST。INIT/REF INDEX の <POS は、空中で IRU が ATT でなければ POS REF 2/3（FCOM p.1367）。前は固定の文字（RNP/ACTUAL は 2.00/0.05 か 0.15、PURGE・GPS NAV・BRG/DIST は効かない）。
 - 推定：ANP の模型（GPS 0.05 NM、DME の誤差の 1σ は √(0.05² + max(0.085, 0.00125 d)²) NM、VOR は 1°、ANP は 2σ、DME-DME は 2 局の角度の sin で割る。より良い源の ANP にはすぐなり、悪くなるときは空中で 6 時間に 10 NM の割合で増える（FCTM p.61 から）。IRS は航法を始めたとき 0.10 NM。地上では増えない）、DME の到達（データベースの距離、電波の見通し 1.23(√h + √e) NM、45° より上は使わない）、VOR/DME は 25 NM 内、段階の決め方（ターミナルは 30 NM、洋上・遠隔は 200 NM 内に VOR も DME も無いとき）、PURGE の後 10 秒は更新しない、BRG/DIST の方位は磁方位で NM は小字、CONFIRM の間の見出し（PURGE、FMC POS に源を付けない）。
 - 作っていないもの：VERIFY POSITION と PURGE UPDATES（位置の食い違いが起きない）、TO/GA の位置の更新（地上で ANP が増えないので見た目が変わらない）、IRS NAV ONLY（RNP の選択の無い FMC のもの）、LOC の back course、ND の IRS (3) からの変化の 10 秒の枠、IRU の棄却（30 NM・20 kt：ドリフトが無い）、POS REF の位置を書き込み行に写すこと。
+  - このうち VERIFY POSITION、TO/GA の位置の更新、IRU の棄却は、2026-12-16 に §206 で作った。
 - 試験：新しい `navperf_model_test.lua`（89 件：ANP の模型、DME の到達、DME-DME の組の選び方（12,500 ft の上と下、30–150°）、LOC 更新の条件、RNP の段階、源の順と見出しと ND の文字、GPS の抑止で DME-DME（ANP は 0.05 から増えて組のものに）、VOR/DME・LOC・LOC-GPS、RNP の入力と VERIFY RNP ENTRY・INVALID・DELETE、RNP 0.02 で GPS を使わない、VERIFY RNP、IRS だけの ANP の増え方と UNABLE RNP（advisory と進入の caution、地上では増えない）、PURGE と CONFIRM、極地方）、新しい `pos_ref_pages_test.lua`（54 件：ZZAA の近くの地上で ND の GPS と IRS (3)、POS REF 2/3 の行、DME-DME の局、RNP の入力、GPS NAV で RADIO と ND の DD、3/3、BRG/DIST とページを離れて戻る、PURGE と CONFIRM と 10 秒後の GPS L、NAVAID INHIBIT で NAV STA、空中で <POS から 2/3、洋上の 12.00、UNABLE RNP の advisory、VERIFY RNP、ZZAA の ILS16R の経路で LOC-DD・LOC-GPS L と ND の LOCGPS、航跡が 60° ずれると GPS L だけ、ILS L が別の局なら LOC 更新なし）、`navdb_test.lua`（68 件：`radio_near`）。試験用の航法データに DME を 2 局（ZZE・ZZW）。全 144 本。X-Plane：新しい `s160_pos_ref`：起動し直した後（5:28）の s128（捨て）に続き、新しい s160 は 35/35：ND は GPS と IRS (3)、空中の INIT/REF INDEX の <POS で POS REF 2/3、FMC POS (GPS L)・IRS(3)・RNP/ACTUAL は 2.00（小字）/0.05・DME-DME は TNT GTC。GPS NAV の INHIBIT> で ENABLE>・RADIO・ND の DD。RNP .01 で VERIFY RNP ENTRY と EICAS の UNABLE RNP（advisory）、DELETE で 2.00 に戻り消えた。BRG/DIST> で IRS の行が 000°/0.0 など、3/3 の IRS L・C・R（GPS は抑止中で空白）。<PURGE で見出しの PURGE・<CONFIRM と IRS の ACTUAL 0.12、CONFIRM で INERTIAL、10 秒後に GPS L。初めの回（5:34）の写真は操縦輪が CDU の左を隠し、3/3 と PURGE は EICAS のまま撮ったので、操縦輪を隠して視点を戻し撮り直した（5:38、35/35）。写真で配置と大字・小字を FCOM p.1367・p.1370 と比べた。Log.txt に Lua の誤りなし
 
 ## 87. 段 10b の実装（2026-11-01：VOR・ADF の同調と NAV RADIO）
@@ -4359,3 +4361,65 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
   - ND の右上の現用点は N35E139（1 回目は N35E13）。写真で、地図の名前も N35E139（現用点、マゼンタ）・XAC・N34E138。
   - 3 回目に PROGRESS 1 の確かめを足した（31 合格）：LAST `N35E139 9890 0106z  85.5`、TO `XAC       19 0110   84.9`、NEXT `N34E138   71 0121   83.3`。どれも 24 文字で、DTG・ETA・燃料は 5 文字の名前の行と同じ桁。CDU の写真でも桁がそろっている。
   - Lua の誤りは無い。
+
+## 206. IRS だけの航法での FMC の位置のずれ、VERIFY POSITION（2026-12-16：比較調査の候補 13。利用者の「13やろう」）
+
+- §86 の決めを改める：§86 では「誘導は X-Plane の位置で飛ぶ（IRU にドリフトが無い）。FMC の位置もそれとする」とし、VERIFY POSITION・TO/GA の位置の更新を作らなかった。今度は IRU に偏流を持たせ、FMC の位置（IRS の位置とバイアス）で LNAV・ND・CDU を動かす。
+- 資料：
+  - FCOM p.1240 (11.31.6)：FMC は IRS の位置を要し、ほかの源は IRS の位置で確かめる。地上の FMC の位置は IRS と GPS から、空中は GPS・無線・IRS から。GPS が無いとき TO/GA で滑走路の末端か POS SHIFT の位置に更新。PURGE で混ぜた IRS の位置に。ILS/LOC の進入では LOC が更新する。
+  - FCOM p.1435：VERIFY POSITION は、更新している源（無線か GPS）と FMC の位置、または左右の FMC の位置が食い違う時。しきい値は書いていない。
+  - FMSPG p.28（本の 2-16）：各 FMC は 3 台の IRU の重み付きの平均を IRS の位置とする。前の平均から 30 NM 以上離れた IRU と、南北・東西の速度が 20 kt を超えて違う IRU は、その飛行の残りで使わない。FMC は IRS を更新しない。GPS・無線の更新が戻るまで、FMC の位置の IRS の位置からのずれを保つ。
+  - FMSPG p.75：PURGE の CONFIRM で FMC の位置を混ぜた IRS の位置にする。p.108 (3.2-48)：POS SHIFT（末端からの距離）。
+  - ATA34_2 p.601–602：位置の計算は LOC、DME/DME/IRS、VOR/DME/IRS、IRS だけの順。LOC は進入の道の直角の方向だけを直す。3 台の位置の平均と除外（30 NM、5 秒）。2 台なら FMC-L は L か C、FMC-R は C か R を使う。1 台なら両方の FMC がその位置と速度を使う。2 台の IRU の位置の差が可変のしきい値を超えると VERIFY POSITION。FMC の速度は 3 台の平均で、DME/DME の更新がそれを直す。1 台の速度が平均から 20 kt を超えて 5 秒続けば除外。極地方（84 度より先）では、3 台の平均から最も遠いものを除き、残りから自分の側、次に C を選び、FMC の位置はゆっくりその IRU の位置に寄る。
+  - ATA34_2 p.356：NAV の IRU の地上の GS はその IRU の偏流の速さ。
+  - FCTM p.61：GPS で更新できない FMC も、最後の無線の更新から 6 時間は RNP 10 を満たす。
+- 今の作り：
+  - IRS（`B747.34.irs_model.lua`、`B747.34.xt.irs.lua`）：
+    - 各 IRU の位置の誤差（北・東の NM）。整列の時に入れた位置を取る（誤差 = 入れた位置 − 実際）。位置を入れない速い整列は前の誤差のまま。すぐの整列（align_now）は 0。
+    - NAV に入るたびに偏流（北・東の kt）を引く。X-Plane の時計で積む（SIM_PERIOD は 0.02 の定数で使えない）。乱数の種は、モジュールを読み込んだ時の時刻（読み込みごとに違う偏流。種が無いと LuaJIT は毎回同じ並びを返し、s523 の 2 回の偏流は桁まで同じだった）。
+    - 出力の lat・lon・gs に誤差を足す。新しい dataref `laminar/B747/irs/pos_err_n`・`pos_err_e`・`vel_err_n`・`vel_err_e`（array[3]）と、試験用の `laminar/B747/irs/fail/drift_kt`（array[3]、その IRU を東へその速さで流す）。
+  - FMC の位置（新しい `B747.68.fmcpos_model.lua`、つなぎは `B747.68.xt.fms.lua` の `update_fmcpos`、毎フレーム）：
+    - 左右の FMC。左（CDU・LNAV・ND が使う）と、VERIFY POSITION のための右。IRU の選び方は上の ATA34_2 p.601–602 のとおり。
+    - FMC の位置 = IRS の位置 + バイアス。更新が無いとバイアスを保つ（FMSPG p.28）。
+    - 更新：GPS は地上と空中、DME-DME・VOR/DME（LOC と組んでも）は空中だけ（FCOM p.1240）。源の位置（実際の位置）へ時定数で寄る。LOC だけのときは LOC のコースの直角の方向だけ。
+    - GPS と DME-DME の更新は速度も直す（ATA34_2 p.602）：FMC の速度は実際の速度で、FMC の位置の誤差は IRS の偏流で育たない。VOR/DME と LOC は位置だけ。
+    - FMC の速度の誤差（更新が無いときは IRS の平均の速度の誤差）を、LNAV の航跡と GS、POS REF 2 の FMC POS の GS に足す（止まっていれば IRU の偏流の速さ：ATA34_2 p.356）。LNAV は FMC の位置を道に乗せる。
+    - IRU の除外は 3 台のときだけ。除外した IRU は整列し直すまで使わない。使う IRU が変わった時は FMC の位置をそのまま保つ。
+    - PURGE の CONFIRM（navperf の数え）で IRS の位置に。TO/GA（`laminar/B747/autopilot/toga_pushes` の増え）が地上で GPS の更新の無いときは、RTE 1 の出発の滑走路の末端（POS SHIFT があれば滑走路のコースに沿ってその先）に。
+    - IRS の位置が無ければ FMC の位置も無い。
+    - 新しい dataref（init の `B747.68.fms.lua`）：`laminar/B747/fms/pos_dlat`・`pos_dlon`（度）、`pos_err_n`・`pos_err_e`（NM）、`irs_rejected`（array[3]）。
+  - VERIFY POSITION（通知の 51）：空中で、源と左の FMC の位置の差、または左右の FMC の位置の差が RNP を超える間の条件のメッセージ。位置が寄れば消え、CLR でも消える（`B747.68.cdu_model.lua` の条件のメッセージ）。
+  - navperf（`B747.68.navperf_model.lua`）：地上では無線を更新の源にしない（FCOM p.1240）。局の組の計算と 3R の表示は残す。前は地上でも RADIO（ND は DD）だった。
+  - FMC の位置を使うようにしたもの：LNAV（位置・航跡・GS）、VNAV と経路の距離、DIRECT TO、予測の今の位置、進入中の滑走路までの距離、PROGRESS の距離と ETA、IRS MONITOR の差、CDU の LEGS・FIX INFO・HOLD・OFFPATH・APPROACH・DEP/ARR の切り替え、POS REF の FMC POS と BRG/DIST、ND の MAP・MAP CTR の地図の中心（経路・点・航法施設が FMC の位置に対して出る）、PLAN の機体の記号（FMS bridge の `nd_line.c`。航跡は X-Plane のまま）。
+  - 実際の位置のままのもの：航法性能の局の幾何と DME-DME の探し方、VOR の同調、磁気偏差、地上の GATE の位置の入力、ND の地形・WXR・TCAS、GPWS、生の VOR・ILS。
+- 推定：
+  - 偏流の速さ：2 次元の正規分布（速さはレイリー分布）、95 % が 2.0 kt 以下（FCTM p.61 の 6 時間で RNP 10、navperf の ANP が 6 時間で 10 NM 増えるのと合う。3 台の平均は約 1.2 kt）。
+  - 更新の時定数 30 秒。混ぜ方は等しい重み。源の位置は実際の位置（源の誤差なし）。
+  - GPS の速度の補正（資料は DME/DME だけを書く）。
+  - VERIFY POSITION のしきい値を RNP とし、空中だけ。
+  - 極地方の「ゆっくり」を同じ時定数に。
+- 作っていないもの：
+  - PLAN の機体の記号の航跡を FMC のものに（FMC の速度の誤差を dataref で出していない。偏流の 2 kt なら 0.3° ほど）。
+  - 右の FMC の位置の表示（シミュレーターの FMC は 1 つ）。
+  - EGPWS の位置（X-Plane の位置のまま）。
+  - VOR の同調と DME-DME の局の探し方を FMC の位置で行うこと。
+  - IRS の航跡の出力（IRS は航跡を出していない）。
+  - ND・PROGRESS・HOLD・VNAV の GS は X-Plane の GS のまま（FMC の速度の誤差を足していない。偏流が 2 kt 以下なら差も 2 kt 以下）。
+- 試験：
+  - `tests/nav/irs_model_test.lua`（+20、計 97）：すぐの整列の誤差 0、偏流の積み（30 分で半分）、試験の 30 kt、整列中は流れない、位置を入れない速い整列は誤差のまま、入れた位置 0.01° 北で 0.6 NM、0.02° 西で約 0.97 NM、4000 回の引きで 95 % が 2 kt 以下。
+  - `tests/nav/irs_module_test.lua`（+10、計 53）：読み込みで時刻を乱数の種にすること、偏流があること、止まった時の GS が偏流の速さ、lat・lon が実際と誤差の和、6 分で偏流の 1/10、fail/drift_kt の 30 kt、東へ 300 kt での GS。
+  - `tests/fms/fmcpos_model_test.lua`（新、78）：混ぜ方、IRS だけの偏流、GPS の寄り、バイアスの保持、PURGE、地上と空中の DME-DME、LOC のコース直角、TO/GA、VERIFY POSITION（源と左右）、速度と位置の除外、整列し直し、2 台・1 台の左右の FMC、極地方、GPS・DME-DME の速度の補正と VOR/DME の定常の誤差。
+  - `tests/fms/fmcpos_glue_test.lua`（新、24）：FMS のモジュールで、GPS では IRU の誤差に寄らない、GPS NAV INHIBIT の地上でバイアスを保つ（FMC POS の行）、IRS だけの速度の誤差と FMC POS の GS（止まっていて 30 kt。X-Plane の GS のままの前の作りでは落ちる）、PURGE、ZZAA の RW34L の TO/GA と POS SHIFT −30、空中の DME-DME で VERIFY POSITION が出て消える、IRU C の除外と IRS(L)。
+  - `tests/displays/nd_line_view_test.lua`（+4、計 16）：pos_dlat・pos_dlon で地図の中心が動く。
+  - `tests/fms/navperf_model_test.lua`（+4、計 93）と `tests/fms/pos_ref_pages_test.lua`（+1、計 55）：地上の DME-DME は INERTIAL（前の期待は RADIO）。
+  - `s523_fmc_irs_drift`（新）：太平洋の FL350 で、GPS NAV INHIBIT、3 台に 40 kt の東の偏流（ND の MAP の地図の中心は FMC の位置で経線の上、実際の機体は西）、IRU C の除外、RNP 1.00 と ENABLE で VERIFY POSITION、PURGE。
+- X-Plane（カスタム acf、2026-12-16。A330 のセッションと時間を決めて）：
+  - `s523_fmc_irs_drift` は 2 回とも 33/0（2 回目は POS REF の GS の直しの後）。
+    - GPS NAV INHIBIT の後、3 台を 40 kt で東へ 5 分：FMC の位置は東へ 3.31 NM（バイアスを保つ）。LNAV の横のずれは 0.003 NM で、実際の機体は東経 149.9346 度（西へ約 3.3 NM）。
+    - ND の MAP の地図の中心は東経 150.00003 度（経線の上）で、経路の線が機体の記号を通る（写真）。
+    - POS REF 2 の FMC POS (INERTIAL) の GS は 472 kt で、IRS(3) と同じ。直す前（1 回目）は X-Plane の 474 kt だった。
+    - IRU C だけ 80 kt：5.8 秒で除外し、POS REF 2 は IRS(L)。FMC の位置は飛ばない（3.48 NM）。
+    - RNP 1.00 と GPS NAV ENABLE：0.1 秒で VERIFY POSITION（CDU の scratchpad。写真）。FMC の位置が GPS に寄り、35.7 秒で消えた。LNAV は機体を経線に戻した（東経 149.99995 度）。
+    - PURGE と CONFIRM：FMC の位置は IRS(L) の位置（東へ 6.06 NM）。10 秒の更新なしの後、7.2 秒で VERIFY POSITION。
+  - 同じ時に s160（35/0）、s521（31/0）、s42（48/0）、s178（13/0）も合格。警告は空中始動の後のエンジンの再始動だけ。
+  - 乱数の種：種を決めた後、s523 と同じ空中始動で、偏流は L が北 +0.35・東 −0.18 kt、C が北 −0.68・東 −0.64 kt、R が北 +0.59・東 −0.17 kt（作業ツリーの外の短い確認用のシナリオ）。種の無い s523 の 2 回は、どちらも L が北 −0.61・東 −2.12 kt、C が北 +0.50・東 −0.08 kt、R が北 −0.40・東 +0.52 kt だった。

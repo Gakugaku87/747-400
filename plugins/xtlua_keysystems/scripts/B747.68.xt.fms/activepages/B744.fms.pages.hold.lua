@@ -22,7 +22,7 @@ local function pad(s) return string.sub(s .. BLANK, 1, 24) end
 local function lr(l, r) return l .. string.rep(" ", math.max(1, 24 - #l - #r)) .. r end
 local function route() return R.shown(B747_fmc_route) end
 local function crz_alt() return B747_cdu_model.parse_alt((string.gsub(fmsModules["data"]["crzalt"], "%s+$", ""))) end
-local function airplane() return {lat = simDR_latitude, lon = simDR_longitude} end
+local function airplane() return {lat = B747_fmc_lat(), lon = B747_fmc_lon()} end
 
 -- the page of the hold at leg i (its number among the route's holds)
 local function show_hold(fmsO, i)
@@ -168,7 +168,7 @@ local function loop_s(r, len, kt) return (2 * len + 2 * math.pi * r) / math.max(
 -- the way back to the fix as long as the leg's way out: estimates)
 local function in_hold_s(h)
   local P, t = B747_path_model, h.t
-  local p = {lat = simDR_latitude, lon = simDR_longitude}
+  local p = {lat = B747_fmc_lat(), lon = B747_fmc_lon()}
   local gs = math.max(simDR_groundspeed * KT, 60)
   local trk, r, len, sgn, u = simDR_lnav_trk, t.r, t.l, t.sgn, t.u
   local out = (u + 180) % 360
