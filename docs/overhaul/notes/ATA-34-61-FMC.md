@@ -4413,6 +4413,7 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
   - `tests/displays/nd_line_view_test.lua`（+4、計 16）：pos_dlat・pos_dlon で地図の中心が動く。
   - `tests/fms/navperf_model_test.lua`（+4、計 93）と `tests/fms/pos_ref_pages_test.lua`（+1、計 55）：地上の DME-DME は INERTIAL（前の期待は RADIO）。
   - `s523_fmc_irs_drift`（新）：太平洋の FL350 で、GPS NAV INHIBIT、3 台に 40 kt の東の偏流（ND の MAP の地図の中心は FMC の位置で経線の上、実際の機体は西）、IRU C の除外、RNP 1.00 と ENABLE で VERIFY POSITION、PURGE。
+    - 12-16 夕方に PLAN の機体の記号の確認を足した。経路に経線上の N3236.0E15000.0（N32E150）を足し、IRS だけの 5 分の後、その南 14 NM ほど（北緯 32.37 度）で PLAN 20 NM にする。中心は LEGS の現用点（FCOM p.1333）。
 - X-Plane（カスタム acf、2026-12-16。A330 のセッションと時間を決めて）：
   - `s523_fmc_irs_drift` は 2 回とも 33/0（2 回目は POS REF の GS の直しの後）。
     - GPS NAV INHIBIT の後、3 台を 40 kt で東へ 5 分：FMC の位置は東へ 3.31 NM（バイアスを保つ）。LNAV の横のずれは 0.003 NM で、実際の機体は東経 149.9346 度（西へ約 3.3 NM）。
@@ -4421,5 +4422,9 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
     - IRU C だけ 80 kt：5.8 秒で除外し、POS REF 2 は IRS(L)。FMC の位置は飛ばない（3.48 NM）。
     - RNP 1.00 と GPS NAV ENABLE：0.1 秒で VERIFY POSITION（CDU の scratchpad。写真）。FMC の位置が GPS に寄り、35.7 秒で消えた。LNAV は機体を経線に戻した（東経 149.99995 度）。
     - PURGE と CONFIRM：FMC の位置は IRS(L) の位置（東へ 6.06 NM）。10 秒の更新なしの後、7.2 秒で VERIFY POSITION。
+  - 3 回目（12-16 夕方、PLAN の確認を足した後。再起動した X-Plane で）は 38/0。
+    - PLAN 20 NM の中心は北緯 32.6 度（N32E150）。bridge が機体の記号に足す経度は 0.0707 度（東へ 3.6 NM）で、実際の機体は東経 149.935 度。
+    - 写真：機体の記号は中心の南 13 NM、経路の線（経線）の上にある。記号の向きは X-Plane の航跡（355° ほど）。試験の 40 kt の偏流で、機体は西へ 4.8° 斜めに飛ぶため（下の「残り」。偏流が 2 kt なら 0.25° ほど）。
+    - 経路の点 N32E150 を過ぎても、LNAV は機体を経線に戻した（東経 149.99999 度）。ほかの値は 2 回目と同じ程度（東へ 3.30 NM、IRU C の除外は 5.1 秒、VERIFY POSITION は 0.6 秒で出て 36.6 秒で消えた、PURGE で 6.87 NM）。
   - 同じ時に s160（35/0）、s521（31/0）、s42（48/0）、s178（13/0）も合格。警告は空中始動の後のエンジンの再始動だけ。
   - 乱数の種：種を決めた後、s523 と同じ空中始動で、偏流は L が北 +0.35・東 −0.18 kt、C が北 −0.68・東 −0.64 kt、R が北 +0.59・東 −0.17 kt（作業ツリーの外の短い確認用のシナリオ）。種の無い s523 の 2 回は、どちらも L が北 −0.61・東 −2.12 kt、C が北 +0.50・東 −0.08 kt、R が北 −0.40・東 +0.52 kt だった。
