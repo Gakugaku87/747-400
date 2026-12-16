@@ -175,8 +175,26 @@ T.check(r.dest.fuel < 40000 and r.dest.fuel > 25000, string.format("its fuel %.0
 -- below FL100
 rt:set("sim/flightmodel/weight/m_total", 250000)
 enter("0", "R5")
+-- (2026-12-16) the entry deletes the constraints FL100 does not take
+-- (FMSPG p.131 (3.4-2)): the SID's 12000A, the STAR's block up to 15000
+-- and its 10000B; the others kept (the legs ending at an altitude have
+-- none). Put back before FL350 below: what follows was written with them
+local proCons = {}
+for _, l in ipairs(fms.ns.B747_fmc_route.rte.legs) do
+    if l.alt then proCons[l] = {l.spd, l.alt, l.alt2, l.akind} end
+end
 enter("FL100", "R1")
 T.equal(pad(), "", "FL100: no message")
+do
+    local gone, kept = {}, 0
+    for _, l in ipairs(fms.ns.B747_fmc_route.rte.legs) do
+        local c = proCons[l]
+        if c and l.alt == nil then gone[#gone + 1] = math.max(c[2], c[3] or c[2]) .. (c[4] or "") end
+        if c and l.alt ~= nil then kept = kept + 1 end
+    end
+    T.equal(table.concat(gone, " "), "12000A 15000AB 10000B", "FL100: the SID's 12000A, the STAR's block and 10000B deleted")
+    T.equal(kept, 7, "the 7 others kept")
+end
 frames(11)
 r = fms.ns.B747_fms_preds()
 T.check(r.tc and r.td and r.tc < r.td, string.format("FL100: T/C %.0f NM before the T/D %.0f NM", r.tc or -1, r.td or -1))
@@ -421,18 +439,24 @@ T.near(rt:get(VN .. "cas"), 170, 0.5, "the takeoff's target: V2 + 10 (not the cl
 -- (step 9c) the distance to go to the E/D goes on from the active leg's
 -- point when LNAV sequences between the predictions (before, from the
 -- point passed: s140 went 700 ft off the path after ATMUG). CRZ ALT FL350
--- again for the predictions (none above MAX)
+-- again for the predictions (none above MAX), the procedures' constraints
+-- the FL100 entry deleted put back as the navigation data has them
+for _, l in ipairs(fms.ns.B747_fmc_route.rte.legs) do
+    local c = proCons[l]
+    if c and l.alt == nil then l.spd, l.alt, l.alt2, l.akind = c[1], c[2], c[3], c[4] end
+end
+fms.ns.B747_fmc_route_changed()
 key("func_key/index")
 enter("350", "R1")
 frames(11)
 T.check(fms.ns.B747_fms_preds() ~= nil, "FL350: the predictions")
 local st, RM = fms.ns.B747_fmc_route, fms.ns.B747_route_model
 -- (2026-12-16) an AT OR BELOW at the cruise altitude at the STAR's first
--- point (DELTA), before the idle path's T/D (one entered under a higher
--- CRZ ALT, which a cruise altitude entry leaves here: FMSPG p.131's
--- deletion not built): not valid (FCOM p.1253 (11.31.19)), the T/D where
--- it was. Before, it anchored the descent's path at DELTA, its T/D there
--- (offline: 142.4 NM to 129.0 NM)
+-- point (DELTA), before the idle path's T/D (one a cruise altitude entry
+-- leaves: a procedure's inserted after it, or under a CRZ ALT the MCP
+-- altitude changed; an entry deletes it, FMSPG p.131): not valid (FCOM
+-- p.1253 (11.31.19)), the T/D where it was. Before, it anchored the
+-- descent's path at DELTA, its T/D there (offline: 142.4 NM to 129.0 NM)
 do
     local p0 = fms.ns.B747_fms_preds()
     local k

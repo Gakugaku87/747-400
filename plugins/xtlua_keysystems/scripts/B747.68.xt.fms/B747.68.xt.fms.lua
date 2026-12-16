@@ -1625,10 +1625,12 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- be at it, not a block (FMSPG p.127 (3.3-18): the entries, as
   -- R.set_constraint takes them; p.131 (3.4-2): a cruise altitude entry
   -- deletes a hold's constraints above it, the other waypoints' at or above
-  -- it). The others shape neither the climb's nor the descent's path here;
-  -- the LEGS, CLB and DES pages keep them (the deletion not built). A
-  -- window with its upper bound alone not valid keeps its lower bound
-  -- (estimate). Before, every constraint did (the 2026-11-11 Fable review:
+  -- it: R.delete_above_crz). The others shape neither the climb's nor the
+  -- descent's path here: the procedures' inserted later, those under a CRZ
+  -- ALT changed by the MCP altitude, ENG OUT or a missed approach (no entry:
+  -- estimate); the LEGS, CLB and DES pages keep them. A window with its
+  -- upper bound alone not valid keeps its lower bound (estimate). Before,
+  -- every constraint did (the 2026-11-11 Fable review:
   -- an AT OR BELOW at or above the cruise altitude anchored the descent's
   -- path, its T/D at that waypoint)
   local function valid_con(con, l)

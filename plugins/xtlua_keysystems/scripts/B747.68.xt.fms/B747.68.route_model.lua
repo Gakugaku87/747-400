@@ -1154,6 +1154,16 @@ function M.abeam_points(st, ppos)
     st.dto_offer = st.edits
 end
 
+-- whether an altitude constraint on leg l is not one the cruise altitude
+-- `crz_alt` (nil: none entered) takes: `top` its altitude (a block's
+-- upper), `akind` its kind. At or above the cruise altitude, but at it on
+-- a holding pattern's leg and not a block (2026-11-12 review FMC-8: FMSPG
+-- p.127 (3.3-18); FCOM p.1253 (11.31.19))
+function M.above_crz(l, top, akind, crz_alt)
+    if not (crz_alt and top >= crz_alt) then return false end
+    return not (top == crz_alt and M.is_hold(l) and akind ~= "AB")
+end
+
 -- a waypoint's speed and altitude constraint (FCOM p.1332; FMSPG
 -- p.125-128): `c` = {spd (CAS, 100-400 kt), alt, alt2 (feet), akind ("":
 -- at, "A": at or above, "B": at or below, "AB": the block alt..alt2)};
@@ -1168,12 +1178,10 @@ function M.set_constraint(st, i, c, crz_alt)
     if not c.alt then
         if not (c.spd and l.alt) then return M.INVALID_ENTRY end
     else
-        local top = math.max(c.alt, c.alt2 or c.alt)
         -- (2026-11-12 review FMC-8) at the cruise altitude only on a
-        -- holding pattern's leg and not a block (FMSPG p.127 (3.3-18));
-        -- before, never: a hold at the cruise altitude took no speed
-        local hold_at_crz = top == crz_alt and M.is_hold(l) and c.akind ~= "AB"
-        if crz_alt and top >= crz_alt and not hold_at_crz then return M.INVALID_ENTRY end
+        -- holding pattern's leg and not a block; before, never: a hold at
+        -- the cruise altitude took no speed
+        if M.above_crz(l, math.max(c.alt, c.alt2 or c.alt), c.akind, crz_alt) then return M.INVALID_ENTRY end
     end
     l = M.edit(st).legs[i]
     l.spd = c.spd
@@ -1215,6 +1223,30 @@ function M.delete_alt_constraint(st, i)
     if not (l and l.alt) or l.altterm then return M.INVALID_DELETE end
     l = M.edit(st).legs[i]
     l.alt, l.alt2, l.akind = nil, nil, nil
+end
+
+-- (2026-12-16) a cruise altitude entry `crz_alt` deleting the constraints
+-- it does not take (M.above_crz): a holding pattern's above it, the other
+-- waypoints' at or above it (FMSPG p.131 (3.4-2); p.127 (3.3-18): changes
+-- to the CRZ ALT may delete constraints in a route). In the active route
+-- and its modification alike, nothing to execute: the entry itself takes
+-- effect at once here (estimate). The speed goes with the altitude, as
+-- DELETE over a constraint (FMSPG p.128; estimate); a leg ending at an
+-- altitude has none (FMSPG p.127), a planned step stays (estimate). True
+-- when one went. Before, they stayed: the paths left them out (FCOM
+-- p.1253: not valid; B747_fms_pred_input), the LEGS, CLB and DES pages
+-- showed them
+function M.delete_above_crz(st, crz_alt)
+    local gone = false
+    for _, r in ipairs({st.rte or false, st.mod or false}) do
+        for _, l in ipairs(r and r.legs or {}) do
+            if l.alt and not l.altterm and M.above_crz(l, math.max(l.alt, l.alt2 or l.alt), l.akind, crz_alt) then
+                l.spd, l.alt, l.alt2, l.akind = nil, nil, nil, nil
+                gone = true
+            end
+        end
+    end
+    return gone
 end
 
 -- a constraint as the LEGS pages show it: "250/10000A", "/FL240",

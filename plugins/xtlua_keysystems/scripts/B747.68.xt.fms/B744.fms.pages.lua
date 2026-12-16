@@ -1316,6 +1316,13 @@ function fmsFunctions.setdata(fmsO,value)
 		return
 	end
 	B747BR_cruiseAlt=ft
+	-- (2026-12-16) the route's constraints the new cruise altitude does not
+	-- take deleted: a holding pattern's above it, the others at or above it
+	-- (FMSPG p.131 (3.4-2), p.127 (3.3-18); the route model's
+	-- delete_above_crz). A change of CRZ ALT by the MCP altitude, ENG OUT or
+	-- a missed approach is no entry (estimate): the paths leave such
+	-- constraints out (FCOM p.1253; B747_fms_pred_input)
+	if B747_route_model.delete_above_crz(B747_fmc_route, ft) then B747_fmc_route_changed() end
 	monitorCRZALT()
 	B747_fms_econ_now()
 	setFMSData("stepalt", "")
