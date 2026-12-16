@@ -206,8 +206,10 @@ function M.path_at(path, e)
 end
 
 -- (2026-11-09) the path's altitude at e, its first segment's slope on past
--- the E/D (no level there: the approach goes on down), at most cap
-local function path_h_at(path, e, cap)
+-- the E/D (no level there: the approach goes on down), at most cap;
+-- (2026-12-17) at least floor (a holding pattern's level: the descent's
+-- path rises with e, so past its fix alone)
+local function path_h_at(path, e, cap, floor)
     local es, hs = path.e, path.h
     local h
     if e < es[1] then
@@ -217,26 +219,29 @@ local function path_h_at(path, e, cap)
         h = (M.path_at(path, e))
     end
     if cap and h > cap then h = cap end
+    if floor and h < floor then h = floor end
     return h
 end
 
 -- (2026-11-09) the path rounded at its breaks (PATH_BLEND_S): its mean
 -- altitude over l NM about e (BLEND_N + 1 samples) and its gradient (ft a
--- NM, as path_at's) over l NM about lead NM ahead (e - lead), at most cap;
--- the path's own at e without l. nil without a path
-function M.path_blend(path, e, l, lead, cap)
+-- NM, as path_at's) over l NM about lead NM ahead (e - lead), at most cap,
+-- (2026-12-17) at least floor; the path's own at e without l. nil without
+-- a path
+function M.path_blend(path, e, l, lead, cap, floor)
     if not path or not path.e or #path.e < 2 then return nil end
     if not l or l <= 1e-6 then
         local h, g = M.path_at(path, e)
         if cap and h > cap then h, g = cap, 0 end
+        if floor and h < floor then h, g = floor, 0 end
         return h, g
     end
     local n, sum = M.BLEND_N, 0
     for k = 0, n do
-        sum = sum + ((k == 0 or k == n) and 0.5 or 1) * path_h_at(path, e - l / 2 + l * k / n, cap)
+        sum = sum + ((k == 0 or k == n) and 0.5 or 1) * path_h_at(path, e - l / 2 + l * k / n, cap, floor)
     end
     local el = e - (lead or 0)
-    return sum / n, (path_h_at(path, el + l / 2, cap) - path_h_at(path, el - l / 2, cap)) / l
+    return sum / n, (path_h_at(path, el + l / 2, cap, floor) - path_h_at(path, el - l / 2, cap, floor)) / l
 end
 
 -- the takeoff (FCOM p.1255): from the ground (with V2 selected) the
@@ -476,6 +481,24 @@ function M.des_target(inp)
     return a
 end
 
+-- (2026-12-16) the level of a holding pattern flown in the descent, from
+-- the descent path's altitude h at its fix and its constraint con ({kind
+-- "AT", "A", "B" or "W", a, b (the window's lower)} or nil): FMSPG p.227
+-- (4-16): an AT OR BELOW the lower of the constraint and the path, a
+-- window the higher of its lower altitude and the path but its upper when
+-- the path at the fix is above it, an AT OR ABOVE the higher of the
+-- constraint and the path, none the path (p.161 (3.4-32): the hold in
+-- level flight, the descent resumed after its exit). An AT as a window of
+-- one altitude (estimate: p.227 names no AT). No climb to it (VNAV PTH's
+-- law: the descent's V/S never up), the level the airplane's below it
+function M.hold_level(h, con)
+    if not con then return h end
+    if con.kind == "B" then return math.min(con.a, h) end
+    if con.kind == "A" then return math.max(con.a, h) end
+    if con.kind == "W" then return math.min(con.a, math.max(con.b or con.a, h)) end
+    return con.a
+end
+
 -- inp:
 --   P            the performance database (cas_to_mach, mach_to_cas,
 --                econ_limit)
@@ -509,6 +532,21 @@ end
 --                the E/D (NM), or nil (see des_target)
 --   path         the descent path ({e, h, k}: see path_at) or nil;
 --                d_ed the distance to go to the E/D (NM) or nil
+--   hold         (2026-12-16) nil, or the holding pattern flown (the
+--                glue's: past its fix, d_ed its fix's): {con} its
+--                constraint as hold_level takes it (nil none). The path
+--                level there at hold_level's (FMSPG p.227, p.161), the
+--                descent's FMC altitude it; (2026-12-17) x the way flown
+--                in it since its fix (NM; nil: long past), the path's
+--                rounding at the fix carried on along it; exit_d with
+--                EXIT ARMED on the way back to its fix (the turn back,
+--                an entry's intercept, the inbound leg) the way to it
+--                (NM), else nil. hold_left (2026-12-17) the hold the last
+--                leg passed: the level the path's ceiling before its fix.
+--                hold_next (2026-12-17) nil, or the next holding pattern
+--                ahead, not flown yet: {e its fix's distance to go to the
+--                E/D (NM), con as hold's}: its level the descent's path's
+--                floor past the fix, the corner rounded
 --   clb_spd      (FMC-08) the lowest speed constraint (CAS kt) of the
 --                climb's waypoints ahead, nil without one; des_spd the
 --                lowest of the waypoints passed in the descent, nil
@@ -530,7 +568,7 @@ function M.update(s, inp)
     local out = s.out
     local P = inp.P
     local path_h, g, kind, decelCas, plannedCas = nil, nil, nil, nil, nil
-    local etd = nil
+    local etd, holdNext = nil, nil
     -- (2026-11-09) the T/D's corner (where the path meets CRZ ALT) and its
     -- rounding's width (NM: TD_ACC_FPMS); before it the descent begins this
     -- far (NM) when the level deceleration is shorter
@@ -544,6 +582,21 @@ function M.update(s, inp)
         -- deceleration before it (FCOM p.1264)
         etd = inp.crz_alt and M.td_e(inp.path, inp.crz_alt) or inp.path.e[#inp.path.e]
         if path_h and inp.crz_alt and path_h > inp.crz_alt then path_h, g = inp.crz_alt, 0 end
+        -- (2026-12-16) a holding pattern flown: the path level at its level
+        -- (hold_level: FMSPG p.227, p.161). Before, the path along d_ed to
+        -- the airplane's place on the racetrack: up to 1,600 ft over the
+        -- fix's on the outbound leg and down to it inbound, VNAV PTH
+        -- following it down each time (its V/S never up), a step lower at
+        -- each loop
+        if path_h and inp.hold then path_h, g = M.hold_level(path_h, inp.hold.con), 0 end
+        -- (2026-12-17) the next holding pattern ahead, not flown yet: its
+        -- level from the path at its fix (hold_next.e) as hold_level's
+        local hn = inp.hold_next
+        if hn and hn.e and not inp.hold then
+            local h = M.path_at(inp.path, hn.e)
+            if h and inp.crz_alt and h > inp.crz_alt then h = inp.crz_alt end
+            holdNext = h and M.hold_level(h, hn.con) or nil
+        end
         ec = inp.crz_alt and M.path_e_at(inp.path, inp.crz_alt) or nil
         if ec then
             local gsk = math.max(inp.gs or 0, 0)
@@ -690,11 +743,57 @@ function M.update(s, inp)
             local w = d <= 0 and 1 or math.max(0, 1 - d / (ltd / 2))
             l = l + (ltd - l) * w
         end
-        fh, fg = M.path_blend(inp.path, inp.d_ed, l, lead, inp.crz_alt)
+        -- (2026-12-17) a holding pattern ahead: its level the path's floor
+        -- past its fix, that corner rounded as the others; flown, the path
+        -- on along the way flown in it (hold.x NM) with that floor: the
+        -- rounding carried on, and down to a level under the path at the
+        -- fix (the hold's AT OR BELOW, FMSPG p.227) at the path's rate.
+        -- Before, the path levelled only over the fix: s526 of 2026-12-16
+        -- went from 1,560 fpm 445 ft under the level there and held it
+        -- (the AFDS's 0.05 g and the entry's turn: 35 s to level; VNAV PTH
+        -- never climbs) (estimates: the sources give no level-off at a
+        -- hold)
+        -- (2026-12-17) EXIT ARMED on the way back to the fix (hold.exit_d NM
+        -- to the fix): the corner past the fix rounded before it, the level
+        -- the path's ceiling before the fix (the descent begun about
+        -- PATH_BLEND_S / 2 + PATH_LEAD_S before the fix, as the T/D's);
+        -- that ceiling kept past the fix (hold_left: the hold the last leg
+        -- passed) until the windows are past it. Before, the path down
+        -- from the fix at once: offline from 12,000 ft at 300 kt 280 ft
+        -- over it 21 s on (estimates as above)
+        local e, floor, ceil = inp.d_ed, holdNext, nil
+        if inp.hold then
+            local hl = s.hold_last or {}
+            hl.e, hl.level = inp.d_ed, path_h
+            s.hold_last = hl
+            if inp.hold.exit_d then
+                e, floor, ceil = inp.d_ed + inp.hold.exit_d, nil, path_h
+            elseif inp.hold.x then
+                e, floor = inp.d_ed - inp.hold.x, path_h
+            else
+                e = nil
+            end
+        elseif s.hold_last then
+            local hl = s.hold_last
+            if inp.hold_left and inp.d_ed >= hl.e - (l / 2 + lead) and inp.d_ed <= hl.e + l then
+                ceil = hl.level
+            else
+                s.hold_last = nil
+            end
+        end
+        if e then
+            local cap = inp.crz_alt
+            if ceil and not (cap and cap < ceil) then cap = ceil end
+            fh, fg = M.path_blend(inp.path, e, l, lead, cap, floor)
+        end
     end
+    if ph ~= "DES" then s.hold_last = nil end
     -- (step 9i) the descent's FMC altitude: an AT OR BELOW's the lower of it
     -- and the path at its point (des_target)
     local desAlt = M.des_target(inp)
+    -- (2026-12-16) in a holding pattern flown its level (FMSPG p.227: the
+    -- FMC descends until reaching it)
+    if inp.hold and path_h and ph == "DES" then desAlt = path_h end
     -- (step 9e2) on approach speed intervention keeps the path; END OF DES
     local int = inp.spd_int and not inp.on_app
     out.end_des = (ph == "DES" and inp.end_des) and true or nil
@@ -787,7 +886,12 @@ function M.update(s, inp)
             -- meet it): the A/T on speed, (2026-11-09) from PATH_BELOW
             -- under it until back within PATH_BELOW_BACK
             if dev < -M.PATH_BELOW then s.below = true elseif dev >= -M.PATH_BELOW_BACK then s.below = false end
-            if kind == "spd" or s.below then out.at = M.AT_SPD end
+            -- (2026-12-16) in a holding pattern flown (its path level) too:
+            -- FCOM p.1258 (11.31.24), a path too shallow for idle flown
+            -- with the speed on the thrust levers (SPD), a level the
+            -- shallowest (estimate: the sources name no hold's A/T mode;
+            -- as END OF DES's level above)
+            if kind == "spd" or s.below or inp.hold then out.at = M.AT_SPD end
         else
             s.below = false
         end

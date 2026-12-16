@@ -469,6 +469,10 @@ end
 --               the waypoints passed in the descent: in force on to the E/D
 --   clb_floor   (FMC-08) nil, or the least a climb's waypoint speed
 --               constraint is flown at (VREF + 100: FCOM p.1326)
+--   lead        (2026-12-16) nil, or {t (s), fuel (kg)} before the first
+--               leg's start: the way back to the fix of a holding pattern
+--               flown (the glue's; its legs from the fix), in the times
+--               and the fuel
 -- returns {pts = per leg {x, h, t, fuel, cas, mach, machMode (the speed
 --   there: the climb's before the T/C, the descent's after the T/D, else
 --   the cruise's)}, tc = x or nil, td = x or nil,
@@ -504,9 +508,10 @@ function M.predict(s)
         if legs[s.ed].con.kind == "W" then hed = legs[s.ed].con.b end
     end
 
-    -- the state
-    local x, h, kg, tt, fuel0 = 0, s.alt, s.gw, 0, s.fuel or 0
-    local burnt = 0
+    -- the state ((2026-12-16) after the lead's time and fuel)
+    local lead = s.lead or {t = 0, fuel = 0}
+    local x, h, kg, tt, fuel0 = 0, s.alt, s.gw - lead.fuel, lead.t, s.fuel or 0
+    local burnt = lead.fuel
     local cas = s.cas or (M.schedule(P, s.clb, h))
     local phase = s.phase or (h < s.crz - 500 and "clb" or "crz")
     local crzAlt = s.crz
@@ -833,7 +838,7 @@ function M.predict(s)
     local startDes = false
     local lvl, lvlT = nil, nil
     for pass = 1, 2 do
-        x, h, kg, tt, burnt, nextLeg = 0, s.alt, s.gw, 0, 0, 1
+        x, h, kg, tt, burnt, nextLeg = 0, s.alt, s.gw - lead.fuel, lead.t, lead.fuel, 1
         cas = s.cas or (M.schedule(P, s.clb, h))
         phase = s.phase or (h < s.crz - 500 and "clb" or "crz")
         R.pts, sc, tc, td = {}, {}, nil, nil
