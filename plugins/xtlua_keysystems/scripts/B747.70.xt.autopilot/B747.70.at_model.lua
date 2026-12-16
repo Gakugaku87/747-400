@@ -24,6 +24,10 @@
 --    switch, the reversers. AUTOTHROT DISC latches when it was engaged
 --    (not for the reversers on the ground); the next engage or a
 --    disconnect push resets it (FCOM p.657, p.677; ATA34_2 p.644).
+--  - (2026-12-16) After the reversers on the ground: ten seconds after the
+--    reverse thrust levers are down armed until the flaps are UP, a TO/GA
+--    push then THR REF (FCOM p.671 (4.20.13)'s note); none while the
+--    levers are up nor in those ten seconds (estimate).
 --  - The modes (the FMA's numbers: HOLD 1, IDLE 2, SPD 3, THR 4, THR REF
 --    5): TO's THR REF, HOLD from 65 kt until VNAV engages or another mode
 --    is selected (FCOM p.667; ATA34_2 p.654); VNAV's the FMC's (SPD when
@@ -49,6 +53,9 @@ M.TO_HOLD_KT = 65
 M.TO_ARM_KT = 50
 M.MIN_RA = 400
 M.STOP_KT = 30
+-- (2026-12-16) the seconds after the reverse thrust levers are down before
+-- the A/T is armed again (FCOM p.671 (4.20.13)'s note)
+M.REV_ARM_S = 10
 -- the servo (step 9f2; ATA34_2 p.472, p.648): the laws' lever rates
 -- integrated to its command, at most 10 degrees a second, the flare
 -- retard's 5 (the 3D lever's 50 degrees of travel: 0.2 and 0.1 of it a
@@ -286,6 +293,9 @@ function M.new()
         gust_vs = 0,        -- servo: the inertial V/S over GUST_VS_S (2026-11-14)
         app_a = nil, app_vs = 0,  -- servo, flaps extended: the IAS's inertial rate, the V/S (2026-12-11)
         spd_ref = nil,      -- SPD, flaps extended: the target the speed last reached
+        rev_lock = false,   -- (2026-12-16) the reverse levers up on the ground, or down under REV_ARM_S
+        rev_down = nil,     -- the time (X-Plane's clock, s) the reverse levers came down
+        rev_armed = false,  -- armed after them until the flaps are UP (FCOM p.671)
         pitch = nil, arm = nil}
 end
 
@@ -373,12 +383,42 @@ function M.update(s, inp)
     if inp.disc then
         if s.engaged then disengage(s, true) else s.disc = false end
     end
+    -- (2026-12-16) the reversers on the ground (FCOM p.671 (4.20.13)'s
+    -- note): REV_ARM_S after the reverse thrust levers are down (rev_lever:
+    -- the levers, not the sleeves) the A/T is armed until the flaps are UP;
+    -- while the levers are up and in those seconds not (estimate: the note
+    -- arms it only then). Off the ground none of it (estimate). now: X-Plane's
+    -- clock (s)
+    local now = inp.now or 0
+    if not inp.ground then
+        s.rev_lock, s.rev_down, s.rev_armed = false, nil, false
+    elseif inp.rev_lever then
+        s.rev_lock, s.rev_down, s.rev_armed = true, nil, false
+    elseif s.rev_lock then
+        if s.rev_down == nil or now < s.rev_down then s.rev_down = now end
+        if now - s.rev_down >= M.REV_ARM_S then
+            s.rev_lock, s.rev_down, s.rev_armed = false, nil, true
+        end
+    end
+    if inp.flaps_up then s.rev_armed = false end
     -- TO/GA
     if inp.toga and can then
         if inp.ground then
-            if inp.cas < M.TO_ARM_KT and not inp.flaps_up and inp.limit_to then
+            if s.rev_lock then
+                -- (2026-12-16) not armed: the reverse levers up or down
+                -- under REV_ARM_S (above). Before, the takeoff's push
+                -- below took it at once
+            elseif inp.cas < M.TO_ARM_KT and not inp.flaps_up and inp.limit_to then
                 engage(s, M.THR_REF)
                 s.to = "thr"
+            elseif s.rev_armed then
+                -- (2026-12-16) armed after the reversers: THR REF on the
+                -- FMC's limit (GA in the landing's roll over 30 kt:
+                -- B747.68.thrlim_model.lua), without the takeoff's HOLD at
+                -- 65 kt (estimate: FCOM p.671 gives THR REF only). Before,
+                -- over 50 kt or on GA nothing
+                engage(s, M.THR_REF)
+                s.to = false
             end
         elseif inp.toga_inhibit then
             -- (AFDS-2) the switches inhibited from 2 s after the radio
@@ -452,9 +492,15 @@ function M.update(s, inp)
             engage(s, M.THR_REF)
         end
     end
-    -- the engaged modes as they go on
+    -- the engaged modes as they go on. (2026-12-16) On the ground only the
+    -- retard that came in the air: the AFDS keeps its retard through the
+    -- nose letdown until the A/P is disengaged (B747.70.afds_model.lua: the
+    -- A/T's IDLE through the rollout, FCOM p.671), and an engagement after
+    -- the touchdown (the TO/GA push armed after the reversers, the takeoff's
+    -- after a stop) is not the flare's (engage clears s.retard). Before, its
+    -- THR REF went to IDLE at the next update while the A/P was engaged
     if s.engaged then
-        if inp.retard then
+        if inp.retard and (s.retard or not inp.ground) then
             s.mode, s.retard = M.IDLE, true
         elseif s.to then
             if s.to == "thr" and inp.cas > M.TO_HOLD_KT then s.mode, s.to = M.HOLD, "hold" end
