@@ -174,7 +174,8 @@ function M.new()
         suction = {false, false, false, false}, has_fuel = {false, false, false, false},
         cas = {}, light = {}, flow = {}, total = 0,
         syn = {pump = {}, main = {false, false, false, false}, suction = {false, false, false, false}, mfld = false,
-            xf = {false, false, false, false}},
+            xf = {false, false, false, false}, main_line = {false, false, false, false},
+            oj_line = {false, false, false, false}},
         ftr_state = 0}
     return s
 end
@@ -673,6 +674,42 @@ function M.update(s, inp, dt)
         syn.xf[n] = main_in[n] or via
     end
     syn.mfld = mf
+    -- (2026-12-16) each engine's line from its main tank's pumps (the same
+    -- reading of p.1447: the flow from the pump status, not the fuel the
+    -- engine takes; p.1450-1452: main pumps ON, the CWT and override/
+    -- jettison pumps feeding too, every engine line green): a main pump of
+    -- tank n with pressure, or engine n drawn from its own main alone (in
+    -- suction feed as well: the panel's amber). Before, the panel drew it
+    -- from the engine's feed only (the glue's engine status 1): with the
+    -- CWT or override/jettison pumps feeding the engine, its main pumps
+    -- green and the line under them empty
+    for n = 1, 4 do
+        syn.main_line[n] = s.valve["s" .. n] >= 0.5 and (out.feed[n][M.MAIN[n]] or 0) >= 1
+    end
+    for i, p in ipairs(M.PUMPS) do
+        if p.kind == "main" and syn.pump[i] == M.SYN_ON then syn.main_line[p.n] = true end
+    end
+    -- (2026-12-16) the line from main tank 2's and 3's override/jettison
+    -- pumps to the crossfeed manifold: a pump of the tank with pressure
+    -- (green, or magenta in the jettison's flow), not overridden by both CWT
+    -- pumps with pressure (FCOM p.1454). FCOM p.1450-1452 (the jettison
+    -- synoptic, fuel in the CWT): the override/jettison and CWT pumps
+    -- magenta, their lines down to the jettison manifold magenta, the short
+    -- ones up to the crossfeed manifold white (the panel's CWT segment: not
+    -- drawn with its jettison valve open). Before, any pump of the tank with
+    -- pressure or in the jettison's flow drew it green. A jettison once the
+    -- CWT is empty: green (the pumps then feed the engines too, p.1469:
+    -- estimate, no picture of it). Outside a jettison the logic holds them
+    -- off while both CWT pumps give pressure (p.1467): unchanged
+    local ctr_press, oj_press = 0, {}
+    for i, p in ipairs(M.PUMPS) do
+        local v = syn.pump[i]
+        if v == M.SYN_ON or v == M.SYN_JETT_FLOW then
+            if p.kind == "ctr" then ctr_press = ctr_press + 1 end
+            if p.kind == "oj" then oj_press[p.tank] = true end
+        end
+    end
+    for n = 2, 3 do syn.oj_line[n] = (oj_press[M.MAIN[n]] == true) and ctr_press < 2 end
     -- the fuel to remain on the primary EICAS: 0 magenta; once the jettison
     -- has completed 1 white, flashing (2 dark) for its first 5 s
     out.ftr_state = 0

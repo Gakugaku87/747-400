@@ -128,6 +128,9 @@ do
     inp.util[2] = false                                   -- CTR L's bus (estimate) lost
     local out = run(s, inp, 2)
     T.check(out.pump.oj2_aft and out.pump.oj3_aft, "CTR L low: override/jettison pumps run")
+    -- (2026-12-16) one CWT pump does not override them (FCOM p.1454)
+    T.check(out.syn.oj_line[2] and out.syn.oj_line[3],
+        "CTR L low: the lines from override/jettison 2 and 3 to the manifold green (CTR R alone does not override them)")
     T.check(out.light.ctr_l, "CTR L low: its PRESS light (switch ON)")
     T.check(out.cas.press_ctr_l, "CTR L low: FUEL PRESS CTR L (low pump with the switch ON)")
 end
@@ -497,11 +500,15 @@ do
     for _, p in ipairs(F.PUMPS) do T.equal(pump_syn(out, p.id), F.SYN_OFF, "synoptic preflight: " .. p.id .. " white") end
     for n = 1, 4 do T.check(not out.syn.main[n], "synoptic preflight: main " .. n .. " white") end
     for n = 1, 4 do T.check(not out.syn.suction[n], "synoptic preflight: engine " .. n .. " not in suction feed (spar valve closed)") end
+    for n = 1, 4 do T.check(not out.syn.main_line[n], "synoptic preflight: no line from main " .. n .. " to its engine") end
     -- main, override and CTR switches ON with fuel in the CWT: mains and CTR
     -- green, override/jettison cyan (held off by the CWT pumps), STAB white
     pumps_on(inp, MAINS); pumps_on(inp, OJS); pumps_on(inp, {"ctr_l", "ctr_r"})
     out = run(s, inp, 2)
     for _, id in ipairs(MAINS) do T.equal(pump_syn(out, id), F.SYN_ON, "synoptic: " .. id .. " green") end
+    -- (2026-12-16) the engine lines from the main pumps' status, the engines
+    -- not started (p.1447: not the fuel taken)
+    for n = 1, 4 do T.check(out.syn.main_line[n], "synoptic: main " .. n .. "'s pumps ON before the start: its engine line green") end
     T.equal(pump_syn(out, "ctr_l"), F.SYN_ON, "synoptic: CTR L green")
     for _, id in ipairs(OJS) do T.equal(pump_syn(out, id), F.SYN_ARMED, "synoptic: " .. id .. " cyan (armed for the logic)") end
     T.equal(pump_syn(out, "stab_l"), F.SYN_OFF, "synoptic: STAB L white (switch OFF)")
@@ -536,9 +543,33 @@ do
     local out = run(s, inp, 6)
     T.check(out.syn.suction[1], "synoptic: engine 1 amber in suction feed")
     T.check(not out.syn.suction[2], "synoptic: engine 2 white (its pumps)")
+    T.check(out.syn.main_line[1] and out.syn.main_line[2],
+        "synoptic: the engine 1 line drawn in suction feed (amber on the panel), engine 2's from its pumps")
     inp.fuel_control[1] = false
     out = run(s, inp, 6)
     T.check(not out.syn.suction[1], "synoptic: engine 1 shut down (spar valve closed): no suction feed shown")
+    T.check(not out.syn.main_line[1], "synoptic: engine 1 shut down without main 1's pumps: no line")
+end
+do
+    -- (2026-12-16) the CWT feeding the engines (climb and cruise with CWT
+    -- fuel), the main pumps ON: every engine line green, as in FCOM p.1450-
+    -- 1452 (before: the line under the green main pumps empty); the main
+    -- pumps OFF: none from the mains
+    local q = {ctr = 30000, m1 = 9000, m2 = 20000, m3 = 20000, m4 = 9000, r2 = 0, r3 = 0, stab = 0}
+    local s, inp = aircraft(q)
+    pumps_on(inp, MAINS); pumps_on(inp, {"ctr_l", "ctr_r"})
+    engines_running(inp)
+    local out = run(s, inp, 6)
+    for n = 1, 4 do
+        T.check(from(out, n) == "ctr" and out.syn.main_line[n],
+            "synoptic: the CWT feeding engine " .. n .. ", main " .. n .. "'s pumps ON: its engine line green")
+    end
+    for _, id in ipairs(MAINS) do inp.sw[id] = false end
+    out = run(s, inp, 6)
+    for n = 1, 4 do
+        T.check(from(out, n) == "ctr" and not out.syn.main_line[n],
+            "synoptic: the main pumps OFF, the CWT feeding engine " .. n .. ": no line from main " .. n)
+    end
 end
 do
     -- (2026-11-09) the crossfeed manifold's flow from the displayed valve
@@ -710,12 +741,20 @@ do
     inp.jett_sel, inp.ftr = 1, 125000
     local out = run(s, inp, 2)
     T.equal(pump_syn(out, "oj2_fwd"), F.SYN_ARMED, "synoptic: armed, nozzles OFF: override/jettison cyan")
+    T.check(not out.syn.oj_line[2] and not out.syn.oj_line[3],
+        "synoptic: armed, the CWT feeding: no line from override/jettison 2 or 3 to the manifold")
     T.equal(out.ftr_state, 0, "fuel to remain magenta while armed")
     inp.nozzle[1], inp.nozzle[2] = true, true
     out = run(s, inp, 10)
     T.equal(pump_syn(out, "oj2_fwd"), F.SYN_JETT_FLOW, "synoptic: jettison, OVRD 2 FWD magenta with flow")
     T.equal(pump_syn(out, "ctr_r"), F.SYN_JETT_FLOW, "synoptic: jettison, CTR R magenta with flow")
     T.equal(pump_syn(out, "m1_fwd"), F.SYN_ON, "synoptic: jettison, MAIN 1 FWD stays green")
+    -- (2026-12-16) FCOM p.1450-1452 (fuel in the CWT): the override/jettison
+    -- pumps' short lines up to the crossfeed manifold white (both CWT pumps
+    -- override them), the engine lines from the main pumps green
+    T.check(not out.syn.oj_line[2] and not out.syn.oj_line[3],
+        "synoptic: jettison with CWT fuel: no line from override/jettison 2 or 3 to the manifold")
+    for n = 1, 4 do T.check(out.syn.main_line[n], "synoptic: jettison, main " .. n .. "'s line to its engine green") end
     -- to 1,000 kg above the fuel to remain in 10 s steps, then frame by frame
     for _ = 1, 2000 do
         if out.total < inp.ftr + 1000 then break end
@@ -739,6 +778,22 @@ do
     inp.jett_sel = 0
     out = run(s, inp, 1)
     T.equal(out.ftr_state, 0, "selector OFF: the fuel to remain's state reset")
+end
+do
+    -- (2026-12-16) a jettison with the CWT empty (CTR switches OFF): the
+    -- override/jettison pumps feed the engines too (FCOM p.1469: estimate,
+    -- no picture of it), their lines to the manifold green
+    local q = copy(FULL); q.stab = 0; q.ctr = 0
+    local s, inp = aircraft(q)
+    pumps_on(inp, MAINS); pumps_on(inp, OJS)
+    engines_running(inp)
+    inp.on_ground = false
+    inp.jett_sel, inp.ftr = 1, 100000
+    inp.nozzle[1], inp.nozzle[2] = true, true
+    local out = run(s, inp, 10)
+    T.equal(pump_syn(out, "oj3_aft"), F.SYN_JETT_FLOW, "synoptic: jettison, CWT empty: OVRD 3 AFT magenta with flow")
+    T.check(out.syn.oj_line[2] and out.syn.oj_line[3],
+        "synoptic: jettison, CWT empty: the lines from override/jettison 2 and 3 to the manifold green")
 end
 
 T.done()

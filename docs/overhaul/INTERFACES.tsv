@@ -1811,6 +1811,7 @@ laminar/B747/fuel/stab_tank/xfr_jett_pump_L_on	dataref	panel,snd	B747.25.fuel,B7
 laminar/B747/fuel/stab_tank/xfr_jett_pump_R_on	dataref	panel,snd	B747.25.fuel,B747.25.xt.fuel
 laminar/B747/fuel/stab_xfr_status	dataref	panel	B747.25.fuel,B747.25.xt.fuel
 laminar/B747/fuel/synoptic/main_amber	dataref	panel	B747.25.fuel,B747.25.xt.fuel
+laminar/B747/fuel/synoptic/main_flow	dataref	panel	B747.25.fuel,B747.25.xt.fuel
 laminar/B747/fuel/synoptic/pump	dataref	panel	B747.25.fuel,B747.25.xt.fuel
 laminar/B747/fuel/synoptic/suction	dataref	panel	B747.25.fuel,B747.25.xt.fuel
 laminar/B747/fuel/synoptic/xf_flow	dataref	panel	B747.25.fuel,B747.25.xt.fuel
