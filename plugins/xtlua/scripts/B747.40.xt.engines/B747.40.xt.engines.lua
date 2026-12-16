@@ -577,15 +577,12 @@ end
 
 
 function B747_engine_TOGA_power_CMDhandler(phase, duration)
-     
-    callEngineReverse[0]=0
-    callEngineReverse[1]=0
-    callEngineReverse[2]=0
-    callEngineReverse[3]=0
-    simDR_prop_mode[0] = 1
-    simDR_prop_mode[1] = 1
-    simDR_prop_mode[2] = 1
-    simDR_prop_mode[3] = 1
+    -- (2026-12-16) the reversers left alone: the switches go to the A/T, the
+    -- FMC's position and the AFDS only (FCOM p.656 (4.10.18)). Before, every
+    -- pass (held, the switches failed too) cleared the reverse toggle's
+    -- request and wrote X-Plane's prop mode forward for a frame: the
+    -- reversers stayed out (B747_prop_mode keeps a deployed one in reverse)
+    -- and the next toggle asked for reverse again instead of stowing
 	-- (N19-FAIL-01) both switches failed: nothing goes out
 	if phase == 0 and not toga_switches_failed then
         B747_engine_display_toga()  -- the EGT amber inhibit (FCOM p.872)
