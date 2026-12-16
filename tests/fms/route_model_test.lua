@@ -221,6 +221,45 @@ T.equal(R.delete_constraint(st, 1), nil, "DELETE the step")
 T.equal(R.constraint_text(R.legs(R.shown(st))[1], 18000), nil, "the step gone")
 R.delete_constraint(st, 2)
 
+-- (2026-12-16) the constraints a cruise altitude takes (FMSPG p.127
+-- (3.3-18): below it, at it only on a holding pattern's leg and not a
+-- block) and a cruise altitude entry deleting the others (FMSPG p.131
+-- (3.4-2): a hold's above it, the other waypoints' at or above it)
+T.check(R.above_crz({}, 12000, "A", 12000), "a waypoint's 12000A under CRZ ALT FL120: not taken")
+T.check(not R.above_crz({}, 11900, "", 12000), "11900: taken")
+T.check(not R.above_crz({pt = "HM"}, 12000, "", 12000), "a hold's 12000: taken")
+T.check(R.above_crz({pt = "HM"}, 12000, "AB", 12000), "a hold's block up to 12000: not taken")
+T.check(R.above_crz({pt = "HM"}, 12100, "B", 12000), "a hold's 12100B: not taken")
+T.check(not R.above_crz({}, 45000, "", nil), "no cruise altitude: taken")
+do
+    local s = {rte = {legs = {
+        {alt = 12000, akind = "A", spd = 230},                 -- at the CRZ ALT
+        {alt = 11000, alt2 = 15000, akind = "AB"},             -- a block reaching above it
+        {alt = 10000, akind = "B", spd = 250},                 -- below it
+        {pt = "HM", alt = 12000, akind = ""},                  -- a hold's at it
+        {pt = "HM", alt = 13000, akind = "B"},                 -- a hold's above it
+        {pt = "HM", alt = 11000, alt2 = 12000, akind = "AB"},  -- a hold's block up to it
+        {alt = 14000, akind = "A", altterm = true},            -- a leg ending at an altitude
+        {step = 37000},                                        -- a planned step
+        {disc = true},
+    }}, mod = {legs = {{alt = 20000, akind = "", spd = 280}, {alt = 9000, akind = ""}}}}
+    T.check(R.delete_above_crz(s, 12000), "CRZ ALT FL120 entered: constraints deleted")
+    local l = s.rte.legs
+    T.check(l[1].alt == nil and l[1].akind == nil and l[1].spd == nil, "12000A deleted, its speed with it")
+    T.check(l[2].alt == nil and l[2].alt2 == nil, "the block up to 15000 deleted")
+    T.check(l[3].alt == 10000 and l[3].akind == "B" and l[3].spd == 250, "250/10000B kept")
+    T.equal(l[4].alt, 12000, "the hold's 12000 kept")
+    T.equal(l[5].alt, nil, "the hold's 13000B deleted")
+    T.equal(l[6].alt, nil, "the hold's block up to 12000 deleted")
+    T.equal(l[7].alt, 14000, "a leg ending at 14000 kept (no constraint: FMSPG p.127)")
+    T.equal(l[8].step, 37000, "the planned step kept")
+    T.check(s.mod.legs[1].alt == nil and s.mod.legs[1].spd == nil and s.mod.legs[2].alt == 9000,
+        "the modification's alike: 280/20000 deleted, 9000 kept")
+    T.check(not R.delete_above_crz(s, 12000), "again: none left")
+    T.check(not R.delete_above_crz(s, 35000), "a higher one: none")
+    T.check(not R.delete_above_crz({rte = {legs = {}}}, 12000), "no legs, no modification: none")
+end
+
 -- X-Plane's flight plan file for its FMS (xtlua/loadtoFMS)
 st = R.new(N, db)
 R.set_origin(st, "ZZAA")
