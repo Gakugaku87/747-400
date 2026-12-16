@@ -160,9 +160,13 @@
 --    channel invalid (ATA22 p.382, p.384; MMEL p.58).
 --  - The autoland capability's EICAS message (step 5b; ATA22 p.373-374,
 --    p.384-386; FCOM p.662, p.677): one failure of a kind NO LAND 3, two
---    NO AUTOLAND, a caution when it comes with LAND 3 or 2 shown, else an
+--    NO AUTOLAND, a caution when its fault comes after LAND 3 (NO LAND 3)
+--    or LAND 3 or 2 (NO AUTOLAND) annunciated in the approach, else an
 --    advisory; below 200 ft only NO AUTOLAND comes, the rest after the
---    touchdown.
+--    touchdown. (2026-12-16) The ILS antenna switches' failures counted
+--    too (ATA22 p.214, p.216), the PFD's LAND 3 and LAND 2 on the same
+--    capability (p.386), and the level by what the approach annunciated
+--    (before, by LAND 3 or 2 shown then).
 --  - Mode failures and the AUTOPILOT caution (step 5c; ATA22 p.254, p.382;
 --    FCOM p.660): a mode whose sensors are lost (mode_failures, below) is
 --    failed until a new mode, the airplane held in its attitude, an amber
@@ -260,6 +264,17 @@ M.SENSORS_MIN = 2
 -- the IRUs (NAV), the radio altimeters, the ILS receivers, the SRMs (the
 -- stabilizer's control units), the FCUs (the flaps')
 M.CAP_FULL = {channels = 3, power = 3, iru = 3, ra = 3, ils = 3, srm = 2, fcu = 3}
+-- (2026-12-16) the localizer and glide slope antenna switches (ATA22 p.214,
+-- p.216, p.384): each FCC watches the ILS antenna relays (`inp.loc_ant`,
+-- `inp.gs_ant`: the receivers L, C, R, true with a relay not where it is
+-- told, the EIUs' comparison of B747.34.ils_ant_model.lua), the localizer's
+-- on the ground or with multi-channel engaged, the glide slope's with
+-- multi-channel engaged under GS_ANT_RA ft RA. Each relay not switched is a
+-- failure of its kind: one NO LAND 3, two of a kind NO AUTOLAND. The
+-- localizer's and the glide slope's are two kinds, as the IRUs, ILS
+-- receivers and radio altimeters of p.384's line are (estimate: p.384 names
+-- "one localizer or glideslope antenna switch failure")
+M.GS_ANT_RA = 700
 -- ILS TUNE INHIBIT and RA TEST INHIBIT (step 5d): with the F/Ds only under
 -- INHIBIT_FD_RA ft RA; on the ground within INHIBIT_GND_DEG of the
 -- localizer's course over INHIBIT_GND_KT (ATA22 p.212; FCOM p.1305)
@@ -694,20 +709,46 @@ local function land_sensors(s, inp)
     return math.min(inp.iru_ra_n or 3, s.ils_conf)
 end
 
+-- (2026-12-16) the antenna switch failures the FCCs see now (M.GS_ANT_RA's
+-- note): how many localizer and glide slope relays are not switched while
+-- each monitor is on, on the channels engaged now; and the autoland
+-- capability with them (M.capability's kinds and these two)
+local function antenna_watch(s, inp)
+    local multi = M.engaged(s) >= 2
+    local loc_on = inp.ground or multi
+    local gs_on = multi and (inp.ra or 9999) < M.GS_ANT_RA
+    local nl, ng = 0, 0
+    for i = 1, 3 do
+        if loc_on and inp.loc_ant and inp.loc_ant[i] then nl = nl + 1 end
+        if gs_on and inp.gs_ant and inp.gs_ant[i] then ng = ng + 1 end
+    end
+    s.loc_ant_fail, s.gs_ant_fail = nl, ng
+end
+local function capability_now(s, inp)
+    local worst = math.max(s.loc_ant_fail or 0, s.gs_ant_fail or 0)
+    return math.max(0, math.min(M.capability(inp.cap), 3 - worst))
+end
+
 local function land_status(s, inp)
     local n = M.engaged(s)
     local approach = s.loc_arm or s.gs_arm or s.roll == "LOC" or s.pitch == "GS" or s.pitch == "FLARE"
         or s.letdown or s.roll == "ROLLOUT"
-    if not approach then s.multi_app = false end
+    if not approach then s.multi_app, s.land3_seen, s.land_seen = false, false, false end
     if approach and n >= 2 then s.multi_app = true end
     local ra = inp.ra or 9999
     local land
     local sensors = land_sensors(s, inp)
+    -- (2026-12-16) the autoland capability too: NO LAND 3 is the status
+    -- degraded to fail-passive, the PFD's LAND 2, NO AUTOLAND the same on
+    -- both (ATA22 p.384, p.386); before, the PFD's status left out what the
+    -- sensors do not see (the SRMs, the FCUs; now the antenna switches)
+    antenna_watch(s, inp)
+    local cap = capability_now(s, inp)
     if approach and n >= 2 and ra < M.MULTI_RA then
         local power = inp.power or 3
-        if n >= 3 and sensors >= 3 and power >= 3 and inp.bus_isolated ~= false then
+        if n >= 3 and sensors >= 3 and power >= 3 and inp.bus_isolated ~= false and cap >= 3 then
             land = "LAND3"
-        elseif sensors >= 2 then
+        elseif sensors >= 2 and cap >= 2 then
             land = "LAND2"
         else
             land = "NO_AUTOLAND"
@@ -718,6 +759,10 @@ local function land_status(s, inp)
     end
     s.land = land
     local landing = land == "LAND3" or land == "LAND2"
+    -- (2026-12-16) LAND 3, and LAND 3 or 2, annunciated in this approach
+    -- (until it ends): the EICAS message's level (autoland_alert)
+    if land == "LAND3" then s.land3_seen = true end
+    if landing then s.land_seen = true end
     s.flare_arm = landing and s.pitch == "GS"
     s.rollout_arm = landing and s.roll == "LOC"
     s.rwy_align = landing and s.roll == "LOC"
@@ -878,22 +923,33 @@ end
 
 -- the EICAS message of the autoland capability (step 5b; ATA22 p.373-374,
 -- p.384-386; FCOM p.662, p.677): NO LAND 3 at 2, NO AUTOLAND under 2
--- (`inp.cap`). A caution when it comes with multi-channel engaged (LAND 3
--- or 2 shown: the FCOM's "after LAND 3 or LAND 2 annunciates"), else an
--- advisory, at that level while it stays. Below LAND2_RA ft in the air
+-- (`inp.cap`). A caution when it comes after LAND 3 (NO LAND 3) or LAND 3
+-- or 2 (NO AUTOLAND) annunciated in this approach (FCOM p.677; 2026-12-16:
+-- before, LAND 3 or 2 shown then), else an advisory, at that level while
+-- it stays. Below LAND2_RA ft in the air
 -- with multi-channel engaged it changes only to NO AUTOLAND; the rest waits
 -- for the touchdown (FCOM p.662). Its inhibit on the ground until an
 -- engine start is the alert model's (FCOM p.47). The buses not isolated
--- ISO_WAIT_S s after the request: NO LAND 3 (ELEC-18; ATA22 p.384)
+-- ISO_WAIT_S s after the request: NO LAND 3 (ELEC-18; ATA22 p.384). The
+-- antenna switch failures (2026-12-16) on the channels engaged at the
+-- frame's start
 local function autoland_alert(s, inp)
-    local c = M.capability(inp.cap)
+    antenna_watch(s, inp)
+    local c = capability_now(s, inp)
     if s.iso_t >= M.ISO_WAIT_S then c = math.min(c, 2) end
     local msg = (c < 2 and "NO_AUTOLAND") or (c < 3 and "NO_LAND3") or nil
     local multi = s.land == "LAND3" or s.land == "LAND2"
     local hold = multi and not inp.ground and (inp.ra or 9999) < M.LAND2_RA
     if msg ~= s.alert and (not hold or msg == "NO_AUTOLAND") then
         s.alert = msg
-        s.alert_level = msg and (multi and "caution" or "advisory") or nil
+        -- (2026-12-16) a caution when the fault comes after LAND 3 (NO LAND
+        -- 3) or LAND 3 or 2 (NO AUTOLAND) annunciated in this approach, else
+        -- an advisory (FCOM p.677). Before, LAND 3 or 2 shown then: a fault
+        -- found at the multi-channel engage (the antenna switches' watch)
+        -- was a caution with LAND 2 from the start, and NO LAND 3 back from
+        -- NO AUTOLAND an advisory
+        local after = (msg == "NO_LAND3" and s.land3_seen) or (msg == "NO_AUTOLAND" and s.land_seen)
+        s.alert_level = msg and (after and "caution" or "advisory") or nil
     end
 end
 

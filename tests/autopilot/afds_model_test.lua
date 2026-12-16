@@ -44,7 +44,7 @@ local function inp(o)
         cap = o.cap, loc_rx = o.loc_rx, gs_rx = o.gs_rx, ra_n = o.ra_n, iru_nav = o.iru_nav,
         iru_hdg = o.iru_hdg, adc_sel = o.adc_sel, pitch_att = o.pitch_att, ils_freq = o.ils_freq,
         loc_alive = o.loc_alive, loc_hdg_err = o.loc_hdg_err, gs_kt = o.gs_kt, bus_isolated = o.bus_isolated,
-        fmc_ok = o.fmc_ok, ils_n = o.ils_n, iru_ra_n = o.iru_ra_n}
+        fmc_ok = o.fmc_ok, ils_n = o.ils_n, iru_ra_n = o.iru_ra_n, loc_ant = o.loc_ant, gs_ant = o.gs_ant}
 end
 
 -- engage with both F/Ds OFF: V/S and HDG HOLD (FCOM p.640; ATA22 p.266)
@@ -1058,6 +1058,88 @@ local ao = land3()
 approach(ao, {ra = 150, cap = cap({fcu = 2})})
 approach(ao, {ra = 3, ground = true, cap = cap({fcu = 2})})
 T.equal(ao.alert, "NO_LAND3", "on the ground: the NO LAND 3 that waited comes")
+-- (2026-12-16) the PFD's status on the same capability (ATA22 p.384,
+-- p.386): an SRM failed in LAND 3 above 200 ft, LAND 2 (before, LAND 3 kept
+-- with NO LAND 3 on EICAS); both, NO AUTOLAND
+local ap2 = land3()
+approach(ap2, {cap = cap({srm = 1})})
+T.equal(A.status(ap2), A.STATUS.LAND2, "5b: an SRM failed in LAND 3: LAND 2 on the PFD, with NO LAND 3")
+approach(ap2, {cap = cap({srm = 0})})
+T.equal(A.status(ap2), A.STATUS.NO_AUTOLAND, "both SRMs: NO AUTOLAND on the PFD too")
+-- (2026-12-16) the ILS antenna switches (ATA22 p.214, p.216, p.384): each
+-- relay not switched a failure; the localizer's watched on the ground or
+-- with multi-channel engaged, the glide slope's with multi-channel engaged
+-- below 700 ft; one NO LAND 3, two of a kind NO AUTOLAND
+local ONE, TWO = {true, false, false}, {true, true, false}
+local aa = A.new()
+A.update(aa, inp({cap = cap(), loc_ant = TWO, gs_ant = TWO}))
+T.equal(aa.alert, nil, "antennas: in the air without multi-channel, not watched")
+A.update(aa, inp({ground = true, ra = 0, cap = cap(), loc_ant = ONE}))
+T.check(aa.alert == "NO_LAND3" and aa.alert_level == "advisory",
+    "on the ground, a localizer relay not switched: NO LAND 3, an advisory (p.214)")
+A.update(aa, inp({ground = true, ra = 0, cap = cap(), loc_ant = TWO}))
+T.equal(aa.alert, "NO_AUTOLAND", "two: NO AUTOLAND")
+A.update(aa, inp({ground = true, ra = 0, cap = cap(), gs_ant = TWO}))
+T.equal(aa.alert, nil, "the glide slope's on the ground: not watched (p.216)")
+-- a localizer relay in a multi-channel approach: LAND 2 and the caution
+local ab = land3()
+approach(ab, {cap = cap(), loc_ant = ONE})
+T.check(ab.alert == "NO_LAND3" and ab.alert_level == "caution", "LAND 3, a localizer relay not switched: NO LAND 3, a caution")
+T.equal(A.status(ab), A.STATUS.LAND2, "and LAND 2")
+approach(ab, {cap = cap(), loc_ant = TWO})
+T.check(ab.alert == "NO_AUTOLAND" and ab.alert_level == "caution", "a second: NO AUTOLAND, a caution")
+T.equal(A.status(ab), A.STATUS.NO_AUTOLAND, "and NO AUTOLAND on the PFD")
+approach(ab, {cap = cap()})
+T.check(ab.alert == nil and A.status(ab) == A.STATUS.LAND3, "the relays switched again: none, LAND 3")
+-- the multi-channel engage with a relay already not switched: LAND 2 from
+-- the first frame (no LAND 3 in between)
+local ae = A.new()
+A.update(ae, app_inp())
+A.cmd(ae, "L", app_inp())
+A.app(ae, app_inp())
+local land3_seen = false
+for _ = 1, 55 do
+    approach(ae, {cap = cap(), loc_ant = ONE})
+    if A.status(ae) == A.STATUS.LAND3 then land3_seen = true end
+end
+T.check(A.engaged(ae) == 3 and A.status(ae) == A.STATUS.LAND2 and not land3_seen,
+    "engaged with a localizer relay not switched: LAND 2, never LAND 3")
+-- the message's level (FCOM p.677): NO LAND 3 a caution only after LAND 3
+-- annunciated, NO AUTOLAND after LAND 3 or 2
+T.check(ae.alert == "NO_LAND3" and ae.alert_level == "advisory", "NO LAND 3, an advisory: the fault before LAND 3 annunciated (FCOM p.677)")
+approach(ae, {cap = cap(), loc_ant = TWO})
+T.check(ae.alert == "NO_AUTOLAND" and ae.alert_level == "caution", "a second relay: NO AUTOLAND, a caution (after LAND 2 annunciated)")
+-- a glide slope relay: watched below 700 ft only
+local ac = land3()
+approach(ac, {ra = 900, cap = cap(), gs_ant = ONE})
+T.check(ac.alert == nil and A.status(ac) == A.STATUS.LAND3, "a glide slope relay not switched at 900 ft: not watched, LAND 3")
+approach(ac, {ra = 650, cap = cap(), gs_ant = ONE})
+T.check(ac.alert == "NO_LAND3" and ac.alert_level == "caution", "at 650 ft: NO LAND 3, a caution")
+T.equal(A.status(ac), A.STATUS.LAND2, "and LAND 2")
+approach(ac, {ra = 640, cap = cap(), gs_ant = TWO})
+T.check(ac.alert == "NO_AUTOLAND" and ac.alert_level == "caution" and A.status(ac) == A.STATUS.NO_AUTOLAND,
+    "two: NO AUTOLAND, a caution")
+approach(ac, {ra = 630, cap = cap(), gs_ant = ONE})
+T.check(ac.alert == "NO_LAND3" and ac.alert_level == "caution" and A.status(ac) == A.STATUS.LAND2,
+    "one switched again: NO LAND 3 a caution (its fault came after LAND 3; before, an advisory), LAND 2")
+-- the approach over (TO/GA): the level starts again
+A.toga(ac, app_inp({ra = 630}))
+approach(ac, {ra = 700, cap = cap()})
+T.check(ac.alert == nil and ac.pitch == "GA", "TO/GA, the relays switched: none")
+approach(ac, {ra = 800, cap = cap({ra = 2})})
+T.check(ac.alert == "NO_LAND3" and ac.alert_level == "advisory", "after TO/GA, a radio altimeter failed: NO LAND 3, an advisory (the approach over)")
+-- below 200 ft: LAND 3 kept and NO LAND 3 after the touchdown; two NO
+-- AUTOLAND at once
+local ad = land3()
+approach(ad, {ra = 150, cap = cap(), gs_ant = ONE})
+T.check(ad.alert == nil and A.status(ad) == A.STATUS.LAND3, "at 150 ft a glide slope relay: LAND 3 kept, NO LAND 3 waits")
+approach(ad, {ra = 150, cap = cap(), gs_ant = TWO})
+T.check(ad.alert == "NO_AUTOLAND" and A.status(ad) == A.STATUS.NO_AUTOLAND, "two: NO AUTOLAND comes, on the PFD too")
+-- one of each kind: NO LAND 3 (two kinds, as the IRUs' and radio
+-- altimeters': estimate)
+local af = land3()
+approach(af, {ra = 650, cap = cap(), loc_ant = ONE, gs_ant = {false, true, false}})
+T.check(af.alert == "NO_LAND3" and A.status(af) == A.STATUS.LAND2, "a localizer's and a glide slope's: one of each kind, NO LAND 3, LAND 2")
 
 -- 5c: the mode failures and the AUTOPILOT caution (ATA22 p.254, p.382;
 -- FCOM p.660). A single channel in LOC and G/S: the second localizer

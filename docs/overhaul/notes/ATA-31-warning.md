@@ -593,7 +593,7 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - RADIO ALT LEFT・CENTER・RIGHT（163–165。LH_MAN p.57 の fault code index：LEFT 34 33 02 00、CENTER 34 33 01 00 とも STATUS。RIGHT は名前を 2 つから：推定）。条件は電波高度計の故障か電源なし（関連する CMCS メッセージは送受信機の故障と bus 出力なし：p.61・p.80。電源なしを含めたのは推定）。電波高度計のグルー（`B747.34.xt.ra.lua`）が書く。
     - LH_MAN p.61 の EXISTING FAULTS の例では RADIO ALT LEFT の FDE の種類が「ADVISORY」と出ていて、p.57 の index（STATUS）と食い違う。FIM の index を採った。
   - NO LAND 3・NO AUTOLAND の STATUS（166・167。ATA22 p.216：G/S アンテナ切替の監視は multi-channel engaged で 700 ft RA 未満のとき動き、切替の故障 1 つで NO LAND 3 status、2 つ以上で NO AUTOLAND status。LH_MAN p.53 の例に NO LAND 3 の STATUS、22 10 82 00）。切替の故障は、航法の ILS アンテナのモデルの EIU の STATUS G/S ANTENNA L・C・R（148–150）を FCC の見るものと同じとした（推定）。監視の動いている間だけ出す（どれだけ残るかは資料に無い：推定）。オートパイロットのグルーが書く。
-    - 気付いたこと（担当外）：ATA22 p.214 の LOC アンテナ切替の故障（地上か multi-channel で監視、1 つで NO LAND 3、2 つ以上で NO AUTOLAND の annunciation）と p.216 の G/S の分は、オートランドの能力（`B747.70.afds_model.lua` の `capability`、ATA22 p.384 の数え方）に入っていない。
+    - 気付いたこと（担当外）：ATA22 p.214 の LOC アンテナ切替の故障（地上か multi-channel で監視、1 つで NO LAND 3、2 つ以上で NO AUTOLAND の annunciation）と p.216 の G/S の分は、オートランドの能力（`B747.70.afds_model.lua` の `capability`、ATA22 p.384 の数え方）に入っていない。→ 2026-12-16 に入れた（PFD の LAND 2・NO AUTOLAND と >NO LAND 3・>NO AUTOLAND：notes/ATA-22.md §78）。
   - ENG 1–4 REVERSER（168–171。PW_PPM p.614：食い違いが 15 秒続くと ENG REVERSER の status）。枠だけ用意した。立てるのはエンジンの担当（N19-ENG-19）。
   - 作らなかったもの：GROUND PROX SYS・>TCAS SYS・>WNSHR ALERT SY などの STATUS（名前は古い CMC の資料にだけあり、条件が無い）。
 - N19-WARN-06：STATUS BRAKE SOURCE は作らない。名前は EICAS_WS p.7 にだけあり、条件はどの資料にも無い（ATA29_32 p.386・p.390・p.392 と FCOM p.1504 は BRAKE SOURCE の灯と caution だけ。p.392 は brake source の低圧が BSCU の BITE にも入るとだけ書く）。推定が多すぎるので作らない。

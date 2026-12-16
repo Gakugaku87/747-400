@@ -1033,6 +1033,31 @@ frames()
 T.check(rt:get(ST, 166) == 0 and rt:get(ST, 167) == 0, "WARN-05: the switches back: neither")
 rt:set(RA, 1400)
 frames()
+-- (2026-12-16) the autoland capability with the ILS antenna switches (the
+-- navigation module's relays not where they are told: ATA22 p.214, p.216,
+-- p.384): a localizer relay with multi-channel engaged, LAND 2 and the
+-- caution NO LAND 3; a glide slope relay only below 700 ft
+local LOC_ANT, GS_ANT = "laminar/B747/ils/ant/loc_disagree", "laminar/B747/ils/ant/gs_disagree"
+rt:set(LOC_ANT, 2, 1)
+frames()
+T.check(rt:get(STATUS_P) == 3 and rt:get(CAUTION, 50) == 1, "antennas: the localizer relay R not switched: LAND 2, NO LAND 3 [50]")
+rt:set(LOC_ANT, 2, 0)
+frames()
+T.check(rt:get(STATUS_P) == 4 and rt:get(CAUTION, 50) == 0, "switched again: LAND 3, no NO LAND 3")
+rt:set(GS_ANT, 0, 1)
+frames()
+T.check(rt:get(STATUS_P) == 4 and rt:get(CAUTION, 50) == 0, "a glide slope relay at 1,400 ft: not watched, LAND 3")
+rt:set(RA, 650)
+frames()
+T.check(rt:get(STATUS_P) == 3 and rt:get(CAUTION, 50) == 1, "at 650 ft: LAND 2, NO LAND 3 [50]")
+rt:set(GS_ANT, 1, 1)
+frames()
+T.check(rt:get(STATUS_P) == 5 and rt:get(CAUTION, 49) == 1, "two glide slope relays: NO AUTOLAND, the caution [49]")
+rt:set(GS_ANT, 0, 0)
+rt:set(GS_ANT, 1, 0)
+rt:set(RA, 1400)
+frames()
+T.check(rt:get(STATUS_P) == 4 and rt:get(CAUTION, 50) == 0 and rt:get(CAUTION, 49) == 0, "switched again: LAND 3, neither")
 -- 4d: runway align with LAND 3 in LOC (FCOM p.670): the wings held level
 -- with the rudder, LOC asking for a right bank (the track 2 degrees left of
 -- the course, as a left engine out yaws it) asking for right rudder; none

@@ -936,7 +936,7 @@ GAP ID の接頭辞：`AFDS`。2026-10-23 作成。コードは `overhaul` ブ�
 - 試験：
   - 回帰（LuaJIT）：AFDS のモデル +16（能力の数え方、巡航の advisory、LAND 3 の後の caution と LAND 2、200 ft の下は NO AUTOLAND だけ、接地の後に NO LAND 3）、グルー +3（LAND 3 で電波高度計を 1 台失うと caution [50]、戻すと消える）、警報のモデル +5（570 の siren：master reset で止まらず表示とともに止まる、地上のエンジン始動前に隠す）、SRM のモデル +2（SRM の有効はトリムのスイッチでは落ちない）。全 121 本。
   - X-Plane（カスタム acf、X-Plane を起動し直した後の 4・5 回目の読み込み）：新設の `s119_afds_autoland_eicas` 15/15：巡航で電波高度計 R の故障で >NO LAND 3 の advisory（EICAS で字下げした琥珀）、C も故障で >NO AUTOLAND の advisory（>SNGL SOURCE RA も出る）、戻すと消える、FCU L と X-Plane の NAV 2 の故障でも >NO LAND 3。`s113_afds_multi`（確認を足した）：LAND 3 の進入で電波高度計 R の故障で LAND 2 と >NO LAND 3 の caution（EICAS の一番上）、advisory は出ない、戻すと消える。Lua の誤りなし。
-- 作っていないもの（推定・後回し）：ILS 受信機と FCU の電源、tune・test の inhibit に応じない受信機（段 5d）、bus の分離（ELEC-18）、LOC・G/S アンテナの切り替えの故障、autoland に関係しない FCC の故障の NO LAND 3（地上で A/P を外しているとき：p.384）、MCP の wrap-around の試験。
+- 作っていないもの（推定・後回し）：ILS 受信機と FCU の電源、tune・test の inhibit に応じない受信機（段 5d）、bus の分離（ELEC-18）、LOC・G/S アンテナの切り替えの故障（→ 2026-12-16 に §78 で作った）、autoland に関係しない FCC の故障の NO LAND 3（地上で A/P を外しているとき：p.384）、MCP の wrap-around の試験。
 
 ## 36. 段 5c の実装（2026-10-30：モード故障と AUTOPILOT caution、F/D のバー）
 
@@ -1792,3 +1792,31 @@ GAP ID の接頭辞：`AFDS`。2026-10-23 作成。コードは `overhaul` ブ�
 - 直したこと：engines モジュールが毎フレーム（`after_physics` の初め）故障を読んで手元に持ち、コマンドはその値を見る。ほかの新しい故障の dataref 23 本は、作るプラグインと読むプラグインが同じ。
 - 試験：`tests/autopilot/afds_fail_test.lua` の engines の部分を、故障の dataref をほかのプラグインのものとして読む模擬（`tests/lib/xtlua.lua` の `lagged`）で回し、故障を入れてから 3 フレームの後に押す。直す前のモジュールでは、s485 と同じく押した数が増えて落ちる。
 - X-Plane：直した後の s485（2026-12-04 12:18）は 11 件すべて合格（故障の間は TO/GA を 2 回押しても数えず ALT のまま、直すと G/A）。
+
+## 78. オートランドの能力に、ILS のアンテナの切替の故障を数える（2026-12-16）
+
+- きっかけ：§35 の「作っていないもの」と、N19-WARN-05 の「気付いたこと」（notes/ATA-31-warning.md §20）。12-04 の `s483` では、G/S のアンテナの relay を 2 つ固着させて 700 ft の下に入ると、STATUS の NO AUTOLAND と caution の ILS ANTENNA は出た。しかし PFD は LAND 3 のままで、>NO AUTOLAND も出なかった。
+- 資料：
+  - ATA22 p.214（22-10 p.40）：FCC は LOC のアンテナの切替を監視する。監視は地上か multi-channel engaged のときに動く。故障 1 つで NO LAND 3、2 つ以上で NO AUTOLAND の annunciation。
+  - ATA22 p.216（22-10 p.42）：G/S のアンテナの切替は、relay からの discrete で監視する。監視は multi-channel engaged で電波高度 700 ft 未満のときに動く。1 つで NO LAND 3 の status、2 つ以上で NO AUTOLAND の status。
+  - ATA22 p.384：NO LAND 3 の原因に「LOC か G/S のアンテナの切替の故障 1 つ」がある。同じ種類の故障が 2 つで NO AUTOLAND。
+  - ATA22 p.386：fail-passive に落ちると、PFD は LAND 2（EICAS の NO LAND 3 と同じ状態）。
+  - FCOM p.677（4.30.1）：>NO LAND 3 は、LAND 3 の表示の後の故障なら caution、前なら advisory。>NO AUTOLAND は、LAND 3 か LAND 2 の表示の後なら caution、前なら advisory。
+- 作ったこと：
+  - nav モジュール（xtlua）は、ILS のアンテナの模型（`B747.34.ils_ant_model.lua`）の EIU の比較（relay が指令の位置に無い）を、新しい dataref `laminar/B747/ils/ant/loc_disagree[3]`・`gs_disagree[3]` に書く。dataref を作るのは xtlua の init、読むのは xtlua_keysystems の autopilot。毎フレーム読むので、ほかのプラグインの dataref の遅れは 1 フレームで済む。FCC の監視が EIU と同じ relay の位置と指令を見るのは推定（p.216 は relay の discrete を見るとだけ書く）。
+  - AFDS の模型（`B747.70.afds_model.lua`）の `antenna_watch` で数える。LOC は地上か multi-channel engaged のとき、G/S は multi-channel engaged で電波高度 700 ft（`M.GS_ANT_RA`）未満のときだけ数える。LOC と G/S は別の種類として数える（p.384 の書き方から：推定）。能力は、今までの数え（`M.capability`）と「3 − 多い方の数」の小さい方。
+  - PFD の LAND 3・LAND 2（`land_status`）も、同じ能力で決める。前の PFD は、ILS・IRU・電波高度のセンサーと、電源と bus の分離だけを見ていた。そのため SRM・FCU の故障では、EICAS に >NO LAND 3 が出ても PFD は LAND 3 のままだった。今は SRM・FCU・アンテナの故障でも、PFD が LAND 2・NO AUTOLAND になる（p.386）。
+  - 注意の段階：この進入で、もう LAND 3 が出ていれば NO LAND 3 は caution、LAND 3 か LAND 2 が出ていれば NO AUTOLAND は caution、まだなら advisory（FCOM p.677）。進入が終わる（APP が外れる、TO/GA）と、出た記録を消す。
+    - 前は「そのとき LAND 3・2 を出しているか」で決めていた。そのため、multi-channel の engage で見つかる故障（アンテナの監視）は、LAND 2 と同時に caution になった。NO AUTOLAND から NO LAND 3 に戻ると、advisory になった。
+    - ATA22 p.373、p.386 は「multi-channel engaged で能力が落ちたら level B」と書く。注意の段階は乗員から見える挙動なので、FCOM を取った。
+  - STATUS の NO LAND 3 [166]・NO AUTOLAND [167]（N19-WARN-05）は、今までどおり G/S の監視だけから出す。p.216（G/S）は「status」、p.214（LOC）は「annunciation」と書き分けている。LOC の故障で STATUS を出さないのは推定。
+- 試験：
+  - `afds_model_test` 424 件（+24）：SRM・アンテナの故障での PFD、地上の LOC、multi-channel の engage の前からの故障、700 ft、200 ft の下、注意の段階、TO/GA の後。前の模型では 17 件落ちる。
+  - `afds_glue_test` 306 件（+6）、`ils_ant_module_test` 26 件（+5）。
+  - `s483` に、PFD と caution・advisory の確認を足した。
+  - 新しい `s524_ils_loc_antenna_autoland` を作った：空中で LOC の relay R を固着させてから APP。multi-channel で LAND 2 と >NO LAND 3 の advisory、直すと LAND 3。
+- X-Plane（2026-12-16 19:09〜、カスタム acf・P&W）：
+  - 新しい `s524` 19/0（約 270 t）。APP で STATUS LOC ANTENNA R が出る。multi-channel でない空中では、>NO LAND 3 は出ない。C・R の engage（電波高度 1,385 ft）で PFD は LAND 2、>NO LAND 3 は advisory（[248]）、FLARE の arm は残る。relay R を直すと LAND 3 に戻り、>NO LAND 3 は消える。PFD の写真で「LAND 2」、上の EICAS の写真で 1 字下げの >NO LAND 3 を見た。
+  - `s483` 34/0（12-04 は 25 件）。700 ft の上は LAND 3。690 ft で PFD が NO AUTOLAND、>NO AUTOLAND の caution（12-04 は出なかった）。relay C を直すと、PFD は LAND 2、>NO LAND 3 は caution（残る故障は LAND 3 の後）。
+  - `s113` 32/0（LAND 3、電波高度計の故障で LAND 2 と >NO LAND 3 の caution、直すと LAND 3）、`s248` 15/0（ILS のアンテナの STATUS と caution の ILS ANTENNA：nav モジュールに足した書き込みの回帰）。
+  - Lua のエラーは無い。s113 は 1 回目に空きのコミットが足りず（3.6 GB）断られたので、X-Plane を再起動して回した。

@@ -46,6 +46,13 @@ T.equal(get(STATUS, 148), 1, "gear down: STATUS G/S ANTENNA L")
 T.equal(get(STATUS, 149), 1, "gear down: STATUS G/S ANTENNA C")
 T.equal(get(STATUS, 150), 0, "gear down: not R")
 T.equal(get(CAUTION, 47), 1, "two G/S relays: ILS ANTENNA")
+-- (2026-12-16) the same relays out for the FCCs' antenna switch monitors
+-- (the AFDS: ATA22 p.214, p.216)
+local ANT = "laminar/B747/ils/ant/"
+T.check(get(ANT .. "gs_disagree", 0) == 1 and get(ANT .. "gs_disagree", 1) == 1 and get(ANT .. "gs_disagree", 2) == 0,
+    "for the FCCs: the G/S relays L and C not switched, R switched")
+T.check(get(ANT .. "loc_disagree", 0) == 0 and get(ANT .. "loc_disagree", 1) == 0 and get(ANT .. "loc_disagree", 2) == 1,
+    "for the FCCs: the localizer relay R not switched")
 for n = 0, 2 do
     rt:set(FAIL .. "gs_antenna", n, 0)
     rt:set(FAIL .. "loc_antenna", n, 0)
@@ -53,5 +60,8 @@ end
 frames(0.2)
 for i = 148, 153 do T.equal(get(STATUS, i), 0, "repaired: no STATUS " .. i) end
 T.equal(get(CAUTION, 47), 0, "repaired: no ILS ANTENNA")
+for n = 0, 2 do
+    T.check(get(ANT .. "gs_disagree", n) == 0 and get(ANT .. "loc_disagree", n) == 0, "repaired: none for the FCCs " .. n)
+end
 
 T.done()

@@ -223,6 +223,12 @@ B747DR_wxr_nd_msg               = deferred_dataref("laminar/B747/wxr/nd_msg", "a
 -- VOR/LOC relay, the G/S relay
 B747DR_ils_fail_loc_antenna     = deferred_dataref("laminar/B747/ils/fail/loc_antenna", "array[3]")
 B747DR_ils_fail_gs_antenna      = deferred_dataref("laminar/B747/ils/fail/gs_antenna", "array[3]")
+-- (2026-12-16) the ILS receivers L, C, R's antenna relays not where they are
+-- told (1; the EIUs' comparison of B747.34.ils_ant_model.lua), for the FCCs'
+-- antenna switch monitors (the AFDS: ATA22 p.214, p.216): the VOR/LOC relay,
+-- the G/S relay
+B747DR_ils_ant_loc_disagree     = deferred_dataref("laminar/B747/ils/ant/loc_disagree", "array[3]")
+B747DR_ils_ant_gs_disagree      = deferred_dataref("laminar/B747/ils/ant/gs_disagree", "array[3]")
 -- (2026-12-15) the ILS receivers' signal in space, per X-Plane receiver
 -- (NAV 1: L and C, NAV 2: R; B747.34.xt.ils.lua describes them: notes/
 -- ATA-34.md §26): no localizer here, the needle full scale (-1, 1), no glide
