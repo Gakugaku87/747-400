@@ -7,7 +7,8 @@
 -- (FCOM p.1430; FMSPG p.39), >FMC MESSAGE for the alerts (FCOM p.1429), an
 -- event's flag cleared once posted, the CDU's power (no keys, MENU when it
 -- comes: FMSPG p.53), NEXT on the last page to the first (FMSPG p.42), the
--- custom pages at once (CDU-23).
+-- custom pages at once (CDU-23), a page's Lua error (CDU-09: raised under
+-- the tests, in X-Plane the page blank and the error to the error file).
 local T = dofile("tests/lib/check.lua")("cdu_framework")
 local xtlua = dofile("tests/lib/xtlua.lua")
 
@@ -206,5 +207,41 @@ rt:set("laminar/B747/electrical/display_has_power", 8, 6)
 frames(0.2)
 T.equal(pad("L"), "", "no keys without power")
 T.check(line("L", 1):find("MENU"), "the MENU page when power comes: " .. line("L", 1))
+
+-- (2026-12-16) a page's Lua error: under the tests raised; in X-Plane the
+-- page blank, the other CDU and the keys on (CDU-09), the error once a page
+-- to Output/B747_xtlua_errors.txt with its traceback, like a key's (before,
+-- print, which reaches no log in XTLua)
+key("R", "func_key/index")       -- in the air: APPROACH REF, an FMC page
+T.check(line("R", 1):find("APPROACH REF"), "the right CDU on APPROACH REF: " .. line("R", 1))
+local appr = fms.ns.fmsPages["APPROACH"]
+local realGetPage = appr.getPage
+appr.getPage = function() error("the test's page error") end
+local ok, err = pcall(frames, 0.1)
+T.check(not ok and tostring(err):find("the test's page error", 1, true), "under the tests a page's error raised: " .. tostring(err):sub(1, 80))
+local realOpen = io.open
+local logged = {}
+io.open = function(path, mode)
+    if path == "Output/B747_xtlua_errors.txt" then
+        T.equal(mode, "a", "the error file appended to")
+        return {write = function(_, ...) logged[#logged + 1] = table.concat({...}) end, close = function() end}
+    end
+    return realOpen(path, mode)
+end
+B747_TEST_STRICT = false
+frames(1)
+B747_TEST_STRICT = true
+io.open = realOpen
+T.equal(#logged, 1, "in X-Plane the error logged once (30 frames drawn)")
+local entry = logged[1] or ""
+T.check(entry:find("CDU page APPROACH 1: ", 1, true) and entry:find("the test's page error", 1, true) and entry:find("stack traceback", 1, true),
+    "the page, its number, the error and the traceback: " .. entry:sub(1, 120))
+T.equal(line("R", 1):gsub("%s+$", ""), "", "the right CDU's page blank")
+T.check(line("L", 1):find("MENU"), "the left CDU draws on: " .. line("L", 1))
+appr.getPage = realGetPage
+frames(0.2)
+T.check(line("R", 1):find("APPROACH REF"), "APPROACH REF again once its error is gone: " .. line("R", 1))
+key("R", "func_key/legs")
+T.check(line("R", 1):find("LEGS"), "the right CDU's keys on: LEGS " .. line("R", 1))
 
 T.done()

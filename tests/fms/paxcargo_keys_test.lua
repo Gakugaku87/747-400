@@ -15,7 +15,11 @@ for _, cdu in ipairs({"cdu1", "cdu2"}) do
 end
 local rt = xtlua.new{types = types}
 rt:load("plugins/xtlua_keysystems/scripts/B747.68.xt.fms/B747.68.xt.fms.lua")
-rt:set("laminar/B747/simconfig", '{"SIM":{"weight_display_units":"KGS","kgs_to_lbs":2.20462,"std_pax_weight":120.0},"PLANE":{"thrust_ref":"EPR","engines":"PW4056"}}')
+-- (2026-12-16) with the SIM fields SIM CONFIG's page 1 shows (the simconfig
+-- module's defaults, which X-Plane's FMC always has: a page's Lua error is
+-- raised under the tests)
+local SIM_FIELDS = '"irs_align_time":600,"baro_indicator":"IN","baro_sync":"NO","capt_inbd":"NORM","capt_lwr":"NORM","fo_inbd":"NORM","fo_lwr":"NORM"'
+rt:set("laminar/B747/simconfig", '{"SIM":{"weight_display_units":"KGS","kgs_to_lbs":2.20462,"std_pax_weight":120.0,' .. SIM_FIELDS .. '},"PLANE":{"thrust_ref":"EPR","engines":"PW4056"}}')
 rt:set("laminar/B747/newsimconfig", 1)
 rt:set("sim/operation/prefs/startup_running", 1)
 for i = 6, 8 do rt:set("laminar/B747/electrical/display_has_power", i, 6) end
@@ -85,14 +89,13 @@ T.check(line(1):find("PAX"), "the FMC still draws its pages")
 -- saved before made the payload entry (R5) loop for ever on 0 / 0
 local function std_kg() return tonumber(rt:get("laminar/B747/simconfig"):match('"std_pax_weight":"?%s*([%d.]+)')) end
 local function sim_config(kg)
-    rt:set("laminar/B747/simconfig", '{"SIM":{"weight_display_units":"KGS","kgs_to_lbs":2.20462,"std_pax_weight":' .. kg .. '},"PLANE":{"thrust_ref":"EPR","engines":"PW4056"}}')
+    rt:set("laminar/B747/simconfig", '{"SIM":{"weight_display_units":"KGS","kgs_to_lbs":2.20462,"std_pax_weight":' .. kg .. ',' .. SIM_FIELDS .. '},"PLANE":{"thrust_ref":"EPR","engines":"PW4056"}}')
     rt:set("laminar/B747/newsimconfig", 1)
     frames(0.2)
     rt:set("laminar/B747/newsimconfig", 0)
 end
 key("func_key/fix")      -- MENU
-key("ls_key/R6")         -- SIM CONFIG (drawn blank here: this test's SIM CONFIG
-                         -- lacks the fields the page shows; its keys work)
+key("ls_key/R6")         -- SIM CONFIG
 for _, w in ipairs({"0", "30", "300"}) do
     type_in(w)
     key("ls_key/R1")

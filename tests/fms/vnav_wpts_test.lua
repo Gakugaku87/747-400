@@ -194,8 +194,11 @@ T.check(line(5):sub(-#errL - 1) == errL .. " " and small(5) == string.format("%2
 -- s186 at the T/D): the DES page's AT the next constraint ahead
 local realPreds = fms.ns.B747_fms_preds
 local now = realPreds()
+-- (with the destination's ETA and fuel, which the real predictions always
+-- have: the CRZ page on the way shows them, and a page's Lua error is raised
+-- under the tests, 2026-12-16)
 fms.ns.B747_fms_preds = function()
-    return {pts = now.pts, tc = nil, td = nil, ed = now.ed, ed_i = now.ed_i}
+    return {pts = now.pts, tc = nil, td = nil, ed = now.ed, ed_i = now.ed_i, dest = now.dest}
 end
 key("func_key/next_pg")
 key("func_key/next_pg")

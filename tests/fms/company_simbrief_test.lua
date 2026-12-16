@@ -29,7 +29,11 @@ for _, cdu in ipairs({"cdu1", "cdu2"}) do
 end
 local rt = xtlua.new{types = types}
 local fms = rt:load("plugins/xtlua_keysystems/scripts/B747.68.xt.fms/B747.68.xt.fms.lua")
-rt:set("laminar/B747/simconfig", '{"SIM":{"weight_display_units":"KGS","kgs_to_lbs":2.20462},'
+-- (2026-12-16) SIM CONFIG's page 1 shows the SIM fields: the simconfig
+-- module's defaults, which X-Plane's FMC always has (a page's Lua error is
+-- raised under the tests)
+rt:set("laminar/B747/simconfig", '{"SIM":{"weight_display_units":"KGS","kgs_to_lbs":2.20462,"irs_align_time":600,"std_pax_weight":120.0,'
+    .. '"baro_indicator":"IN","baro_sync":"NO","capt_inbd":"NORM","capt_lwr":"NORM","fo_inbd":"NORM","fo_lwr":"NORM"},'
     .. '"PLANE":{"thrust_ref":"EPR","engines":"PW4056","model":"747-400"},'
     .. '"FMC":{"INIT":{"active":"","op_program":"TEST","drag_ff":"+0.0/-0.0"}}}')
 rt:set("laminar/B747/newsimconfig", 1)
