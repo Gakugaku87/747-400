@@ -550,8 +550,11 @@ function ecc_spd()
 		for i = 0, 3 do
 			eec_control[i] = false
 			-- (2026-11-25) the core's speed: the RB211's N3 (X-Plane's N2; its
-			-- shown N2 is the IP's, B747.42.xt.EEC.RR.lua)
-			local core = B747DR_engineType == 2 and B747DR_display_N3[i] or B747DR_display_N2[i]
+			-- shown N2 is the IP's, B747.42.xt.EEC.RR.lua). (2026-12-16) P&W
+			-- and GE on X-Plane's N2 too, the scale of the start's numbers
+			-- (B747.40.engine_start_model.lua): the P&W's shown N2 is its
+			-- formula once started, 64 % at a ground idle (B747.42.xt.EEC.PW.lua)
+			local core = B747DR_engineType == 2 and B747DR_display_N3[i] or simDR_N2[i]
 			if core<60 and simDR_onGround == 1 then
 				eccPid[i].kp=0.06
 				eccPid[i].ki=0

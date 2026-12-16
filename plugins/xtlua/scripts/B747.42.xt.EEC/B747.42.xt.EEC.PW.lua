@@ -179,17 +179,33 @@ function engine_idle_control_PW(altitude_ft_in)
   --103.1 % at the takeoff, 119 % at the N1 red line, over the N2 red line
   --(red N2 and the EEC's 104 % limit on a cold day's takeoff)
   local N2_A, N2_B, N2_C = 51.57, 0.3996, 0.000759
+  --(2026-12-16, GAP_ANALYSIS.md N19-ENG-07's N2) the formula once the start
+  --is over. X-Plane's N2 runs 3 to 7 % above it from the ground idle to the
+  --cruise (the ground idle 69.7 %, the formula 64.3 % at the shown N1 30.2 %;
+  --the PW4056's IDLE N2 63.0-63.6 %: PW_PPM p.7, p.500) and 2 % under it at
+  --the takeoff's power (the kit's records, 2026-11-23 to 12-16); before,
+  --the display took the larger of the two, X-Plane's N2 everywhere but at
+  --the takeoff's power. Now X-Plane's N2 up to N2_XP_TO (the start: the
+  --starter's cutout at 50 %, FCOM p.862), the formula from N2_FORMULA_FROM
+  --(over the start's idle, 55 %, and X-Plane's starter limit, 60 %:
+  --B747.40.engine_start_model.lua), the two blended between (estimate). A
+  --flight that starts with the engines running shows the formula at once
+  --(before, from 0 with the 10 s lag, the bleed air short meanwhile: the
+  --GE's since 2026-11-04)
+  local N2_XP_TO, N2_FORMULA_FROM = 50, 60
   function N2_display_PW(engine_N1_in, engine_in)
     local N2_display = 0.0
-    N2_display = N2_A + N2_B * engine_N1_in + N2_C * engine_N1_in^2
-  
+    local formula = N2_A + N2_B * engine_N1_in + N2_C * engine_N1_in^2
+    local xp = simDR_N2[engine_in]
+
     if last_N2[engine_in] == nil then last_N2[engine_in] = 0.0 end
-    if (simDR_engine_running[engine_in] == 0 or simDR_N2[engine_in]<35) then
-      N2_display = B747_animate_value(last_N2[engine_in],simDR_N2[engine_in],0,115,0.1) 
-    elseif N2_display < simDR_N2[engine_in] then --and N2_display < 30.0 then
-      N2_display = B747_animate_value(last_N2[engine_in],simDR_N2[engine_in],0,115,0.1)
+    if (simDR_engine_running[engine_in] == 0 or xp < 35) then
+      N2_display = B747_animate_value(last_N2[engine_in], xp, 0, 115, 0.1)
     else
-      N2_display = B747_animate_value(last_N2[engine_in],N2_display,0,115,10)
+      local w = math.min(math.max((xp - N2_XP_TO) / (N2_FORMULA_FROM - N2_XP_TO), 0), 1)
+      local target = (1 - w) * math.min(formula, xp) + w * formula
+      if last_N2[engine_in] < 1 and xp >= N2_FORMULA_FROM then last_N2[engine_in] = target end
+      N2_display = B747_animate_value(last_N2[engine_in], target, 0, 115, 10)
     end
 
     if B747DR_log_level >= 1 then
