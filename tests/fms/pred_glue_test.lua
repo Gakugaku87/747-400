@@ -100,6 +100,36 @@ for i, l in ipairs(legs) do
 end
 T.equal(s.ed, rwy, "the E/D: the approach's runway leg (" .. tostring(rwy) .. ")")
 T.near(s.legs[rwy].con.a, (legs[rwy].fix.elev or 0) + 50, 1e-6, "its altitude 50 ft above the threshold")
+-- (2026-12-16) FCOM p.1253 (11.31.19): altitude constraints must be below
+-- the cruise altitude to be valid: those at or above it none in the paths'
+-- legs; a window with its upper bound alone at or above it its lower bound
+-- (an AT OR ABOVE: estimate). Before, every constraint whatever the
+-- cruise altitude
+do
+    local function find(proc, kind)
+        for i, l in ipairs(s.legs) do
+            if legs[i].proc == proc and l.con and l.con.kind == kind then return i end
+        end
+    end
+    local clb, win, below = find("SID", "A"), find("STAR", "W"), find("STAR", "B")
+    for i, l in ipairs(s.legs) do
+        if legs[i].proc == "SID" and l.con and l.con.kind == "A" and l.con.a > s.legs[clb].con.a then clb = i end
+    end
+    local hi, wa, wb, ba = s.legs[clb].con.a, s.legs[win].con.a, s.legs[win].con.b, s.legs[below].con.a
+    T.check(hi < wa and wb < hi and ba < wb, "the route's SID AT OR ABOVE " .. hi .. ", STAR window " .. wa .. "/" .. wb
+        .. ", AT OR BELOW " .. ba)
+    local s2 = fms.ns.B747_fms_pred_input(hi)
+    T.equal(s2.legs[clb].con, nil, "cruise altitude at the SID's AT OR ABOVE " .. hi .. ": no constraint there")
+    T.check(s2.legs[win].con and s2.legs[win].con.kind == "A" and s2.legs[win].con.a == wb,
+        "the window's upper bound above it: an AT OR ABOVE at its lower bound " .. wb)
+    T.check(s2.legs[below].con and s2.legs[below].con.kind == "B" and s2.legs[below].con.a == ba,
+        "the AT OR BELOW " .. ba .. " under it kept")
+    s2 = fms.ns.B747_fms_pred_input(wb)
+    T.equal(s2.legs[win].con, nil, "cruise altitude at the window's lower bound: no constraint there")
+    s2 = fms.ns.B747_fms_pred_input(ba)
+    T.equal(s2.legs[below].con, nil, "cruise altitude at the AT OR BELOW " .. ba .. ": none there")
+    T.check(s2.legs[rwy].con ~= nil and s2.ed == rwy, "the E/D kept")
+end
 -- (2026-11-08, step 9i's review, finding 3) the climb's legs: the SID's,
 -- then in the climb the enroute legs (no procedure) on to the predictions'
 -- T/C, here (no predictions yet) within half the route, never past the
@@ -397,6 +427,32 @@ enter("350", "R1")
 frames(11)
 T.check(fms.ns.B747_fms_preds() ~= nil, "FL350: the predictions")
 local st, RM = fms.ns.B747_fmc_route, fms.ns.B747_route_model
+-- (2026-12-16) an AT OR BELOW at the cruise altitude at the STAR's first
+-- point (DELTA), before the idle path's T/D (one entered under a higher
+-- CRZ ALT, which a cruise altitude entry leaves here: FMSPG p.131's
+-- deletion not built): not valid (FCOM p.1253 (11.31.19)), the T/D where
+-- it was. Before, it anchored the descent's path at DELTA, its T/D there
+-- (offline: 142.4 NM to 129.0 NM)
+do
+    local p0 = fms.ns.B747_fms_preds()
+    local k
+    for i, l in ipairs(st.rte.legs) do
+        if l.proc == "STAR" and l.fix then k = i break end
+    end
+    local l = st.rte.legs[k]
+    T.check(p0.td ~= nil and p0.pts[k].x < p0.td - 5,
+        string.format("%s at %.1f NM before the T/D at %.1f NM", l.fix.ident, p0.pts[k].x, p0.td or -1))
+    local alt0, kind0 = l.alt, l.akind
+    l.alt, l.akind = 35000, "B"
+    st.edits = st.edits + 1
+    frames(11)
+    local p1 = fms.ns.B747_fms_preds()
+    T.near(p1.td, p0.td, 0.1, l.fix.ident .. " AT OR BELOW FL350 (the cruise altitude): the T/D where it was")
+    l.alt, l.akind = alt0, kind0
+    st.edits = st.edits + 1
+    frames(11)
+    T.near(fms.ns.B747_fms_preds().td, p0.td, 0.1, "the constraint taken away: the same")
+end
 local d0 = fms.ns.B747_fms_vnav_dist()
 T.check(d0 ~= nil, "a distance to go to the E/D: " .. tostring(d0))
 local n1, f1, f2, n2 = nil, nil, nil, nil
