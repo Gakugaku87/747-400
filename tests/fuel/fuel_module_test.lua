@@ -120,6 +120,11 @@ T.equal(rt:get("laminar/B747/fuel/gen_XFmfld_status"), 1, "running: the crossfee
 for n = 0, 3 do
     T.equal(rt:get("laminar/B747/fuel/synoptic/xf_flow", n), 1, "running: the flow through crossfeed " .. (n + 1) .. " on the synoptic")
 end
+-- (2026-12-16) the line from each main's pumps to its engine (the panel's
+-- "Main N to Eng N"): green from the main pumps' status while the CWT feeds
+for n = 0, 3 do
+    T.equal(rt:get("laminar/B747/fuel/synoptic/main_flow", n), 1, "running: the line from main " .. (n + 1) .. "'s pumps to engine " .. (n + 1) .. " on the synoptic")
+end
 local ctr0, used0, all0 = rt:get(FUEL, 0), rt:get("laminar/B747/fuel/totaliser", 0), rt:get("laminar/B747/fuel/totaliser", 4)
 frames(rt, 60)
 T.near(ctr0 - rt:get(FUEL, 0), 4 * 0.6 * 60, 2, "running: the CWT gives 2.4 kg/s")

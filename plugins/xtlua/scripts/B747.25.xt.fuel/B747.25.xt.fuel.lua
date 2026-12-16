@@ -934,15 +934,11 @@ end
 -- totaliser and the EICAS messages (docs/overhaul/notes/ATA-28.md).
 dofile("B747.28.fuel_model.lua")
 local F = B747_fuel_model
--- (2026-11-09's audit) the synoptic's pump symbols by pump id: with
--- pressure (green, or magenta with the jettison's flow), in the jettison's
--- flow (magenta with flow)
+-- (2026-11-09's audit) the synoptic's pump symbols by pump id: in the
+-- jettison's flow (magenta with flow). (2026-12-16) the override/jettison
+-- pumps' flow bars come from the model's oj_line
 local SYN_I = {}
 for i, p in ipairs(F.PUMPS) do SYN_I[p.id] = i end
-local function syn_press(syn, id)
-    local v = syn.pump[SYN_I[id]]
-    return v == F.SYN_ON or v == F.SYN_JETT_FLOW
-end
 local function syn_jflow(syn, id) return syn.pump[SYN_I[id]] == F.SYN_JETT_FLOW end
 
 simDR_engine_running            = find_dataref("sim/flightmodel/engine/ENGN_running")
@@ -971,6 +967,7 @@ B747DR_fuel_syn_pump            = find_dataref("laminar/B747/fuel/synoptic/pump"
 B747DR_fuel_syn_main_amber      = find_dataref("laminar/B747/fuel/synoptic/main_amber")
 B747DR_fuel_syn_suction         = find_dataref("laminar/B747/fuel/synoptic/suction")
 B747DR_fuel_syn_xf_flow         = find_dataref("laminar/B747/fuel/synoptic/xf_flow")
+B747DR_fuel_syn_main_flow       = find_dataref("laminar/B747/fuel/synoptic/main_flow")
 B747DR_fuel_ftr_state           = find_dataref("laminar/B747/fuel/fuel_to_remain/state")
 B747DR_fuel_ftr_display         = find_dataref("laminar/B747/fuel/fuel_to_remain/display")
 -- (2026-11-04) the failures (notes/ATA-28.md §11): pumps and valves in the
@@ -1229,6 +1226,8 @@ local function write_outputs(out, settling)
         B747DR_fuel_syn_suction[n - 1] = flag(syn.suction[n])
         -- (2026-11-11) the panel's segment through crossfeed valve n
         B747DR_fuel_syn_xf_flow[n - 1] = flag(syn.xf[n])
+        -- (2026-12-16) the panel's line from main tank n's pumps to engine n
+        B747DR_fuel_syn_main_flow[n - 1] = flag(syn.main_line[n])
     end
     B747DR_fuel_ftr_state = out.ftr_state
     -- (2026-11-09) the crossfeed manifold's flow from the model (FCOM
@@ -1241,8 +1240,12 @@ local function write_outputs(out, settling)
     -- Before, from the motors (and the nozzle valves): a flow bar over an
     -- amber pump (main 2 under its standpipe), the jettison manifold
     -- flowing with a NOZZLE switch ON and no jettison
-    B747DR_gen_fuel_OJpump2_status = flag(syn_press(syn, "oj2_fwd") or syn_press(syn, "oj2_aft"))
-    B747DR_gen_fuel_OJpump3_status = flag(syn_press(syn, "oj3_fwd") or syn_press(syn, "oj3_aft"))
+    -- (2026-12-16) the override/jettison pumps' flow bars from the model:
+    -- not while both CWT pumps give pressure (the jettison with CWT fuel,
+    -- FCOM p.1450-1452: white). Before, with pressure or in the jettison's
+    -- flow
+    B747DR_gen_fuel_OJpump2_status = flag(syn.oj_line[2])
+    B747DR_gen_fuel_OJpump3_status = flag(syn.oj_line[3])
     B747DR_gen_jett_OJctrL_status = flag(syn_jflow(syn, "ctr_l"))
     B747DR_gen_jett_OJctrR_status = flag(syn_jflow(syn, "ctr_r"))
     B747DR_gen_jett_OJmain2_status = flag(syn_jflow(syn, "oj2_fwd") or syn_jflow(syn, "oj2_aft"))

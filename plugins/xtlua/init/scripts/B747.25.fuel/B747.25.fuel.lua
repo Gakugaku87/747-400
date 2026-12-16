@@ -323,6 +323,10 @@ B747DR_fuel_syn_suction                 = deferred_dataref("laminar/B747/fuel/sy
 -- (2026-11-11) crossfeed valves 1-4: the flow through each between the
 -- manifold and its engine's line (1)
 B747DR_fuel_syn_xf_flow                 = deferred_dataref("laminar/B747/fuel/synoptic/xf_flow", "array[4]")
+-- (2026-12-16) engines 1-4: the line from the main tank's pumps to the
+-- engine (1: a main pump with pressure, or the engine drawn from its own
+-- main alone; the panel's amber for suction feed from `suction`)
+B747DR_fuel_syn_main_flow               = deferred_dataref("laminar/B747/fuel/synoptic/main_flow", "array[4]")
 B747DR_fuel_ftr_state                   = deferred_dataref("laminar/B747/fuel/fuel_to_remain/state", "number")
 B747DR_fuel_ftr_display                 = deferred_dataref("laminar/B747/fuel/fuel_to_remain/display", "number")
 

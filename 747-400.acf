@@ -161211,7 +161211,7 @@ GROUP LOWER EICAS POWER
             END_GROUP
             GROUP Tank to Engine
               GROUP Main 1 to Eng 1
-                SHOW_EQUAL 1.000000 laminar/B747/fuel/engine1_status
+                SHOW_EQUAL 1.000000 laminar/B747/fuel/synoptic/main_flow[0]
                 gen_rotary Flow Bar
                   POS 1416.500000 138.500000
                   IMAGE CRT Displays/EICAS Lower/FUEL/flow_std/MnToEng
@@ -161256,7 +161256,7 @@ GROUP LOWER EICAS POWER
 
               END_GROUP
               GROUP Main 2 to Eng 2
-                SHOW_EQUAL 1.000000 laminar/B747/fuel/engine2_status
+                SHOW_EQUAL 1.000000 laminar/B747/fuel/synoptic/main_flow[1]
                 gen_rotary Flow Bar
                   POS 1591.500000 215.500000
                   IMAGE CRT Displays/EICAS Lower/FUEL/flow_std/MnToEng
@@ -161301,7 +161301,7 @@ GROUP LOWER EICAS POWER
 
               END_GROUP
               GROUP Main 3 to Eng 3
-                SHOW_EQUAL 1.000000 laminar/B747/fuel/engine3_status
+                SHOW_EQUAL 1.000000 laminar/B747/fuel/synoptic/main_flow[2]
                 gen_rotary Flow Bar
                   POS 1805.500000 215.500000
                   IMAGE CRT Displays/EICAS Lower/FUEL/flow_std/MnToEng
@@ -161346,7 +161346,7 @@ GROUP LOWER EICAS POWER
 
               END_GROUP
               GROUP Main 4 to Eng 4
-                SHOW_EQUAL 1.000000 laminar/B747/fuel/engine4_status
+                SHOW_EQUAL 1.000000 laminar/B747/fuel/synoptic/main_flow[3]
                 gen_rotary Flow Bar
                   POS 1980.500000 138.500000
                   IMAGE CRT Displays/EICAS Lower/FUEL/flow_std/MnToEng
