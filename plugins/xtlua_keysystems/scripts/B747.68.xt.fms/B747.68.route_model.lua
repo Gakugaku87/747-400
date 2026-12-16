@@ -866,6 +866,153 @@ function M.along_entry(st, k, e)
     return nil, f
 end
 
+-- (2026-12-16) latitude or longitude reporting points (FCOM p.1251
+-- (11.31.17)): "W060-10" adds waypoints where the route crosses W060 and
+-- then every ten degrees of longitude to the destination, "N50-5" every
+-- five degrees of latitude from N50; entered on a LEGS line before the
+-- first, usually the active waypoint's, the FMC putting them in the
+-- route's order. Each a latitude/longitude waypoint (its seven-character
+-- name, p.1250). Estimates: the longitude three digits and the latitude
+-- two (as a latitude/longitude waypoint's, p.1250), the increment 1 to 99
+-- degrees. {lon, value (S and W negative), step}; false for an entry of
+-- that form out of range; nil for another entry
+function M.parse_report(s)
+    local h, d, inc = string.match(s, "^([NSEW])(%d+)%-(%d+)$")
+    if not h then return nil end
+    local lon = h == "E" or h == "W"
+    local v, step = tonumber(d), tonumber(inc)
+    if #d ~= (lon and 3 or 2) or #inc > 2 or step < 1 or v > (lon and 180 or 90) then return false end
+    if h == "S" or h == "W" then v = -v end
+    return {lon = lon, value = v, step = step}
+end
+-- the route's sampling for the crossings, each then found by bisection
+-- (nm; estimate)
+M.REPORT_SAMPLE_NM = 20
+-- within this of the leg's start or end waypoint a crossing is that
+-- waypoint (nm; estimate: as an along-track waypoint's)
+M.REPORT_ON_NM = 0.05
+
+-- the along-track distance (nm) of `p` on the great circle from `a` on
+-- the true course `crs` (negative behind `a`)
+local function along_of(a, crs, p)
+    local r = math.pi / 180
+    local c, d = M.course(a.lat, a.lon, p.lat, p.lon)
+    local d13 = d / 3440.065
+    local xt = math.asin(math.sin(d13) * math.sin((c - crs) * r))
+    local at = math.acos(math.max(-1, math.min(1, math.cos(d13) / math.cos(xt)))) * 3440.065
+    return math.cos((c - crs) * r) < 0 and -at or at
+end
+-- `x` degrees of longitude unwrapped to within 180 of `ref`
+local function unwrap(x, ref)
+    return x + 360 * math.floor((ref - x) / 360 + 0.5)
+end
+
+-- the reporting points' crossings (rp: parse_report's) on the route `r`
+-- from leg k's start to the destination: the straight legs (DIRECT,
+-- airways, TF: the others' paths are not the FMC's model's; estimate) to
+-- the end or the first discontinuity (no path beyond it: estimate), on
+-- the active route's first leg only ahead of the airplane (ppos). The
+-- first crossing of rp.value, then every one of the degrees rp.step apart
+-- from it; {leg (the leg it is on), s (nm from the leg's start), lat,
+-- lon, on (on the leg's start or end waypoint, REPORT_ON_NM: that
+-- waypoint the point)} in the route's order; nil without the first
+function M.report_crossings(r, k, rp, ppos)
+    local out, start, prev = {}, nil, nil
+    local function value(p, ref)
+        if not rp.lon then return p.lat end
+        return ref and unwrap(p.lon, ref) or p.lon
+    end
+    for j = k, #r.legs do
+        local l = r.legs[j]
+        if l.disc or l.pending then break end
+        local a = M.leg_from(r, j)
+        if not a then break end
+        if straight_leg(l) then
+            local b = l.fix
+            local crs, len = M.course(a.lat, a.lon, b.lat, b.lon)
+            local function at(s)
+                if s >= len then return {lat = b.lat, lon = b.lon} end
+                if s <= 0 then return {lat = a.lat, lon = a.lon} end
+                return course_point(a, crs, s)
+            end
+            local sa = 0
+            if j == 1 and ppos then sa = math.max(0, math.min(len, along_of(a, crs, ppos))) end
+            local ua = value(at(sa), prev)
+            while sa < len do
+                local sb = math.min(len, sa + M.REPORT_SAMPLE_NM)
+                local ub = value(at(sb), ua)
+                -- the targets in (ua, ub], in the leg's order
+                local lo, hi, up = math.min(ua, ub), math.max(ua, ub), ub > ua
+                local ts = {}
+                local from = ua
+                if not start then
+                    local t = rp.value
+                    if rp.lon then t = t + 360 * math.ceil((lo - t) / 360) end
+                    if t >= lo and t <= hi and t ~= ua then
+                        ts[1], start, from = t, t, t
+                    end
+                end
+                if start then
+                    local k1 = up and math.floor((from - start) / rp.step) + 1 or math.ceil((from - start) / rp.step) - 1
+                    local k2 = up and math.floor((ub - start) / rp.step) or math.ceil((ub - start) / rp.step)
+                    for n = k1, k2, up and 1 or -1 do
+                        local t = start + n * rp.step
+                        if t ~= from and t >= lo and t <= hi then ts[#ts + 1] = t end
+                    end
+                end
+                for _, t in ipairs(ts) do
+                    -- bisection: the value at s1 short of t, at s2 at or past it
+                    local s1, s2 = sa, sb
+                    for _ = 1, 40 do
+                        local m = (s1 + s2) / 2
+                        local u = value(at(m), ua)
+                        if (up and u < t) or (not up and u > t) then s1 = m else s2 = m end
+                    end
+                    local p = at(s2)
+                    if rp.lon then p.lon = (t + 540) % 360 - 180 else p.lat = t end
+                    out[#out + 1] = {leg = j, s = s2, lat = p.lat, lon = p.lon,
+                        on = s2 < M.REPORT_ON_NM or len - s2 < M.REPORT_ON_NM}
+                end
+                sa, ua = sb, ub
+            end
+            prev = ua
+        end
+    end
+    if not start then return nil end
+    return out
+end
+-- the reporting points `rp` (parse_report's) entered on leg k's line:
+-- inserted (not those on a waypoint), the route's in the leg each is on
+-- (as an along-track waypoint's: its airway or procedure, a direct-to's
+-- start moved to the first); nil and their number, or the message:
+-- INVALID ENTRY for an entry of the form out of range, without the first
+-- crossing from that line on, or with none to insert (estimate)
+function M.report_entry(st, k, rp, ppos)
+    if not rp then return M.INVALID_ENTRY end
+    local r = M.shown(st)
+    if k > #r.legs then return M.INVALID_ENTRY end
+    local xs = M.report_crossings(r, k, rp, st.active and ppos or nil)
+    if not xs then return M.INVALID_ENTRY end
+    local new = {}
+    for _, x in ipairs(xs) do
+        if not x.on then new[#new + 1] = x end
+    end
+    if #new == 0 then return M.INVALID_ENTRY end
+    if full(r, #new) then return M.ROUTE_FULL end
+    r = M.edit(st)
+    -- from the last, so the earlier ones' legs keep their places
+    for n = #new, 1, -1 do
+        local x = new[n]
+        local nxt = r.legs[x.leg]
+        local l = {via = nxt.via, proc = nxt.proc, pt = nxt.pt,
+            fix = {kind = "LL", ident = latlon_name(x), lat = x.lat, lon = x.lon}}
+        l.dto, l.dto_exec, l.from, l.start, l.route_crs = nxt.dto, nxt.dto_exec, nxt.from, nxt.start, nxt.route_crs
+        nxt.dto, nxt.dto_exec, nxt.from, nxt.start, nxt.route_crs = nil, nil, nil, nil, nil
+        table.insert(r.legs, x.leg, l)
+    end
+    return nil, #new
+end
+
 -- FIX INFO (step 7e3b; FCOM p.1358-1359; FMSPG p.166-169): the active
 -- route's path, its points from where the active leg starts through the
 -- waypoints to the first discontinuity (conditional legs and holds left

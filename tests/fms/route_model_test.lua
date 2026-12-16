@@ -808,4 +808,129 @@ T.equal(R.direct_to(st, af, nil, {lat = 35.2, lon = 140.4}), nil, "then DIRECT T
 T.equal(idents(st), "CHA01 CHARL DELTA", "the legs before it gone, no discontinuity")
 T.check(R.shown(st).legs[1].dto and not R.shown(st).legs[2].dto, "the direct-to its leg, CHARL's from CHA01")
 
+-- latitude or longitude reporting points (2026-12-16; FCOM p.1251
+-- (11.31.17)): the form
+local rp = R.parse_report("W060-10")
+T.check(rp and rp.lon and rp.value == -60 and rp.step == 10, "W060-10: W060, then every ten degrees (FCOM p.1251)")
+rp = R.parse_report("N50-5")
+T.check(rp and not rp.lon and rp.value == 50 and rp.step == 5, "N50-5: N50, every five degrees of latitude")
+rp = R.parse_report("S33-3")
+T.check(rp and not rp.lon and rp.value == -33 and rp.step == 3, "S33-3: south negative")
+rp = R.parse_report("E170-10")
+T.check(rp and rp.lon and rp.value == 170, "E170-10")
+T.check(R.parse_report("W60-10") == false and R.parse_report("N050-5") == false and R.parse_report("W060-0") == false
+    and R.parse_report("W181-10") == false and R.parse_report("N91-1") == false and R.parse_report("W060-100") == false,
+    "of the form, out of range: false (INVALID ENTRY): two longitude digits, three latitude digits, 0, W181, N91, 100")
+T.check(R.parse_report("W060/10") == nil and R.parse_report("W060") == nil and R.parse_report("W060-") == nil
+    and R.parse_report("N47W008") == nil and R.parse_report("VAMPS/25") == nil and R.parse_report("X060-10") == nil
+    and R.parse_report("W060-1.5") == nil,
+    "other entries: nil (a slash, no increment, a latitude/longitude waypoint, along-track, X, a tenth)")
+
+-- the great circle's latitude at a longitude (the test's own formula,
+-- Ed Williams' Aviation Formulary "latitude of a point on a great circle")
+local function gc_lat(a, b, lon)
+    local r = math.pi / 180
+    local p1, p2, l1, l2, l = a.lat * r, b.lat * r, a.lon * r, b.lon * r, lon * r
+    return math.atan((math.sin(p1) * math.cos(p2) * math.sin(l - l2) - math.sin(p2) * math.cos(p1) * math.sin(l - l1))
+        / (math.cos(p1) * math.cos(p2) * math.sin(l1 - l2))) / r
+end
+local function ll(s) return R.parse_latlon(s) end
+local function ll_route(points)
+    local s = R.new(N, db)
+    R.set_origin(s, "ZZAA")
+    R.set_dest(s, "ZZBB")
+    for _, p in ipairs(points) do R.add_to(s, ll(p)) end
+    return s
+end
+local function name(lat, lon)
+    return string.format("%s%02d%s%03d", lat >= 0 and "N" or "S", math.floor(math.abs(lat)), lon >= 0 and "E" or "W", math.floor(math.abs(lon)))
+end
+-- westbound over the North Atlantic: N50W008, N52W033, N50W057, N45W065
+st = ll_route({"N50W008", "N52W033", "N50W057", "N45W065"})
+local P = {ll("N50W008"), ll("N52W033"), ll("N50W057"), ll("N45W065")}
+T.equal(idents(st), "N50W008 N52W033 N50W057 N45W065", "a route of latitude/longitude waypoints")
+local want = {
+    name(gc_lat(P[1], P[2], -20), -20), name(gc_lat(P[1], P[2], -30), -30), "N52W033",
+    name(gc_lat(P[2], P[3], -40), -40), name(gc_lat(P[2], P[3], -50), -50), "N50W057",
+    name(gc_lat(P[3], P[4], -60), -60), "N45W065"}
+local n
+err, n = R.report_entry(st, 2, R.parse_report("W020-10"))
+T.check(not err and n == 5, "W020-10 on N52W033's line: five waypoints (FCOM p.1251): " .. tostring(err or n))
+T.equal(idents(st), "N50W008 " .. table.concat(want, " "), "W020, W030, W040, W050, W060 in the route's order, to the end")
+local legs = R.shown(st).legs
+T.check(legs[2].fix.kind == "LL" and legs[2].fix.lon == -20 and math.abs(legs[2].fix.lat - gc_lat(P[1], P[2], -20)) < 1e-6,
+    "the W020 point on the great circle N50W008-N52W033 at W020 exactly: " .. legs[2].fix.lat)
+T.check(math.abs(legs[8].fix.lat - gc_lat(P[3], P[4], -60)) < 1e-6 and legs[8].fix.lon == -60, "and W060 on N50W057-N45W065")
+T.equal(legs[2].via, R.DIRECT, "on a DIRECT leg: DIRECT")
+T.equal(R.status(st), "", "the route not active: changed as it is (no MOD)")
+-- before the first reporting point only (FCOM p.1251)
+st = ll_route({"N50W008", "N52W033", "N50W057", "N45W065"})
+T.equal(R.report_entry(st, 3, R.parse_report("W020-10")), R.INVALID_ENTRY,
+    "W020-10 on N50W057's line: W020 not from there on (FCOM p.1251: on a line before the first)")
+T.equal(R.report_entry(st, 2, R.parse_report("W070-10")), R.INVALID_ENTRY, "W070-10: the route never at W070")
+T.equal(R.report_entry(st, 2, false), R.INVALID_ENTRY, "an entry of the form out of range: INVALID ENTRY")
+T.equal(R.report_entry(st, 6, R.parse_report("W020-10")), R.INVALID_ENTRY, "on the line after the end")
+T.equal(idents(st), "N50W008 N52W033 N50W057 N45W065", "the route as it was")
+-- a waypoint on a crossing is that point (estimate)
+st = ll_route({"N50W008", "N52W030", "N50W057", "N45W065"})
+err, n = R.report_entry(st, 2, R.parse_report("W020-10"))
+local Q = {ll("N50W008"), ll("N52W030"), ll("N50W057")}
+T.check(not err and n == 4, "W020-10 with N52W030 on W030: four new (W030 the waypoint): " .. tostring(err or n))
+T.equal(idents(st), table.concat({"N50W008", name(gc_lat(Q[1], Q[2], -20), -20), "N52W030", name(gc_lat(Q[2], Q[3], -40), -40),
+    name(gc_lat(Q[2], Q[3], -50), -50), "N50W057", name(gc_lat(Q[3], ll("N45W065"), -60), -60), "N45W065"}, " "),
+    "N52W030 not repeated")
+st = ll_route({"N50W020", "N52W030", "N50W040"})
+T.equal(R.report_entry(st, 2, R.parse_report("W030-10")), R.INVALID_ENTRY, "W030-10 with W030 and W040 waypoints already: none to add (estimate)")
+T.equal(R.report_entry(st, 3, R.parse_report("W030-10")), R.INVALID_ENTRY, "on N50W040's line: its leg starts on W030, not ahead")
+T.equal(R.report_entry(st, 2, R.parse_report("W020-10")), R.INVALID_ENTRY, "W020-10 on the line after N50W020: its leg starts on W020, not ahead")
+-- latitude, southbound: N54-2 from N55W020 to N49W025
+st = ll_route({"N55W020", "N49W025"})
+err, n = R.report_entry(st, 2, R.parse_report("N54-2"))
+legs = R.shown(st).legs
+T.check(not err and n == 3 and legs[2].fix.lat == 54 and legs[3].fix.lat == 52 and legs[4].fix.lat == 50,
+    "N54-2 southbound: N54, N52, N50 (every two degrees on the route's way): " .. idents(st))
+T.check(legs[2].fix.ident:sub(1, 4) == "N54W" and legs[4].fix.ident:sub(1, 4) == "N50W", "named by their whole degrees: " .. legs[2].fix.ident)
+-- across 180 eastbound: E170-10 from N35E160 to N45W160
+st = ll_route({"N35E160", "N45W160"})
+err, n = R.report_entry(st, 2, R.parse_report("E170-10"))
+legs = R.shown(st).legs
+local A, B = ll("N35E160"), ll("N45W160")
+T.check(not err and n == 3, "E170-10 across 180: E170, 180, W170 (W160 the waypoint): " .. tostring(err or n))
+T.check(legs[2].fix.lon == 170 and legs[3].fix.lon == -180 and legs[4].fix.lon == -170,
+    "the longitudes 170, -180 (180) and -170: " .. idents(st))
+T.check(math.abs(legs[3].fix.lat - gc_lat(A, B, 180)) < 1e-6, "180 on the great circle")
+-- a discontinuity ends it (estimate: no path beyond)
+st = ll_route({"N50W008", "N52W033"})
+R.add_to(st, ll("N50W057"))
+R.legs_entry(st, 3, ll("N48W050"))
+T.check(idents(st):find("N52W033 N48W050 DISC N50W057"), "a discontinuity after N48W050: " .. idents(st))
+err, n = R.report_entry(st, 2, R.parse_report("W020-10"))
+T.check(not err and n == 3 and idents(st):find("W040 N48W050 DISC N50W057$"),
+    "W020-10: W020, W030 and W040, none past the discontinuity: " .. idents(st))
+-- ROUTE FULL
+st = ll_route({"N50W008", "N52W033", "N50W057", "N45W065"})
+local max = R.MAX_WPTS
+R.MAX_WPTS = 8
+T.equal(R.report_entry(st, 2, R.parse_report("W020-10")), R.ROUTE_FULL, "five more than the route can hold: ROUTE FULL")
+R.MAX_WPTS = max
+-- the active route: its first leg ahead of the airplane only
+st = ll_route({"N50W008", "N52W033", "N50W057", "N45W065"})
+R.activate(st)
+R.exec(st)
+local here = {lat = 50.5, lon = -15}
+R.direct_to(st, ll("N52W033"), nil, here)
+R.exec(st, here)
+T.check(idents(st) == "N52W033 N50W057 N45W065" and R.shown(st).legs[1].dto, "the active route: DIRECT TO N52W033 from N50.5 W015")
+local past = {lat = 51.0, lon = -22}
+T.equal(R.report_entry(st, 1, R.parse_report("W020-10"), past), R.INVALID_ENTRY,
+    "the airplane past W020: W020-10 on the active waypoint's line, W020 behind: INVALID ENTRY")
+err, n = R.report_entry(st, 1, R.parse_report("W030-10"), past)
+legs = R.shown(st).legs
+T.check(not err and n == 4 and legs[1].fix.lon == -30 and legs[2].fix.ident == "N52W033",
+    "W030-10: W030 ahead on the active leg, the new active waypoint (FCOM p.1251: sequenced by the FMC): " .. idents(st))
+T.check(legs[1].dto and legs[1].from and not legs[2].dto, "the direct-to's leg now W030's, N52W033's from W030")
+local from = legs[1].from
+T.check(math.abs(legs[1].fix.lat - gc_lat(from, ll("N52W033"), -30)) < 1e-6, "on the direct-to's great circle")
+T.equal(R.status(st), "MOD", "a modification of the active route")
+
 T.done()

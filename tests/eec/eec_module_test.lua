@@ -902,13 +902,62 @@ T.near(sfc("hicrz"), ACF.hicrz * KGNS, 1e-12, "FL350: the acf's own")
 rt:set("sim/flightmodel2/position/pressure_altitude", 42000)
 frames(0.2)
 T.near(sfc("climb"), ACF.climb * KGNS * SC.factor(42000), 1e-12, "FL420: between FL410's and FL430's")
--- GE: the acf's own (the factor is the PW4056's)
+-- (2026-12-16, notes/AERO.md §3.34) the GE and the RB211: the P&W's
+-- factors times their own fuel per thrust over the P&W's (the model's
+-- engine_ratio) from the corrected thrust, the Mach and the lift
+-- coefficient (the weight); before, the acf's own for both
+local PA, MACH = "sim/weather/aircraft/barometer_current_pas", "sim/flightmodel/misc/machno"
+local THR, WT = "sim/cockpit2/engine/indicators/thrust_dry_n", "sim/flightmodel/weight/m_total"
+local saved = {pa = get(PA), m = get(MACH), w = get(WT), t = {}}
+for i = 0, 3 do saved.t[i] = get(THR, i) end
+local pa420 = 22632.06 * math.exp(-4.80634e-5 * (42000 - 36089))
+rt:set(PA, pa420)
+rt:set(MACH, 0.85)
+rt:set(WT, 250000)
+for i = 0, 3 do rt:set(THR, i, 40000) end
+local fd420, cl420 = 40 / (pa420 / 101325), SC.lift_coefficient(250000, pa420, 0.85)
+local pw420 = SC.total(42000, fd420, 0.85)
+frames(0.2)
+T.near(sfc("hicrz"), ACF.hicrz * KGNS * pw420, 1e-12,
+    string.format("P&W at FL420, M.85, 40 kN an engine (F/delta %.0f kN): the altitude's and the thrust's, %.4f", fd420, pw420))
 rt:set("laminar/B747/engines/type", 1)
 frames(0.2)
-T.near(sfc("hicrz"), ACF.hicrz * KGNS, 1e-12, "GE at FL420: the acf's own")
+local geR = SC.engine_ratio(1, fd420, 0.85, cl420)
+T.near(sfc("hicrz"), ACF.hicrz * KGNS * pw420 * geR, 1e-12,
+    string.format("GE there: times its own over the P&W's, %.4f (CL %.3f; before: the acf's own)", geR, cl420))
+T.check(geR > 0.96 and geR < 0.99, "the GE's in the cruise 1-4 % under the P&W's (FCOM PI.21.2 under PI.11.2): " .. geR)
+for _, k in ipairs({"takeoff", "climb", "locrz"}) do
+    T.near(sfc(k), ACF[k] * KGNS * pw420 * geR, 1e-12, "GE there: " .. k .. " the same factor")
+end
+rt:set("laminar/B747/engines/type", 2)
+frames(0.2)
+T.near(sfc("hicrz"), ACF.hicrz * KGNS * pw420, 1e-12, "RB211 there: the P&W's (no source; before: the acf's own)")
+-- standing at idle, 18 kN an engine: the ICAO's 7 %
+rt:set(PA, 101325)
+rt:set(MACH, 0)
+rt:set("sim/flightmodel2/position/pressure_altitude", 0)
+for i = 0, 3 do rt:set(THR, i, 18000) end
+frames(0.2)
+T.near(sfc("takeoff"), ACF.takeoff * KGNS * SC.engine_ratio(2, 18, 0), 1e-12,
+    string.format("RB211 standing at idle: %.3f (ICAO 1RR011 over 1PW041 at 7 %%)", SC.engine_ratio(2, 18, 0)))
+rt:set("laminar/B747/engines/type", 1)
+frames(0.2)
+T.near(sfc("takeoff"), ACF.takeoff * KGNS * SC.engine_ratio(1, 18, 0), 1e-12,
+    string.format("GE standing at idle: %.3f (ICAO 1GE023 over 1PW041 at 7 %%)", SC.engine_ratio(1, 18, 0)))
 rt:set("laminar/B747/engines/type", 0)
 frames(0.2)
-T.near(sfc("hicrz"), ACF.hicrz * KGNS * SC.factor(42000), 1e-12, "P&W again: corrected")
+T.near(sfc("takeoff"), ACF.takeoff * KGNS, 1e-12, "P&W standing: the acf's own")
+rt:set(PA, saved.pa)
+rt:set(MACH, saved.m)
+rt:set(WT, saved.w)
+for i = 0, 3 do rt:set(THR, i, saved.t[i]) end
+rt:set("sim/flightmodel2/position/pressure_altitude", 42000)
+frames(0.2)
+T.near(sfc("hicrz"), ACF.hicrz * KGNS * SC.total(42000, (function()
+    local d, t = saved.pa / 101325, 0
+    for i = 0, 3 do if saved.t[i] > t then t = saved.t[i] end end
+    return d >= 0.05 and t / 1000 / d or nil
+end)(), saved.m), 1e-12, "P&W again: corrected")
 -- sfc_corr_off: the acf's own back once, then left alone (an SFC sweep's
 -- writes stay)
 rt:set("laminar/B747/debug/sfc_corr_off", 1)

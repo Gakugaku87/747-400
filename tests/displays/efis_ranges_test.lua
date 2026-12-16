@@ -46,4 +46,61 @@ rt:set("sim/cockpit2/gauges/actuators/barometer_setting_in_hg_pilot", 22.01)
 push("baro_set/capt/sel_dial_dn")
 push("baro_set/capt/sel_dial_dn")
 T.near(rt:get("sim/cockpit2/gauges/actuators/barometer_setting_in_hg_pilot"), 22.00, 1e-6, "BARO down from 22.01: 22.00 and no less (before 26.00)")
+
+-- (2026-12-16, the comparison's candidate 19) with HPA selected a click is
+-- 1 hPa, from the whole hectopascal the PFD shows (the panel's 33.863892 hPa
+-- an inHg, rounded) to the next (推定: no step in any source; before,
+-- 0.01 inHg, three clicks a hectopascal); with IN, 0.01 inHg as before
+local K = 33.863892
+local function hpa(dref) return rt:get(dref) * K end
+local CAPT, FO = "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_pilot", "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_copilot"
+rt:set(EF .. "baro_ref/capt/sel_dial_pos", 1)
+rt:set(CAPT, 29.92)
+push("baro_set/capt/sel_dial_up")
+T.near(hpa(CAPT), 1014, 1e-6, "HPA: 29.92 inHg (1013.2 hPa, the PFD's 1013) up a click: 1014 hPa (before 1013.5, and the next two clicks the PFD's 1014 still)")
+push("baro_set/capt/sel_dial_up")
+push("baro_set/capt/sel_dial_up")
+T.near(hpa(CAPT), 1016, 1e-6, "two more: 1016")
+for _ = 1, 4 do push("baro_set/capt/sel_dial_dn") end
+T.near(hpa(CAPT), 1012, 1e-6, "four down: 1012")
+rt:set(CAPT, 1013.5 / K)
+push("baro_set/capt/sel_dial_dn")
+T.near(hpa(CAPT), 1013, 1e-6, "from 1013.5 (the PFD's 1014) down: 1013")
+rt:set(CAPT, 31.99)
+push("baro_set/capt/sel_dial_up")
+push("baro_set/capt/sel_dial_up")
+T.near(rt:get(CAPT), 32.00, 1e-6, "HPA up to the top: 32.00 inHg (the PFD's 1084) and no more")
+rt:set(CAPT, 22.02)
+for _ = 1, 3 do push("baro_set/capt/sel_dial_dn") end
+T.near(rt:get(CAPT), 22.00, 1e-6, "HPA down to the bottom: 22.00 inHg (the PFD's 745) and no less")
+-- the STD's preselect, in HPA
+rt:set(EF .. "baro_std/capt/switch_pos", 1)
+rt:set(EF .. "baro/capt/preselect", 29.92)
+push("baro_set/capt/sel_dial_dn")
+T.near(rt:get(EF .. "baro/capt/preselect") * K, 1012, 1e-6, "STD, the preselect in HPA down a click: 1012 hPa")
+T.equal(rt:get(EF .. "baro_std/capt/show_preselect"), 1, "STD: the preselect shown")
+rt:set(EF .. "baro_std/capt/switch_pos", 0)
+-- with IN again: 0.01 inHg
+rt:set(EF .. "baro_ref/capt/sel_dial_pos", 0)
+rt:set(CAPT, 29.92)
+push("baro_set/capt/sel_dial_up")
+T.near(rt:get(CAPT), 29.93, 1e-6, "IN: 29.92 up a click: 29.93 (as before)")
+-- the First Officer's: its own IN/HPA
+rt:set(EF .. "baro_std/fo/switch_pos", 0)
+rt:set(EF .. "baro_ref/fo/sel_dial_pos", 1)
+rt:set(FO, 29.92)
+push("baro_set/fo/sel_dial_dn")
+T.near(hpa(FO), 1012, 1e-6, "F/O in HPA: 29.92 down a click: 1012 hPa")
+rt:set(EF .. "baro_ref/fo/sel_dial_pos", 0)
+push("baro_set/fo/sel_dial_up")
+T.near(rt:get(FO), 1012 / K + 0.01, 1e-6, "F/O in IN: up a click, 0.01 inHg")
+-- the held selector's repeat (after half a second, every frame): HPA a
+-- hectopascal a frame
+rt:set(EF .. "baro_ref/capt/sel_dial_pos", 1)
+rt:set(CAPT, 1013 / K)
+rt:command(EF .. "baro_set/capt/sel_dial_up", 0.6)
+frames(3)
+local held = hpa(CAPT)
+T.check(math.abs(held - math.floor(held + 0.5)) < 1e-6 and held > 1013, string.format("HPA held: whole hectopascals (%.4f)", held))
+rt:set(EF .. "baro_ref/capt/sel_dial_pos", 0)
 T.done()

@@ -116,4 +116,105 @@ function M.total(ft, fd_kn, mach)
     return M.factor(ft) * M.thrust_factor(fd_kn, mach)
 end
 
+-- (2026-12-16, the comparison's candidate 9; notes/AERO.md §3.34) The GE's
+-- and the RB211's fuel per thrust (補正). X-Plane's engine is the same
+-- whatever the type (one acf, §3.9): its fuel per thrust is the P&W's,
+-- which the factors above bring to the PW4056's FCOM. A type's own over
+-- the P&W's, a factor on top of them:
+-- * standing and slow: the ICAO engine emissions databank's sea level
+--   static fuel flows at 7, 30, 85 and 100 % of each engine's rated thrust
+--   (§3.5: 1PW041, 1GE023, 1RR011), as the fuel per thrust over the
+--   PW4056's at the same share, by an engine's corrected thrust (kN), in
+--   proportion between and flat beyond: the CF6-80C2B1F 8.2 % more at
+--   idle, 3.0, 4.2 and 4.6 % less above; the RB211-524H 32, 4.8, 4.6 and
+--   6.4 % more;
+-- * in flight, the GE: the FCOM's CF6-80C2B1F tables (a 747-400F: PI.21.2
+--   long range cruise p.364, PI.21.6 holding p.368-369) over the PW4056's
+--   (PI.11.2 p.268, PI.11.6 p.272-273) at the same weight, pressure
+--   altitude and the GE cell's speed (the P&W's moved to it on
+--   B747.68.perf_db.lua's polar): 147 cells from 0.92 (the holding below
+--   15,000 ft) to 0.98 (the cruise), fitted as C0 + CL x the lift
+--   coefficient + MACH x the Mach (rms 1.0 %; the holding below 15,000 ft
+--   -0.4 %, from 15,000 ft +0.6 and -0.6 %, the cruise below FL300 +0.5 %,
+--   from FL300 -0.2 %), the lift coefficient and the Mach within the
+--   cells' (CL 0.33-0.59, M.33-.853); the RB211: 1, as PMDG's RB211
+--   tables over the FCOM PW4056's (PMDG_CRZ p.35's long range cruise,
+--   FL300-370, 200-300 t: 0.984-1.010, mean 0.994, 88 cells; p.39's M.85
+--   cruise, FL360-450: mean 1.004, 0.99-1.01 but the heaviest at the
+--   highest, to 1.07; PMDG 由来, no real-aircraft source: PMDG's GE table
+--   is the FCOM's to the digit, B747.42.rr_model.lua);
+-- * in proportion to the Mach between them, from SLOW_MACH[1] to [2].
+-- Estimates (推定): that the GE tables' airframe (the 747-400F's, its short
+-- upper deck) is the 747-400's (the whole difference is put on the fuel
+-- per thrust, the drag and the thrust left as they are), the fit's form
+-- outside the cells (the climb about 0.95 at M.5, 0.97 at M.84), the
+-- blend's Machs, the RB211 in flight below FL300 (PMDG's tables are the
+-- cruise's only)
+M.ICAO_EEDB = {                 -- rated thrust (kN), kg/s at 7, 30, 85, 100 %
+    [0] = {252.4, {0.188, 0.647, 1.981, 2.449}},    -- PW4056 (1PW041)
+    [1] = {254.3, {0.205, 0.632, 1.913, 2.353}},    -- CF6-80C2B1F (1GE023)
+    [2] = {264.4, {0.260, 0.710, 2.170, 2.730}},    -- RB211-524H (1RR011)
+}
+M.ICAO_SHARE = {0.07, 0.30, 0.85, 1.00}
+M.GE_FLIGHT = {c0 = 0.9483, cl = -0.0956, mach = 0.0869, cl_lo = 0.33, cl_hi = 0.59, m_lo = 0.33, m_hi = 0.853}
+M.SLOW_MACH = {0.1, 0.3}
+M.WING_M2 = 541.16              -- the reference wing area (5,825 sq ft), as B747.68.perf_db.lua's
+
+-- {corrected thrust (kN), the fuel per thrust over the PW4056's} at the
+-- ICAO points, for each type but the P&W
+M.ICAO = {}
+for t = 1, 2 do
+    local e, p, pts = M.ICAO_EEDB[t], M.ICAO_EEDB[0], {}
+    for i, s in ipairs(M.ICAO_SHARE) do
+        pts[i] = {e[1] * s, (e[2][i] / e[1]) / (p[2][i] / p[1])}
+    end
+    M.ICAO[t] = pts
+end
+
+-- a list of {x, y} sorted by x: y at x, in proportion between, flat beyond
+local function table_at(p, x)
+    if x <= p[1][1] then return p[1][2] end
+    for i = 2, #p do
+        if x <= p[i][1] then
+            return p[i - 1][2] + (p[i][2] - p[i - 1][2]) * (x - p[i - 1][1]) / (p[i][1] - p[i - 1][1])
+        end
+    end
+    return p[#p][2]
+end
+local function clamp(x, lo, hi)
+    if x < lo then return lo end
+    if x > hi then return hi end
+    return x
+end
+
+-- the GE's in flight at a lift coefficient (nil: the cells' middle) and Mach
+function M.ge_flight(cl, mach)
+    local g = M.GE_FLIGHT
+    local c = clamp(cl or (g.cl_lo + g.cl_hi) / 2, g.cl_lo, g.cl_hi)
+    return g.c0 + g.cl * c + g.mach * clamp(mach, g.m_lo, g.m_hi)
+end
+
+-- an engine type's (laminar/B747/engines/type: 0 PW, 1 GE, 2 RR) fuel per
+-- thrust over the P&W's at its corrected thrust F/delta (kN), the Mach and
+-- the lift coefficient; the P&W, an unknown type or nothing known: 1
+function M.engine_ratio(engine, fd_kn, mach, cl)
+    local icao = M.ICAO[engine]
+    if not (icao and fd_kn and mach) then return 1 end
+    local slow = table_at(icao, fd_kn)
+    local fast = engine == 1 and M.ge_flight(cl, mach) or 1
+    local w = (mach - M.SLOW_MACH[1]) / (M.SLOW_MACH[2] - M.SLOW_MACH[1])
+    if w <= 0 then return slow end
+    if w >= 1 then return fast end
+    return slow + (fast - slow) * w
+end
+
+-- the lift coefficient in level flight from the weight (kg), the static
+-- pressure (Pa) and the Mach; nil without a dynamic pressure
+function M.lift_coefficient(kg, pa, mach)
+    if not (kg and pa and mach) then return nil end
+    local q = 0.7 * pa * mach * mach
+    if q < 1 then return nil end
+    return kg * 9.80665 / (q * M.WING_M2)
+end
+
 return M

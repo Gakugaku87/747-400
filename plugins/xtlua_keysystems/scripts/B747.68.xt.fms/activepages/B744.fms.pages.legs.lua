@@ -647,6 +647,17 @@ function fmsFunctions.legsfix(fmsO, value)
       B747_fmc_route_entry(fmsO, R.legs_entry(st, i, p))
     end
   end
+  -- (2026-12-16) latitude or longitude reporting points ("W060-10": route
+  -- model's parse_report; FCOM p.1251) on any line before the first:
+  -- inserted from that line's leg to the destination in the route's order,
+  -- on the active route's first leg only ahead of the airplane. Of that
+  -- form out of range, without the first crossing from that line on or
+  -- with none to add: INVALID ENTRY (estimate)
+  local rp = R.parse_report(sp)
+  if rp ~= nil then
+    B747_fmc_route_entry(fmsO, (R.report_entry(st, i, rp, airplane())))
+    return
+  end
   -- (2026-12-16) an along-track waypoint (route model's parse_along: FCOM
   -- p.1251; FMSPG p.141, p.212-214) over its waypoint's line, inserted
   -- there; on the active route's first line a DIRECT TO it, its waypoint

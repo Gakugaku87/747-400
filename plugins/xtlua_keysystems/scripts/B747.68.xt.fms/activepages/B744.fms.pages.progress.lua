@@ -320,9 +320,13 @@ local function progress_pred(pred, mult)
     if pred.no_fuel then return "     " end
     return string.format("%5.1f", kg * mult / 1000)
   end
+  -- (2026-12-16) the name in columns 1-7 (a latitude/longitude waypoint's
+  -- seven characters, N47W008: FCOM p.1250 (11.31.16)), DTG to column 12
+  -- as before (FCOM p.1371 (11.42.27)'s figure); before, "%-5s   ": a
+  -- seven-character name pushed the line to 26 columns
   local function row(name, p)
-    if not p then return string.format("%-5s", name or "") end
-    return string.format("%-5s   %4d %s  %s", name, math.floor(p.x + 0.5), eta(p.t), fuel(p.fuel))
+    if not p then return string.format("%-7s", name or "") end
+    return string.format("%-7s %4d %s  %s", name, math.floor(p.x + 0.5), eta(p.t), fuel(p.fuel))
   end
   local toRow = to and row(legs[to].fix.ident, pred.pts[to]) or ""
   local nextRow = nxt and row(legs[nxt].fix.ident, pred.pts[nxt]) or ""
@@ -502,9 +506,9 @@ fmsPages["PROGRESS"].getPage=function(self,pgNo,fmsID)
     "                        ",
     "                        ",
     "                        ",
-    string.format("%-5s",B747DR_ND_current_waypoint).."   "..dtgTO.." ".. string.sub(B747DR_ND_waypoint_eta,1,4).."  "..toFuel ,
+    string.format("%-7s ",B747DR_ND_current_waypoint)..dtgTO.." ".. string.sub(B747DR_ND_waypoint_eta,1,4).."  "..toFuel ,
     "                        ",
-    string.format("%-5s", B747DR_next_waypoint).."   "..dtgNext.." ".. string.sub(B747DR_next_waypoint_eta,1,4).."  "..nextFuel,
+    string.format("%-7s ", B747DR_next_waypoint)..dtgNext.." ".. string.sub(B747DR_next_waypoint_eta,1,4).."  "..nextFuel,
     "                        ",
     B747DR_destination.."    "..destText,
     "                        ",
@@ -555,7 +559,9 @@ fmsPages["PROGRESS"].getSmallPage=function(self,pgNo,fmsID)
     -- (ALT)"), FLXXX above the transition altitude (the descent's
     -- transition level when passed in the descent, as the LEGS pages'),
     -- else feet to the nearest 10 (estimate, as RTA PROGRESS's ALT/ETA);
-    -- blank before a waypoint is passed. Before, no altitude
+    -- blank before a waypoint is passed. Before, no altitude. (2026-12-16)
+    -- The name in columns 1-7 (seven characters, N47W008: FCOM p.1250
+    -- (11.31.16)); before, five and two spaces: a longer name pushed ALT
     local last=B747DR_last_waypoint
     local altText=""
     local ft=B747DR_last_waypoint_alt
@@ -566,7 +572,7 @@ fmsPages["PROGRESS"].getSmallPage=function(self,pgNo,fmsID)
     return {
 string.format("                    1/%d ", prog_pages()),
 " LAST   ALT   ATA   FUEL",
-string.format("%-5s  %5s %sz %s", last, altText, string.sub(B747DR_waypoint_ata,1,4), fuel_ata),
+string.format("%-7s%5s %sz %s", last, altText, string.sub(B747DR_waypoint_ata,1,4), fuel_ata),
 " TO      DTG  ETA       ",
 "                 Z      ",
 " NEXT                   ",

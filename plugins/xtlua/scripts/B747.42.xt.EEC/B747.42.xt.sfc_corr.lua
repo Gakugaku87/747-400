@@ -2,8 +2,12 @@
 -- (B747.42.sfc_corr_model.lua, 補正) in the aircraft: X-Plane's four jet SFC
 -- figures, the acf's own (read on the first frame they are there, before
 -- anything is written) times the altitude's and the thrust's factors, every
--- frame. The P&W only: the factors are the PW4056's FCOM tables' (GE and
--- RR: none yet, the acf's own). laminar/B747/debug/sfc_corr_off 1 puts the
+-- frame. The factors are the PW4056's FCOM tables'; (2026-12-16) the GE and
+-- the RB211 get them too, times their own fuel per thrust over the P&W's
+-- (B747.42.sfc_corr_model.lua's engine_ratio: the ICAO's standing, the
+-- GE's FCOM tables in flight, the RB211 the P&W's in flight: PMDG's
+-- cruise tables, PMDG 由来);
+-- before, the acf's own for both. laminar/B747/debug/sfc_corr_off 1 puts the
 -- acf's own back once and then leaves them alone (for comparing in X-Plane,
 -- or tests/flight/measure/aero_sfc_sweep.json's writes). B747.42.xt.EEC.lua
 -- loads it and calls B747_sfc_corr every frame.
@@ -61,8 +65,16 @@ function B747_sfc_corr()
         end
         return
     end
-    local f = 1
-    if B747DR_engineType == 0 then f = SC.total(simDR_sc_press_alt, corrected_thrust(), simDR_epr_mach) end
+    -- every type the P&W's factors; the GE and the RB211 times their own
+    -- over the P&W's, from the weight (B747.42.xt.EEC.lua's
+    -- simDR_acf_weight_total_kg, not bound again here) for the GE's lift
+    -- coefficient in flight
+    local fd = corrected_thrust()
+    local f = SC.total(simDR_sc_press_alt, fd, simDR_epr_mach)
+    if B747DR_engineType ~= 0 then
+        local cl = SC.lift_coefficient(simDR_acf_weight_total_kg, simDR_epr_ambient_pa, simDR_epr_mach)
+        f = f * SC.engine_ratio(B747DR_engineType, fd, simDR_epr_mach, cl)
+    end
     simDR_sc_sfc_to = acf_to * f
     simDR_sc_sfc_clb = acf_clb * f
     simDR_sc_sfc_lo = acf_lo * f

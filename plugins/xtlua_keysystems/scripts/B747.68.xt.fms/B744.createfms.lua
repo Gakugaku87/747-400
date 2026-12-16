@@ -885,18 +885,26 @@ function fms:B747_fms_display()
       B747DR_fms[thisID][14]=C.message(st, cduFmc(thisID)) or cleanFMSLine(native)
       B747DR_fms_s[thisID][14]=BLANK
     else
-      -- the page drawn under pcall: an error blanks it and goes to the log
-      -- once, the other CDUs and modules go on (CDU-09)
-      local ok,fmsPage,fmsPagesmall=pcall(function()
+      -- the page drawn under xpcall: an error blanks it, the other CDUs and
+      -- modules go on (CDU-09); the error goes once a page to
+      -- Output/B747_xtlua_errors.txt with its traceback, like a key's
+      -- (2026-12-16: before, print, which reaches no log in XTLua); under
+      -- the regression tests (B747_TEST_STRICT) it is raised
+      local ok,fmsPage,fmsPagesmall=xpcall(function()
         local n=fmsPages[page]:getNumPages(thisID)
         if self.pgNo>n then self.pgNo=n self.targetpgNo=n end
         if self.pgNo<1 then self.pgNo=1 self.targetpgNo=1 end
         return fmsPages[page]:getPage(self.pgNo,thisID), fmsPages[page]:getSmallPage(self.pgNo,thisID)
-      end)
+      end, debug and debug.traceback or tostring)
       if not ok then
+        if B747_TEST_STRICT then error(fmsPage, 0) end
         if not pageError[page] then
           pageError[page]=true
-          print("CDU page "..tostring(page).." error: "..tostring(fmsPage))
+          local log = io and io.open("Output/B747_xtlua_errors.txt", "a")
+          if log then
+            log:write((os and os.date and os.date("%Y-%m-%d %H:%M:%S ")) or "", "CDU page ", tostring(page), " ", tostring(self.pgNo), ": ", tostring(fmsPage), "\n")
+            log:close()
+          end
         end
         fmsPage,fmsPagesmall={},{}
       end

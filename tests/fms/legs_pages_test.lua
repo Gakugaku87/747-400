@@ -6,7 +6,8 @@
 -- deleted (FCOM p.1330-1332; FMSPG p.125-128), a waypoint inserted with a
 -- ROUTE DISCONTINUITY and the discontinuity closed (FMSPG p.91), DELETE,
 -- ACTIVATE and EXEC, DIRECT TO and INTC CRS (FMSPG p.141-144), the
--- along-track waypoints (2026-12-16; FCOM p.1251; FMSPG p.141, p.212-214).
+-- along-track waypoints (2026-12-16; FCOM p.1251; FMSPG p.141, p.212-214),
+-- the latitude or longitude reporting points (2026-12-16; FCOM p.1251).
 B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("legs_pages")
 local xtlua = dofile("tests/lib/xtlua.lua")
@@ -278,5 +279,34 @@ T.equal(line(5):sub(1, 5), "DEL02", "then DEL02")
 T.equal(line(7):sub(1, 5), "DELTA", "and DELTA")
 key("ls_key/L6")                 -- ERASE
 T.check(line(1):find("ACT RTE 1 LEGS") and line(3):sub(1, 5) == "CHA01", "ERASE: CHA01 active again")
+-- (2026-12-16) latitude or longitude reporting points (FCOM p.1251): the
+-- active route CHA01, DEL02, DELTA and N37E142 after it; E141-1 on
+-- DELTA's line
+T.check(line(5):sub(1, 5) == "DEL02" and line(7):sub(1, 5) == "DELTA", "the route: CHA01, DEL02, DELTA: " .. line(5) .. "|" .. line(7))
+enter("N37E142", "L4")
+key("key/execute")
+T.check(line(1):find("ACT RTE 1 LEGS") and line(9):sub(1, 7) == "N37E142", "N37E142 after DELTA: " .. line(9))
+enter("E141-1", "L3")
+T.check(line(1):find("MOD RTE 1 LEGS"), "E141-1 on DELTA's line: MOD RTE 1 LEGS (FCOM p.1251): " .. line(1))
+T.equal(line(7):sub(1, 5), "DELTA", "DELTA")
+T.equal(line(9):sub(1, 7), "N37E141", "then N37E141 where DELTA-N37E142 crosses E141 (named as a latitude/longitude waypoint: FCOM p.1250)")
+T.equal(line(11):sub(1, 7), "N37E142", "N37E142 on E142: no other point there")
+T.equal(pad(), "", "the scratchpad cleared")
+key("key/execute")
+T.check(line(1):find("ACT RTE 1 LEGS"), "EXEC")
+T.check(xpfms():find("\n11 DELTA DRCT [^\n]*\n28 N37E141 DRCT [^\n]*\n28 N37E142 DRCT "),
+    "X-Plane's FMS: N37E141 a latitude/longitude point between DELTA and N37E142")
+enter("E141-0", "L1")
+T.equal(pad(), "INVALID ENTRY", "E141-0: no increment (estimate)")
+clear()
+enter("E139-1", "L1")
+T.equal(pad(), "INVALID ENTRY", "E139-1: the route never at E139 ahead")
+clear()
+enter("E141-1", "L5")
+T.equal(pad(), "INVALID ENTRY", "E141-1 on N37E142's line: past E141 (FCOM p.1251: a line before the first)")
+clear()
+enter("E142-1", "L3")
+T.equal(pad(), "INVALID ENTRY", "E142-1: E142 the waypoint N37E142, none to add (estimate)")
+clear()
 
 T.done()

@@ -452,6 +452,7 @@ GPS・IRS の EICAS は各担当（FCOM p.1429–1430）。
 - FMC のメッセージ（`laminar/B747/fms/notification` の旗、B744.notifications.lua + 1）：毎フレーム写す（前は 10 秒ごとに最初の 1 件を 3 台の notify に入れ、CLR は旗を 0 に戻した）。旗は各系統が条件の間だけ立てる。一度だけ立てる出来事（PERF/VNAV UNAVAILABLE、DESTINATION NOT SET、TAKEOFF SPEEDS DELETED）は、写したら旗を 0 に戻して次も出るように。TAKEOFF SPEEDS DELETED は advisory、ほかは alert（FCOM p.1431–1435）。名前を FCOM に（DISCONTINUITY、FUEL DISAGREE - PROG 2、ILS TUNE INHIBITED - MCP、PURGE UPDATES - POS 2、RESYNC FAIL - SINGLE FMC、VERIFY RNP - POS REF 2）。
 - ページの切替：自前のページはすぐ切り替える（前は 0.5 秒、3 台とも画面全体が空白：CDU-23）。X-Plane のページは前のとおり 0.5 秒待つ。NEXT は最後のページから 1 ページ目へ（FMSPG p.42）。
 - 描画：ページの描画を `pcall` で守り、誤りはページを空白にして Log.txt に 1 回だけ（CDU-09 の類が全体を止めないように）。
+  - 2026-12-16：Log.txt には実は何も出ていなかった（`print` は XTLua ではどこにも残らない）。キーのエラーと同じく `Output/B747_xtlua_errors.txt` に、頁ごとに 1 回、頁の名前と番号と traceback つきで書く。回帰試験（`B747_TEST_STRICT`）では止める。これで、試験の作り物の不足 5 か所が見つかった（SIM CONFIG の 1 頁目と IDENT の頁の simconfig の欄、VNAV の CRZ の頁の予測の目的地）。どれも X-Plane では既定値か本物の予測で埋まるので、作り物の方を本物と同じ形に直した。試験は `tests/fms/cdu_framework_test.lua`（+9：試験では止まる、X-Plane の形では 30 フレームで 1 回だけ書き、頁は空白、ほかの CDU とキーは動く、直れば頁が戻る）。
 - 電源：左の CDU は main standby bus、右は F/O transfer bus（FCOM p.800, p.804）、中央は F/O transfer bus（推定）。`electrical/display_has_power[8]`・`[7]`・`[6]`（パネルの画面と同じ）。電源の無い CDU はキーを受けず描かず、電源が戻ると MENU（FMSPG p.53。CDU-20 の一部）。
 - 試験：`tests/fms/cdu_model_test.lua`（80 件：モデル）、`tests/fms/cdu_framework_test.lua`（33 件：FMS のモジュールで、キー、メッセージ、FMC のメッセージ、NEXT、電源、即時のページ切替）。`tests/displays/cdu_efis_test.lua` は CDU の電源を入れるように。全体 92 本。X-Plane の `s80_cdu_framework`（28 件合格：銚子沖の空中で、MENU が 0.2 秒で出る（前は 0.5 秒の空白）、CLR は 1 字（FL35 → FL3）、1.5 秒の押し続けで全部、+/- の 2 回目で 1+、データがあると DEL は効かない、空で DELETE、INVALID ENTRY は左の CDU だけで、その間の打鍵は入らず CLR で scratchpad の A に戻る、RESET MCP ALT の旗で左右の CDU に出て >FMC MESSAGE、右の CDU の CLR で両方から消え 11 秒たっても再び出ない、PERF/VNAV UNAVAILABLE の旗は写したら 0 に戻る、VNAV の 3 ページ目の NEXT で CLB へ、STANDBY POWER の OFF で左の CDU の電源が切れてキーが効かず、AUTO に戻すと MENU。Lua の誤りなし。CDU を撮った）。
 - 手直し（2026-10-26 午後）：X-Plane の CDU の scratchpad（独自のページで RTE などの入力を X-Plane の CDU に打ち込む `custom2fmc`・`key2fmc` の結果）をこの CDU のメッセージにするのは、FMC が打ち込んだキー（DEL・CLR・文字・行選択キー）が入り終わった後（キーの数 + 5 フレームかつ 0.3 秒）で、打ち込んだ文字そのものでないときだけにした。X-Plane の scratchpad は空でも角括弧が付く（「[　　　]」）ので、角括弧ではメッセージと打ち込み中の文字を区別できない。段 2 ではメッセージの間は打鍵を受けないので、打ち込み中の文字がメッセージになると次の入力が入らなかった（`s14_press_ground` で出発地の入力が入らず 1〜3 件失敗。前は文字を出すだけで打鍵を止めなかった）。
@@ -4269,3 +4270,91 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
   - `tests/fms/legs_pages_test.lua`：LEGS の頁をキーで（`-` は `key/minus`）。DELTA の上の DELTA/-5 で DEL02、最後の点の後と、ほかの行の上の INVALID ENTRY、PBD はそのまま、EXEC で X-Plane の FMS に緯度・経度の点、1L の DEL02/-10 で DEL03 への DIRECT TO、ERASE。
   - `s518_fmc_along_track`（新）：RJAA→XAC の脚の上で、1L の XAC/-20 で DIRECT TO し LNAV で順送り、KOUGA/10 と SAGRA/-10 を入れ、SPENS/30 とほかの行の上の KOUGA/-5 は INVALID ENTRY、EXEC、CDU と ND を撮る。
   - X-Plane（2026-12-16 07:16、カスタム acf）：s518 は 35/0。XAC01 への直行の線を xtk 0.000〜0.018 NM で飛んで順送り（約 3 分半）、KOU02（KOUGA の 10 NM 先）と SAG03（SAGRA の 10 NM 前、SPENS から 18 NM）、SPENS/30 と SPENS の上の KOUGA/-5 は INVALID ENTRY。写真：CDU の MOD RTE 1 LEGS に KOU02・SAG03、ND の経路に 2 つの点。1 回目（07:05）はシナリオの誤りで流し直した（空中開始の後に CMD L を自分で押して FMS の空中開始の CMD L の押し直しとぶつかり A/P が入らなかった。CLR を 2 回だけ押して SPENS/3 が scratchpad に残り、KOUGA/-5 の行が NOT IN DATA BASE になった）。
+
+## 203. 逆推力の後の A/T の arm（2026-12-16：比較調査の候補 22 と 21。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）
+
+- 資料：
+  - FCOM p.671 (4.20.13) の注：逆推力のレバーを下げて 10 秒たつと、フラップが UP になるまで A/T は armed。armed の間に TO/GA を押すと、A/T は THR REF で作動する。同じ頁：滑走中の A/T の IDLE は、逆推力のレバーで A/T が外れるまで続く。
+  - FCOM p.677 (4.30.1)：逆推力の選択で外れたときは >AUTOTHROT DISC のメッセージと音を出さない。ATA34_2 p.644：地上で逆推力を引いた解除では A/T DISCONNECT を出さない。前から作ってある（§58・§59）。比較調査の候補 21 は、これを私の側の試験で確かめること。
+  - FCOM p.673 (4.20.15)：TO/GA スイッチは着陸で電波高度 5 ft を下がって 2 秒で抑止（AFDS の go-around のため）。p.671 の注は A/T に限った特例として、地上でもこちらを優先した。
+  - FCOM p.667 (4.20.9)：離陸の滑走の TO/GA（50 kt 未満、TO の限界）は THR REF、65 kt で HOLD。
+- 前の状態：着陸の滑走で逆推力を使ったあと、TO/GA は離陸の条件（50 kt 未満、フラップが出ている、推力の限界が TO）のときだけ A/T を入れた。着陸の滑走は 30 kt までは推力の限界が GA（`B747.68.thrlim_model.lua`）なので、止まりかけるまで何も起きなかった。逆に、止まりかけたあとの TO/GA は逆推力のレバーを下げてすぐでも入った。2026-12-13 の比較調査の X-Plane（格納の 12 秒後の TO/GA）で、私の側も新アドオンも A/T が入らないのを確かめていた。
+- 作ったもの（`B747.70.at_model.lua`）：
+  - 地上で逆推力のレバー（3D のレバー `laminar/B747/engine/throttle_reversor`。0 が下、逆推力のアイドルが −0.01。−0.005 より上げたら上げたとする：推定）が上がっている間と、下げてから 10 秒（`REV_ARM_S`、X-Plane の時計）の間は armed でない。TO/GA で A/T は入らない（推定：注は 10 秒の後に armed とだけ書く）。
+  - 10 秒の後はフラップが UP になるまで armed。TO/GA で THR REF。推力の限界は FMC のまま（滑走が 30 kt より上なら GA）。50 kt 未満・フラップが出ている・限界が TO なら、今までの離陸の TO/GA（65 kt で HOLD）。そうでなければ、離陸の HOLD は付けない（推定：注は THR REF とだけ書く）。
+  - armed は A/T が入っても続き、disconnect のあとの TO/GA でまた THR REF（注の「フラップが UP になるまで」をそのまま）。空中に出たら消す（推定）。
+  - flare の retard：AFDS は A/P が外れるまで機首下げ（NOSE LETDOWN）の間 retard を出し続ける（A/T の滑走中の IDLE のため：`B747.70.afds_model.lua`）。前は A/T が入っている間 retard が来れば IDLE にしたので、A/P が ROLLOUT のままの TO/GA の THR REF が次の周期で IDLE に戻った。地上では、空中から続く retard だけを IDLE にするようにした（接地の後に入れた A/T は flare のものでない）。
+- glue（`B747.70.xt.autopilot.lua`）：逆推力のレバー（4 本のどれか）と X-Plane の時計（`sim/time/total_running_time_sec`、ポーズで止まる）を A/T のモデルに渡す。
+- 747 の TO/GA のコマンド（`B747.40.xt.engines.lua`）は、押すたびに 4 発の逆推力の要求を消し、`prop_mode` を前進に書く（古い作り。X-Plane の TOGA キーの便宜と思われる）。実機の TO/GA スイッチにその働きは無い。ただし展開中なら、毎フレームの処理（`B747_prop_mode`）が次のフレームで逆推力に戻すので、効き目は小さい見込み（X-Plane で確かめていない）。着陸のシナリオ全体に響くので、今回は変えない（残り）。
+- 試験：
+  - `tests/autopilot/at_model_test.lua`（+17 件、221 件）：自動着陸の flare の IDLE、逆推力で外れてメッセージなし、レバーが上がっている間と下げて 9.9 秒の TO/GA は入らない、10 秒で armed、80 kt・GA の限界で THR REF、AFDS の retard が残っても 65 kt の上でも THR REF のまま、disconnect で >AUTOTHROT DISC、もう一度の TO/GA でまた THR REF。止まりかけ（20 kt、TO の限界）で下げて 3 秒の TO/GA は入らず（前は入った）、10 秒の後は離陸の THR REF と 65 kt の HOLD。フラップ UP で armed が消え、TO/GA で入らない。逆推力なし（滑走中に disconnect）の 90 kt の TO/GA は前のとおり入らない。変異 2 つ（retard の直しを戻す、10 秒を 0 にする）はどちらも落ちる。
+  - `tests/autopilot/at_rev_arm_glue_test.lua`（新、16 件）：本番の autopilot のモジュールをモックで読み込み、逆推力のレバーの dataref・X-Plane の時計・TO/GA の押した数から、10 秒の前は入らず後は THR REF になること。前のコードと、glue の受け渡し（レバーと時計）を抜いた変異はどちらも 5 件落ちる。離陸の HOLD を付けた変異は 3 件落ちる。
+  - X-Plane の新しいシナリオ `s520_at_arm_after_reverse`：RJAA 34L の自動着陸、逆推力 4 秒、格納の 4 秒後と 11 秒後の TO/GA、THR REF の写真、disconnect とブレーキ。
+- X-Plane（2026-12-16、カスタム acf）：`s520` を 3 回。A/T の確かめは 3 回ともすべて合格。
+  - 確かめたこと：接地で IDLE。逆推力で外れて >AUTOTHROT DISC なし。レバーを下げて 4 秒の TO/GA では入らない。11 秒（97 kt、限界は GA）の TO/GA で THR REF、1.5 秒そのまま（ROLLOUT のまま、65 kt の上でも HOLD にならない）。disconnect で DISC、2 回目の押しで消える。PFD の写真で FMA の THR REF（緑の枠）・ROLLOUT・LAND 3。
+  - 1 回目（09:35）は 28 合格・2 不合格・1 警告。不合格は試験の後片付け：Web API のコマンドの保持は 10 秒までなのに 20 秒の brakes_max を送って拒まれ（400）、減速しなかった。
+  - パーキング・ブレーキに直した 2 回目（10:06）は 28 合格・1 不合格。止まるのを速度計の 30 kt 未満で待ったが、速度計は 30 kt で止まる（目盛りの下限）。
+  - 対地 8 m/s で待つように直した 3 回目（10:38）は 29 合格・0 不合格。Lua の誤りは無い。
+
+## 204. 緯度・経度の報告点（2026-12-16：比較調査の候補 7。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）
+
+- 資料：
+  - FCOM p.1251 (11.31.17)：緯度か経度、ダッシュ、続く点の刻み。例：W060-10 は W060 から 10 度ごとに目的地までの点を足す。最初の報告点より前の LEGS の行に入れる。ふつうは現用点の行に入れ、点の順は FMC が整える。
+  - FCOM p.1250：緯度・経度の点は 7 文字（N47W008）で出す。度に満たない所は出さない。
+  - FCOM p.1246 (11.31.12)：航法データの洋上の報告点の 5 文字の名前（5060N など）は、航法データの点のもの。ここで作る点は乗員が入れた緯度・経度の点なので、p.1250 の 7 文字。
+- 前の作り：この形の入力は NOT IN DATA BASE だった。
+- 今の作り（`B747.68.route_model.lua`）：
+  - `parse_report`：`[NSEW]`、度（経度 3 桁、緯度 2 桁）、`-`、刻み。南と西は負。形は合うが範囲の外（経度 2 桁、緯度 3 桁、刻み 0 や 3 桁、W181、N91）は false で INVALID ENTRY。ほかの形は nil で、前のとおり（場所の名前など）。
+  - `report_crossings`：入れた行の脚の始まりから、まっすぐな脚（DIRECT、エアウェイ、TF）に沿って、最後か最初の discontinuity まで。脚を 20 NM ごとに見て、横切りを二分法で求める（経度は 180 度をまたいでもつながるように）。最初に入れた度を横切った所から、刻みごとの度を横切るたびに点。点の緯度（経度）は横切った度にそろえる（名前の度がずれないため）。active な経路の最初の脚は、機体より先だけ。
+  - `report_entry`：横切りが脚の始まりか終わりの点から 0.05 NM の内なら、その点で足さない。残りをその脚の前に、経路の順に入れる（along-track の点と同じく、脚のエアウェイや手順の名前を引き継ぎ、DIRECT TO の脚の始まりは最初の新しい点へ）。点は緯度・経度の点（`LL`、名前は p.1250 の 7 文字）。経路に入りきらないときは ROUTE FULL。
+- LEGS の頁（`B744.fms.pages.legs.lua` の `legsfix`）：どの行の上でも、その形なら報告点の入力。成功で MOD（active でない経路はそのまま変わる）。
+- 推定：
+  - 経度 3 桁と緯度 2 桁（緯度・経度の点の入力と同じ：p.1250）。刻みは 1〜99 度。
+  - 刻みの向きは経路の進む向き（W060-10 は西へ飛べば W070、W080、東へなら W050、W040）。
+  - まっすぐな脚だけを見る（弧、ホールド、条件点の脚の上は見ない）。discontinuity の先は道筋が無いので見ない。
+  - 0.05 NM の内はその点（along-track の点と同じ）。横切りの見落としを防ぐ 20 NM ごとの見方（極の近くで緯線を 20 NM の内に 2 回横切るような所は拾わない）。
+  - その行より先で最初の度を横切らないとき、足す点が 1 つも無いとき（どれも既にある点）は INVALID ENTRY。
+  - 新しい点に制限は付けない。
+- 試験：
+  - `tests/fms/route_model_test.lua`（+37）：形（W060-10、N50-5、S33-3、E170-10、範囲の外 6 つ、ほかの形 7 つ）。北大西洋の西行き（N50W008・N52W033・N50W057・N45W065）に W020-10 で W020・W030・W040・W050・W060 の 5 点、緯度は試験の側の大円の式と 1e-6 度で一致、経度はちょうど。その先の行の上、横切らない度、範囲の外、最後の後は INVALID ENTRY で経路は変わらない。N52W030 が W030 の上にあれば足さない。どれも既にある点なら INVALID ENTRY。南行きの N54-2（N54・N52・N50）。180 度をまたぐ東行きの E170-10（E170・180・W170）。discontinuity で止まる。ROUTE FULL。active な経路の DIRECT TO の脚で、機体が W020 を過ぎていれば W020-10 は INVALID ENTRY、W030-10 は W030 が新しい現用点になり DIRECT TO の始まりがそこへ移る。変異 3 つ（機体の位置を見ない、点の上の許しを無くす、度にそろえない）はどれも落ちる。
+  - `tests/fms/legs_pages_test.lua`（+13）：キーで。DELTA の後に N37E142 を足し、DELTA の行に E141-1 で N37E141（MOD、scratchpad は空）、EXEC で X-Plane の FMS に緯度・経度の点。E141-0、E139-1、N37E142 の行の上の E141-1、E142-1 は INVALID ENTRY。
+  - `s521_fmc_latlon_report`（新）：RJAA→XAC の脚の上で、RTE に DIRECT XAC・N33E138、1L に N35-1 で N35E139（現用点）と N34E138、EXEC で LNAV が N35E139 を順送り、N35-0・N36-1・N34-1 は INVALID ENTRY。CDU と ND を撮る。
+- X-Plane（2026-12-16、カスタム acf）：`s521` を 3 回。
+  - 1 回目（09:47）は 26 合格・1 不合格。CDU の MOD LEGS（N35E139、XAC、N34E138、N33E138。scratchpad は空）、EXEC、LNAV の順送り（北緯 34.9997 度、xtk は 0.5 NM の内）、INVALID ENTRY の 3 つ（N35-0、N36-1、N34-1）は合格。落ちたのは ND の現用点で、X-Plane の飛行計画が名前を 6 文字に切った N35E13 だった（§205 で直した）。
+  - §205 の後の 2 回目（10:28）は 27 合格・0 不合格（警告 1：空中開始の直後にエンジンが止まっていて、開始をやり直した。試験には響かない）。ND の現用点は N35E139。
+  - PROGRESS 1 の確かめを足した 3 回目（10:47）は 31 合格・0 不合格。
+  - Lua の誤りは無い。
+
+## 205. X-Plane の飛行計画が 6 文字で切る点の名前（2026-12-16：§204 の s521 で見つけた不具合。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）
+
+- 見つけたこと：s521（§204）で、ND の現用点が N35E139 でなく N35E13 と出た。地図の記号の名前も N35E13・N34E13 だった。
+  - X-Plane の飛行計画（FMS）は、点の名前の先頭 6 文字しか持たない。FMC は `xtlua/loadtoFMS` に 7 文字のまま書く。
+  - ND の現用点・次の点（`getCurrentWayPoint`）と、地図の飛行計画の記号（`xtlua/fms` の [8]）は、X-Plane の名前を出していた。
+  - 前から VECTORS が VECTOR と出ていた（コードに VECTOR の扱いがあった）のも同じ理由。7 文字の高度の条件点（(12000)）も同じ。
+- 資料：
+  - FCOM p.1250 (11.31.16)：緯度・経度の点の名前は 7 文字（N47W008）。
+  - FCOM p.1147 (10.40.39)：ND の現用点の名前（MAP、MAP CTR、PLAN）。p.1148 (10.40.40)：経路の点の記号と名前。
+  - FCOM p.1371 (11.42.27) の図：PROGRESS 1 の桁。名前は 1〜7 桁目、LAST の ALT は 8〜12 桁目、TO・NEXT の DTG は 9〜12 桁目（右寄せ）、ETA は 14〜17、燃料は 20〜24。
+- 今の作り：
+  - FMC（`B747.68.xt.fms.lua`）：`B747_fms_row_ident(k, xp)`。X-Plane の行 k の名前が 6 文字以上で、FMC が読み込んだ計画（routeMap）の行 k の名前の頭なら、FMC の名前を返す。ほか（別の計画の行など）は X-Plane の名前。ND の現用点と次の点に使う。次の点が VECTORS の時も、前の VECTOR と同じく ETA を出さない（現用点の側は前から両方）。
+  - 新しい dataref `laminar/B747/fms/route_idents`（文字列。init の `B747.68.fms.lua` で作る）：JSON の配列で、`xtlua/fms` の行ごとに、切られた行は FMC の名前、ほかは ""。変わった時だけ、1 秒に 1 回まで書く。X-Plane の計画が空なら "[]"（XTLua は "" になる文字列を渡さないので）。
+  - ND（`B747.61.xt.nd.lua`）：その文字列が変わった時に読み、地図の飛行計画の記号の名前に使う。X-Plane の名前がその頭である時だけ（2 つのプラグインの計画が 1 回の読みずれている間の食い違いを避ける）。読めない文字列なら X-Plane の名前。
+  - CDU の PROGRESS 1（`B744.fms.pages.progress.lua`）：TO・NEXT・LAST の名前の欄を 7 文字（1〜7 桁目）にした。ほかの欄は今までの桁（p.1371 の図）。
+    - 前は 5 文字と空白 3 つ（LAST は 2 つ）で、7 文字の名前では行が 26 文字になり、右端（燃料）が切れていた。予測のある時の TO・NEXT（FMC の脚の名前）は、緯度・経度の点で前からそうだった。
+    - 5 文字以下の名前の表示は変わらない。
+    - 7 文字の名前では LAST の ALT と間が空かない（図の桁のまま。7 文字の名前の LAST の図は資料に無い）。
+  - POS REPORT（ATC への位置通報、§119）の LAST も、同じ値（`laminar/B747/nd/last_waypoint`）なので 7 文字になる。
+- 試験：
+  - `tests/fms/nd_route_idents_test.lua`（新、32）：
+    - FMC の経路 ZZAA RW16R、DIRECT N35E141、DIRECT ALPHA、Z1 CHARL、ZZBB。試験が X-Plane を演じ、名前を 6 文字に切る（N35E14）。
+    - ND の現用点 N35E141、次の点 ALPHA。route_idents は N35E141 の行だけ。`B747_fms_row_ident` は、頭でない名前・6 文字未満・無い行では X-Plane の名前。
+    - PROGRESS 1：予測なしと予測ありの両方で、TO N35E141 が 1〜7 桁、DTG 9〜12、ETA 14〜17、燃料 20〜24、24 文字。NEXT ALPHA は前と同じ桁。
+    - 次の点が VECTORS（試験が FMC の名前を置き換える。合成の航法データに誘導の脚が無いので）：ND は VECTORS、ETA なし。
+    - X-Plane の計画が空：route_idents は "[]"。
+    - 直す前のコードでは 8 件が落ちる（N35E14、行が 25・26 文字、route_idents が無い）。VECTORS の分岐を外した変異も落ちる。
+  - `tests/displays/nd_route_wpts_test.lua`（+8、計 40）：ND のモジュールに、X-Plane の行 N35E14 と route_idents（1 回遅れて読める形）。記号の名前は N35E140（現用点の色のまま）。頭でない名前、読めない文字列では X-Plane の名前。
+  - シナリオで PROGRESS の行を見るもの（s131・s178・s454・s458 など）は、どれも 5 文字以下の名前なので、期待はそのまま。
+- X-Plane（2026-12-16、カスタム acf）：s521（§204）の 2 回目（10:28）と 3 回目（10:47）。
+  - ND の右上の現用点は N35E139（1 回目は N35E13）。写真で、地図の名前も N35E139（現用点、マゼンタ）・XAC・N34E138。
+  - 3 回目に PROGRESS 1 の確かめを足した（31 合格）：LAST `N35E139 9890 0106z  85.5`、TO `XAC       19 0110   84.9`、NEXT `N34E138   71 0121   83.3`。どれも 24 文字で、DTG・ETA・燃料は 5 文字の名前の行と同じ桁。CDU の写真でも桁がそろっている。
+  - Lua の誤りは無い。

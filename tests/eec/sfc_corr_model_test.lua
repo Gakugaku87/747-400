@@ -115,4 +115,118 @@ for _, fl in ipairs({39, 41, 43}) do
     T.near(sum[fl] / n[fl], 1, 0.015, string.format("FL%d: the cells' mean over the model's %+.2f %%", fl * 10, (sum[fl] / n[fl] - 1) * 100))
 end
 
+-- (2026-12-16, notes/AERO.md §3.34) the GE's and the RB211's fuel per thrust
+-- over the P&W's: standing, the ICAO databank's sea level static points
+-- (1PW041, 1GE023, 1RR011: kg/s over the rated thrust at the same share)
+T.equal(S.engine_ratio(0, 200, 0.8, 0.5), 1, "the P&W: 1")
+T.equal(S.engine_ratio(3, 200, 0.8, 0.5), 1, "an unknown type: 1")
+T.equal(S.engine_ratio(1, nil, 0.8, 0.5), 1, "no thrust: 1")
+T.equal(S.engine_ratio(1, 200, nil, 0.5), 1, "no Mach: 1")
+T.near(S.engine_ratio(1, 254.3, 0), (2.353 / 254.3) / (2.449 / 252.4), 1e-12, "GE standing at its rated 254.3 kN: 0.954 (ICAO 100 %)")
+T.near(S.engine_ratio(1, 0.85 * 254.3, 0), (1.913 / 254.3) / (1.981 / 252.4), 1e-12, "GE at 85 %: 0.958")
+T.near(S.engine_ratio(1, 0.30 * 254.3, 0), (0.632 / 254.3) / (0.647 / 252.4), 1e-12, "GE at 30 %: 0.970")
+T.near(S.engine_ratio(1, 0.07 * 254.3, 0), (0.205 / 254.3) / (0.188 / 252.4), 1e-12, "GE at idle (7 %): 1.082")
+T.near(S.engine_ratio(1, 0, 0), S.engine_ratio(1, 0.07 * 254.3, 0), 1e-12, "below idle: flat")
+T.near(S.engine_ratio(1, 300, 0), S.engine_ratio(1, 254.3, 0), 1e-12, "above the rating: flat")
+T.near(S.engine_ratio(1, (0.30 + 0.85) / 2 * 254.3, 0), ((0.632 / 254.3) / (0.647 / 252.4) + (1.913 / 254.3) / (1.981 / 252.4)) / 2, 1e-12, "between: in proportion")
+T.near(S.engine_ratio(2, 264.4, 0), (2.730 / 264.4) / (2.449 / 252.4), 1e-12, "RB211 at its rated 264.4 kN: 1.064")
+T.near(S.engine_ratio(2, 0.07 * 264.4, 0), (0.260 / 264.4) / (0.188 / 252.4), 1e-12, "RB211 at idle: 1.320")
+T.near(S.engine_ratio(1, 254.3, 0.1), S.engine_ratio(1, 254.3, 0), 1e-12, "GE at M.1: still the ICAO's")
+-- in flight from M.3: the GE's FCOM fit, the RB211 the P&W's
+T.near(S.engine_ratio(1, 200, 0.3, 0.5), 0.9483 - 0.0956 * 0.5 + 0.0869 * 0.33, 1e-12, "GE at M.3: the fit's (the Mach at the cells' lowest, .33)")
+T.near(S.engine_ratio(1, 200, 0.85, 0.5), 0.9483 - 0.0956 * 0.5 + 0.0869 * 0.85, 1e-12, "GE cruising, CL 0.5 M.85: 0.974")
+T.near(S.engine_ratio(1, 200, 0.95, 0.5), S.engine_ratio(1, 200, 0.853, 0.5), 1e-12, "above the cells' Mach: theirs")
+T.near(S.engine_ratio(1, 200, 0.5, 1.4), S.engine_ratio(1, 200, 0.5, 0.59), 1e-12, "a flap's lift coefficient: the cells' highest")
+T.near(S.engine_ratio(1, 200, 0.5, 0.1), S.engine_ratio(1, 200, 0.5, 0.33), 1e-12, "a light one's: the cells' lowest")
+T.near(S.engine_ratio(1, 200, 0.5, nil), S.engine_ratio(1, 200, 0.5, 0.46), 1e-12, "no lift coefficient: the cells' middle")
+T.equal(S.engine_ratio(2, 200, 0.8, 0.5), 1, "RB211 in flight: the P&W's (no source)")
+T.near(S.engine_ratio(1, 254.3, 0.2, 0.5), (S.engine_ratio(1, 254.3, 0) + S.engine_ratio(1, 254.3, 0.3, 0.5)) / 2, 1e-12, "GE at M.2: half way")
+T.near(S.engine_ratio(2, 264.4, 0.2), (S.engine_ratio(2, 264.4, 0) + 1) / 2, 1e-12, "RB211 at M.2: half way to the P&W's")
+T.near(S.lift_coefficient(300000, 23842, 0.84), 300000 * 9.80665 / (0.7 * 23842 * 0.84 ^ 2 * 541.16), 1e-12, "the lift coefficient: W g / (0.7 p M^2 S)")
+T.equal(S.lift_coefficient(300000, 101325, 0), nil, "standing: none")
+T.equal(S.lift_coefficient(nil, 101325, 0.5), nil, "no weight: none")
+
+-- the GE's fit against its cells: each FCOM cell of the CF6-80C2B1F's long
+-- range cruise (PI.21.2) and holding (PI.21.6) over the PW4056's (PI.11.2,
+-- PI.11.6) at the same weight (within the P&W's tables) and altitude, the
+-- P&W's moved to the GE cell's Mach on the FMC's polar: within 3.5 %, rms
+-- 1.1 %, each group's mean within 1 % (the high holding's within 1.5 %)
+local PD = dofile("plugins/xtlua_keysystems/scripts/B747.68.xt.fms/B747.68.perf_db.lua")
+local PWT, GET = PD.tables(0), PD.tables(1)
+local s2, nc, worst = 0, 0, 0
+local grp = {}
+local function cell(kind, kg, ft, mach, r)
+    local _, cl = PD.drag(PWT, kg, ft, mach)
+    local e = r - S.ge_flight(cl, mach)
+    s2, nc = s2 + e * e, nc + 1
+    if math.abs(e) > math.abs(worst) then worst = e end
+    local g = kind .. (ft < 15000 and " below 15,000 ft" or ft < 30000 and " 15,000-29,000 ft" or " from FL300")
+    grp[g] = grp[g] or {0, 0}
+    grp[g][1], grp[g][2] = grp[g][1] + e, grp[g][2] + 1
+    T.near(e, 0, 0.035, string.format("%s %.0f t %d ft M%.3f: the FCOM's %.3f, the fit's %.3f", kind, kg / 1000, ft, mach, r, r - e))
+end
+for _, wl in ipairs(GET.LRC_W) do
+    local kg = wl * 1000 * PD.LB
+    local i, j = PD.bracket(PWT.LRC_W, kg / 1000)
+    if kg >= 200000 and kg <= 400000 then
+        for _, a in ipairs(GET.LRC_ALT) do
+            local c = GET.LRC[wl][a]
+            if c and PWT.LRC[PWT.LRC_W[i]][a] and PWT.LRC[PWT.LRC_W[j]][a] then
+                local ft = a * 1000
+                local mp, _, fp = PD.lrc(PWT, kg, ft)
+                local pw = fp * PD.cruise_ff(PWT, kg, ft, c[2]) / PD.cruise_ff(PWT, kg, ft, mp)
+                cell("cruise", kg, ft, c[2], c[4] * PD.LB / pw)
+            end
+        end
+        for k, ft in ipairs(GET.HOLD_ALT) do
+            local c = GET.HOLD[wl] and GET.HOLD[wl][k]
+            local mach = c and PD.cas_to_mach(c[2], ft)
+            -- (the two cells at M.82 are the 747-400F's maximum altitudes,
+            -- over the PW4056's: not compared)
+            if c and mach <= 0.80 and PWT.HOLD[PWT.LRC_W[i]][k] and PWT.HOLD[PWT.LRC_W[j]][k] then
+                local _, fp = PD.hold(PWT, kg, ft)
+                cell("holding", kg, ft, mach, c[3] * PD.LB / fp)
+            end
+        end
+    end
+end
+T.check(nc >= 140, "the cells compared: " .. nc)
+T.near(math.sqrt(s2 / nc), 0, 0.011, string.format("rms %.2f %% (worst %+.2f %%)", math.sqrt(s2 / nc) * 100, worst * 100))
+for g, v in pairs(grp) do
+    T.near(v[1] / v[2], 0, g == "holding from FL300" and 0.015 or 0.01, string.format("%s: the cells' mean over the fit %+.2f %% (%d)", g, v[1] / v[2] * 100, v[2]))
+end
+
+-- the RB211's 1 in flight against PMDG's long range cruise RR-RB211
+-- (PMDG_CRZ p.35, FL300-370, 300 to 200 t: Mach, FF/ENG kg/h; PMDG 由来, no
+-- real-aircraft source) over the FCOM PW4056's at the same weight and
+-- altitude, the P&W's moved to the RB211 cell's Mach on the FMC's polar:
+-- each within 2 % (the worst -1.6 %, FL360 200 t), the mean within 1 %
+local RRW = {300, 290, 280, 270, 260, 250, 240, 230, 220, 210, 200}
+local RRLRC = {
+  [37] = {{.855, .853, .852, .849, .846, .842, .837, .832, .825, .818, .809}, {2589, 2467, 2362, 2267, 2177, 2095, 2017, 1940, 1862, 1784, 1708}},
+  [36] = {{.853, .851, .848, .845, .841, .837, .831, .825, .817, .809, .800}, {2531, 2431, 2338, 2251, 2172, 2095, 2018, 1940, 1862, 1786, 1709}},
+  [35] = {{.850, .847, .844, .840, .836, .830, .824, .817, .809, .800, .790}, {2514, 2424, 2340, 2261, 2185, 2107, 2029, 1951, 1875, 1797, 1719}},
+  [34] = {{.846, .842, .839, .834, .829, .823, .816, .809, .800, .790, .779}, {2512, 2429, 2351, 2275, 2197, 2119, 2041, 1964, 1886, 1808, 1732}},
+  [33] = {{.841, .837, .833, .828, .821, .815, .808, .800, .790, .780, .769}, {2520, 2442, 2365, 2287, 2208, 2131, 2054, 1976, 1898, 1821, 1747}},
+  [32] = {{.836, .831, .826, .820, .814, .807, .799, .790, .780, .769, .757}, {2534, 2456, 2378, 2299, 2221, 2144, 2066, 1987, 1911, 1836, 1758}},
+  [31] = {{.830, .824, .818, .812, .806, .798, .789, .779, .769, .757, .742}, {2547, 2468, 2390, 2312, 2235, 2156, 2078, 2001, 1927, 1848, 1764}},
+  [30] = {{.822, .817, .811, .804, .796, .788, .779, .769, .758, .743, .727}, {2560, 2482, 2405, 2327, 2248, 2170, 2093, 2018, 1940, 1855, 1765}},
+}
+local rsum, rn, rworst = 0, 0, 0
+for fl, row in pairs(RRLRC) do
+    for i, w in ipairs(RRW) do
+        local kg, ft, mach = w * 1000, fl * 1000, row[1][i]
+        local mp, _, fp = PD.lrc(PWT, kg, ft)
+        local pw = fp * PD.cruise_ff(PWT, kg, ft, mach) / PD.cruise_ff(PWT, kg, ft, mp)
+        local _, cl = PD.drag(PWT, kg, ft, mach)
+        local fd = PD.drag(PWT, kg, ft, mach) / 4 / 1000 / (PD.atmos(ft) / 101325)
+        local e = row[2][i] / pw - S.engine_ratio(2, fd, mach, cl)
+        rsum, rn = rsum + e, rn + 1
+        if math.abs(e) > math.abs(rworst) then rworst = e end
+        T.near(e, 0, 0.02, string.format("RB211 FL%d %d t M%.3f: PMDG's over the P&W's %.3f, the model's %.3f", fl * 10, w, mach, row[2][i] / pw, S.engine_ratio(2, fd, mach, cl)))
+    end
+end
+T.equal(rn, 88, "PMDG's RB211 cells compared")
+T.near(rsum / rn, 0, 0.01, string.format("RB211: PMDG's over the P&W's, the mean over the model's %+.2f %% (worst %+.2f %%)", rsum / rn * 100, rworst * 100))
+
 T.done()

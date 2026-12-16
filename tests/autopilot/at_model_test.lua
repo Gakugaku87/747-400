@@ -928,4 +928,75 @@ do
     T.check(t.engaged and A.fma(t) == A.THR_REF, "stopped, the next takeoff's TO/GA: THR REF")
 end
 
+-- (2026-12-16) the A/T armed after the reversers (FCOM p.671 (4.20.13)'s
+-- note): ten seconds after the reverse thrust levers are down it is armed
+-- until the flaps are UP, and a TO/GA push activates it in THR REF. Not
+-- while the levers are up nor in those ten seconds (estimate: the note arms
+-- it only then; before, the takeoff's push under 50 kt on the TO limit took
+-- it at once). Before, a push in the landing's roll after the reversers
+-- (over 50 kt, or on the GA limit) engaged nothing
+do
+    local s = A.new()
+    local L = {ground = true, ra = 0, cas = 120, flaps_up = false, limit_ga = true, pitch = "FLARE", retard = true}
+    A.update(s, inp{pitch = "GS", spd = true, ra = 1000, cas = 150, flaps_up = false, limit_ga = true, now = 0})
+    A.update(s, inp{pitch = "FLARE", retard = true, ra = 20, cas = 140, flaps_up = false, limit_ga = true, now = 0.5})
+    A.update(s, inp(with(L, {now = 1})))
+    T.equal(A.fma(s), A.IDLE, "after the reversers: the flare retard's IDLE through the touchdown first")
+    A.update(s, inp(with(L, {reverse = true, rev_lever = true, now = 2})))
+    T.check(not s.engaged and not s.disc, "the reversers: off without AUTOTHROT DISC (ATA34_2 p.644)")
+    -- the A/P still engaged in ROLLOUT: the AFDS's retard kept through the
+    -- nose letdown (B747.70.afds_model.lua)
+    local R = {ground = true, ra = 0, flaps_up = false, limit_ga = true, pitch = nil, retard = true}
+    A.update(s, inp(with(R, {cas = 110, reverse = true, rev_lever = true, toga = true, now = 3})))
+    T.check(not s.engaged, "TO/GA with the reverse levers up: none")
+    A.update(s, inp(with(R, {cas = 100, reverse = true, now = 6})))
+    T.check(not s.rev_armed, "the levers down (the sleeves still out): not armed yet")
+    A.update(s, inp(with(R, {cas = 90, now = 11})))
+    A.update(s, inp(with(R, {cas = 90, toga = true, now = 15.9})))
+    T.check(not s.engaged, "TO/GA 9.9 s after the levers came down: none")
+    A.update(s, inp(with(R, {cas = 80, now = 16.1})))
+    T.check(s.rev_armed, "10 s after the levers came down: armed (FCOM p.671)")
+    A.update(s, inp(with(R, {cas = 80, toga = true, now = 16.2})))
+    T.check(s.engaged and A.fma(s) == A.THR_REF, "then TO/GA at 80 kt on the GA limit: THR REF (before: nothing)")
+    A.update(s, inp(with(R, {cas = 85, now = 17})))
+    T.equal(A.fma(s), A.THR_REF, "the AFDS's retard still on, over 65 kt: THR REF kept (not the flare's IDLE, not the takeoff's HOLD)")
+    A.update(s, inp(with(R, {cas = 85, disc = true, now = 18})))
+    T.check(not s.engaged and s.disc, "the disconnect switch: off with AUTOTHROT DISC")
+    A.update(s, inp(with(R, {cas = 80, toga = true, now = 19})))
+    T.check(s.engaged and A.fma(s) == A.THR_REF and not s.disc, "TO/GA again: THR REF (armed until the flaps are UP)")
+end
+-- the levers' ten seconds before the takeoff's push: under 50 kt on the TO
+-- limit (stopped after the reversers) none until they are over; armed until
+-- the flaps are UP, then a push in the roll nothing again
+do
+    local s = A.new()
+    local S = {ground = true, ra = 0, cas = 20, flaps_up = false, limit_to = true, pitch = nil}
+    A.update(s, inp{pitch = "GS", spd = true, ra = 1000, cas = 150, flaps_up = false, limit_ga = true, now = 0})
+    A.update(s, inp(with(S, {reverse = true, rev_lever = true, now = 1})))
+    A.update(s, inp(with(S, {now = 2})))
+    A.update(s, inp(with(S, {toga = true, now = 5})))
+    T.check(not s.engaged, "stopped, TO/GA 3 s after the levers came down: none (before: THR REF at once)")
+    A.update(s, inp(with(S, {toga = true, now = 12.5})))
+    T.check(s.engaged and A.fma(s) == A.THR_REF and s.to == "thr", "after the 10 s under 50 kt on TO: the takeoff's THR REF")
+    A.update(s, inp(with(S, {cas = 66, now = 20})))
+    T.equal(A.fma(s), A.HOLD, "that takeoff's roll: HOLD at 65 kt (FCOM p.667)")
+    local f = A.new()
+    local R = {ground = true, ra = 0, cas = 90, flaps_up = false, limit_ga = true, pitch = nil}
+    A.update(f, inp{pitch = "GS", spd = true, ra = 1000, cas = 150, flaps_up = false, limit_ga = true, now = 0})
+    A.update(f, inp(with(R, {reverse = true, rev_lever = true, now = 1})))
+    A.update(f, inp(with(R, {now = 2})))
+    A.update(f, inp(with(R, {now = 12.5})))
+    T.check(f.rev_armed, "armed 10 s after")
+    A.update(f, inp(with(R, {cas = 60, flaps_up = true, now = 30})))
+    T.check(not f.rev_armed, "the flaps UP: no longer armed (FCOM p.671)")
+    A.update(f, inp(with(R, {cas = 60, flaps_up = true, toga = true, now = 31})))
+    T.check(not f.engaged, "then TO/GA at 60 kt: nothing")
+    local n = A.new()
+    A.update(n, inp{pitch = "GS", spd = true, ra = 1000, cas = 150, flaps_up = false, limit_ga = true, now = 0})
+    A.update(n, inp(with(R, {cas = 100, pitch = "FLARE", retard = true, disc = true, now = 1})))
+    A.update(n, inp(with(R, {cas = 90, now = 15})))
+    A.update(n, inp(with(R, {cas = 90, toga = true, now = 16})))
+    T.check(not n.engaged, "no reversers (the A/T disconnected in the roll): TO/GA at 90 kt nothing, as before")
+end
+
 T.done()

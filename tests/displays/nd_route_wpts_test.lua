@@ -169,4 +169,37 @@ rl:set(WPTS, "[]")
 run(rl, 0.7)
 T.equal(slot(rl, "capt", "MODWP"), nil, "and gone")
 
+-- (2026-12-16) the FMC's names where X-Plane's flight plan cut them to six
+-- characters (laminar/B747/fms/route_idents: one string a row of
+-- xtlua/fms, "" where X-Plane's is whole; s521 in X-Plane: N35E13 for the
+-- FMC's N35E139; FCOM p.1250 (11.31.16): seven characters, N47W008),
+-- read a pass late as XTLua reads another plugin's string
+local IDENTS = "laminar/B747/fms/route_idents"
+local CUT = '[[0,512,0,0,34.9,140.0,"AAA","AAA",0,false],[0,512,0,0,35.5,140.0,"N35E14","N35E14",12000,true],'
+    .. '[0,512,0,0,36.0,140.0,"CCC","CCC",35000,false]]'
+local ri, ndi = start{lagged = {IDENTS}}
+ri:set("xtlua/fms", CUT)
+ndi.ns.decodeFlightPlan()
+run(ri, 0.5)
+T.check(slot(ri, "capt", "N35E14") ~= nil, "without the FMC's names: X-Plane's N35E14")
+ri:set(IDENTS, '["","N35E140",""]')
+run(ri, 0.7)
+n, c = slot(ri, "capt", "N35E140")
+T.check(n ~= nil, "the FMC's N35E140 on the ND (before: X-Plane's N35E14)")
+T.equal(c, "redtext", "the active waypoint's colour (magenta) as before")
+T.equal(slot(ri, "capt", "N35E14"), nil, "not N35E14")
+T.check(slot(ri, "capt", "CCC") ~= nil, "the next row X-Plane's CCC")
+-- a name X-Plane's does not start (the two plugins' plans a read apart):
+-- X-Plane's
+ri:set(IDENTS, '["","ZZZ0001",""]')
+run(ri, 0.7)
+T.check(slot(ri, "capt", "N35E14") ~= nil and slot(ri, "capt", "ZZZ0001") == nil, "a name X-Plane's does not start: X-Plane's")
+-- a string that does not decode: X-Plane's, the module still running
+ri:set(IDENTS, '["","N35E1')
+run(ri, 0.7)
+T.check(slot(ri, "capt", "N35E14") ~= nil, "a string that does not decode: X-Plane's")
+ri:set(IDENTS, '["","N35E140",""]')
+run(ri, 0.7)
+T.check(slot(ri, "capt", "N35E140") ~= nil, "and the FMC's again")
+
 T.done()

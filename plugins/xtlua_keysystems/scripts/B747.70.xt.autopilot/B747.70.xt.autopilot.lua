@@ -1067,6 +1067,10 @@ local afdsTogaPushes = nil
 -- mode (step 9f2)
 dofile("B747.70.at_model.lua")
 simDR_at_rev_deploy = find_dataref("sim/flightmodel2/engines/thrust_reverser_deploy_ratio")
+-- (2026-12-16) the reverse thrust levers (B747.01's 3D levers: 0 down, -1
+-- full reverse, reverse idle -0.01) for the A/T armed ten seconds after they
+-- are down (FCOM p.671)
+B747DR_at_rev_lever = find_dataref("laminar/B747/engine/throttle_reversor")
 -- (step 9f3) the A/T's power (ATA34_2 p.450): the servo's excitation on
 -- the F/O transfer bus (FMC R's too; FMC L the APU standby bus), its drive
 -- on DC buses 1 and 2 (either: estimate)
@@ -1150,12 +1154,18 @@ local function afds_at()
 	-- the landing flaps (25 or 30: the handle's detents at sixths) for the
 	-- THR switch on GA (FCOM p.642)
 	i.flaps_landing = simDR_flap_ratio_control >= 5 / 6 - 0.01
-	local rev, idle = false, true
+	local rev, idle, revLever = false, true, false
 	for e = 0, 3 do
 		if simDR_at_rev_deploy[e] > 0.01 then rev = true end
 		if B747DR_throttle[e] > 0.01 then idle = false end
+		-- (2026-12-16) a reverse lever up (at reverse idle or more: half of
+		-- its -0.01, estimate)
+		if B747DR_at_rev_lever[e] < -0.005 then revLever = true end
 	end
 	i.reverse, i.lever_idle = rev, idle
+	-- (2026-12-16) the A/T armed after the reversers (FCOM p.671): the
+	-- levers, and X-Plane's clock for its ten seconds (it stops in a pause)
+	i.rev_lever, i.now = revLever, simDRTime
 	local lim = B747DR_ref_thr_limit_mode
 	i.limit_to = string.find(lim, "TO", 1, true) ~= nil
 	i.limit_ga = lim == "GA"
