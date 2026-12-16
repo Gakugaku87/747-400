@@ -72,7 +72,7 @@ local function update(force)
   end
   calc.target = t
   if not t then return calc end
-  local _, d = R.course(simDR_latitude, simDR_longitude, t.fix.lat, t.fix.lon)
+  local _, d = R.course(B747_fmc_lat(), B747_fmc_lon(), t.fix.lat, t.fix.lon)
   calc.dtg = d
   local s = B747_fms_pred_input_last and B747_fms_pred_input_last()
   if t.alt and s then
@@ -185,7 +185,7 @@ function fmsFunctions.offpathfix(fmsO, value)
     return
   end
   if not string.match(sp, "^%w%w?%w?%w?%w?$") then fmsO["notify"] = "NOT IN DATA BASE" return end
-  local list = R.candidates(B747_fmc_route, sp, simDR_latitude, simDR_longitude, true)
+  local list = R.candidates(B747_fmc_route, sp, B747_fmc_lat(), B747_fmc_lon(), true)
   B747_fmc_with_point(fmsO, sp, nil, function(p)
     offpath.fix, offpath.spd, offpath.alt = p, nil, nil
     fmsO["scratchpad"] = ""

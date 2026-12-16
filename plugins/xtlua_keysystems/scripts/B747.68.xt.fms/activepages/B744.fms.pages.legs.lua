@@ -110,7 +110,7 @@ local function title(st)
 end
 
 -- the airplane's position (the active waypoint's leg)
-local function airplane() return {lat = simDR_latitude, lon = simDR_longitude} end
+local function airplane() return {lat = B747_fmc_lat(), lon = B747_fmc_lon()} end
 
 -- where leg `i` starts: the airplane for the active route's first leg,
 -- else the waypoint before it (the origin's runway or the origin before

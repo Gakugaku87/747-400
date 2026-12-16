@@ -1512,6 +1512,13 @@ local function runway_course(st, c, id)
     if side == "T" then return (tonumber(num) * 10) % 360 end
     return true_of(st, tonumber(num) * 10, rw)
 end
+-- (2026-12-16) RTE 1's departure runway's course (true), nil without one
+-- (the TO/GA switch's position update with POS SHIFT: B747.68.xt.fms.lua)
+function M.departure_course(st)
+    local r = st.rte
+    if not (r and r.origin and r.runway and r.runway.ident) then return nil end
+    return runway_course(st, st.N.cifp(st.db, r.origin.ident), r.runway.ident)
+end
 -- a true course as the CDU shows it: magnetic at `p`, whole degrees 0-359
 local function mag_of(st, crs, p)
     local var = st.N.variation and st.N.variation(st.db, p.lat, p.lon) or 0

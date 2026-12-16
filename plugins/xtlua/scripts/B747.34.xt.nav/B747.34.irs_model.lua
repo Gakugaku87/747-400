@@ -43,6 +43,18 @@ M.C_DC_S = 300                  -- the center IRU on the hot battery bus without
 -- estimates (no values in the sources): the IRU's own latitude against the
 -- entered one at the end of the alignment ("varies with latitude": p.344)
 M.LAT_CHECK_DEG = 1
+-- (2026-12-16; notes/ATA-34-61-FMC.md §206) each IRU's position error in
+-- navigation: the position it took at its alignment (the entered one; a
+-- fast alignment's without an entry its own from before; none at a quick
+-- start), then a drift at a constant velocity in its position and ground
+-- speed (in NAV on the ground its ground speed is its drift rate: ATA34_2
+-- p.356). Estimates (no rate in the sources): each IRU's drift a random
+-- direction and speed, 95 % of them under M.DRIFT_95_KT (FCTM p.61:
+-- without GPS the FMC meets RNP 10 for six hours after its last radio
+-- update; the three's mix about 1.2 kt then); a failure's drift (the
+-- test's laminar/B747/irs/fail/drift_kt) east at that speed
+M.DRIFT_95_KT = 2.0
+M.random = math.random          -- the tests set their own
 
 local function three(v) return {v, v, v} end
 
@@ -63,6 +75,7 @@ function M.inputs()
         hdg = 0,
         mag_hdg = 0,                -- the airplane's magnetic heading (for the attitude mode's heading)
         align_s = M.ALIGN_S,        -- the full alignment's time (the simconfig option)
+        drift_fail = three(0),      -- a failure's drift east (kt)
     }
 end
 
@@ -70,13 +83,34 @@ local function iru()
     return {mode = M.M_OFF, t = 0, fast = false, aligned = false, entered = false, lat_wrong = false,
         lat_fails = 0, failed = false, off_t = M.OFF_RESET_S, motion = false, still_t = M.MOTION_CLEAR_S,
         dc_t = 0, c_dc_t = 0, c_cut = false, hdg_set = false, hdg_off = 0,
-        last_lat = nil, last_lon = nil, ent_lat = 0, ent_lon = 0}
+        last_lat = nil, last_lon = nil, ent_lat = 0, ent_lon = 0,
+        en = 0, ee = 0, dn = 0, de = 0}    -- the position error (NM north, east), the drift (kt)
 end
 
 local function out_iru()
     return {mode = M.M_OFF, aligned = false, time_left = 0, att_valid = false, hdg_valid = false, nav_valid = false,
         on_dc = false, ac_fail = false, dc_fail = false, failed = false, align_memo = false,
-        motion = false, hdg = 0}
+        motion = false, hdg = 0, en = 0, ee = 0, vn = 0, ve = 0}
+end
+
+-- a new drift: a random direction and speed (two normal components, so
+-- the speed is Rayleigh with 95 % under M.DRIFT_95_KT)
+local SIGMA_PER_95 = 1 / math.sqrt(-2 * math.log(0.05))
+local function new_drift(u)
+    local r = math.sqrt(-2 * math.log(1 - M.random()))
+    local a = 2 * math.pi * M.random()
+    local sigma = M.DRIFT_95_KT * SIGMA_PER_95
+    u.dn, u.de = sigma * r * math.cos(a), sigma * r * math.sin(a)
+end
+-- the start of navigation: the position taken (the entered one, else its
+-- own) and a new drift
+local function nav_start(u, inp, entered)
+    if entered then
+        local k = math.max(math.cos(math.rad(inp.lat)), 0.01)
+        u.en = (u.ent_lat - inp.lat) * 60
+        u.ee = ((u.ent_lon - inp.lon + 540) % 360 - 180) * 60 * k
+    end
+    new_drift(u)
 end
 
 function M.new()
@@ -100,6 +134,8 @@ function M.align_now(s, inp)
             u.mode, u.t, u.fast, u.aligned, u.entered, u.lat_wrong = M.M_NAV, 0, false, true, true, false
             u.motion, u.still_t = false, M.MOTION_CLEAR_S
             u.last_lat, u.last_lon = inp.lat, inp.lon
+            u.en, u.ee = 0, 0
+            nav_start(u, inp, false)
         end
     end
     s.rejected, s.fast_rejects = nil, 0
@@ -243,6 +279,7 @@ function M.update(s, inp, dt)
             if u.aligned and msu == M.NAV then
                 u.mode, u.fast, u.lat_fails = M.M_NAV, false, 0
                 u.last_lat, u.last_lon = inp.lat, inp.lon
+                nav_start(u, inp, u.entered)
             end
         end
         if u.mode ~= M.M_ALIGN then u.motion = false end
@@ -270,6 +307,8 @@ function M.update(s, inp, dt)
         o.att_valid = u.mode == M.M_NAV or (u.mode == M.M_ATT and u.t >= M.ATT_S)
         o.hdg_valid = u.mode == M.M_NAV or (o.att_valid and u.hdg_set)
         o.hdg = (inp.mag_hdg + (u.mode == M.M_ATT and u.hdg_off or 0)) % 360
+        o.en, o.ee = u.en, u.ee
+        o.vn, o.ve = u.dn, u.de + (inp.drift_fail[i] or 0)
         o.motion = u.motion
         -- IRS ALIGN MODE: in align mode, not while the airplane moves (p.350)
         o.align_memo = (u.mode == M.M_ALIGN and not (inp.moving and inp.ground)) or (u.mode == M.M_ATT and u.t < M.ATT_S)
@@ -299,6 +338,22 @@ function M.update(s, inp, dt)
     if not set_pos then out.enter_pos = false end
     if all_nav then out.cycle_irs = false end
     return out
+end
+
+-- the drift of the IRUs navigating over dt seconds (X-Plane's time): their
+-- position errors (out.iru[i].en, ee: NM north, east) and velocity errors
+-- (vn, ve: kt)
+function M.drift(s, inp, dt)
+    for i = 1, 3 do
+        local u, o = s.iru[i], s.out.iru[i]
+        local fe = inp.drift_fail[i] or 0
+        if u.mode == M.M_NAV and dt > 0 then
+            u.en = u.en + u.dn * dt / 3600
+            u.ee = u.ee + (u.de + fe) * dt / 3600
+        end
+        o.en, o.ee = u.en, u.ee
+        o.vn, o.ve = u.dn, u.de + fe
+    end
 end
 
 return M

@@ -1,13 +1,16 @@
 -- The IRS model (B747.34.irs_model.lua) in the aircraft: reads the IRU mode
 -- selectors, the buses (each IRU's AC: L AC 3, C AC 1, R AC 2; the APU hot
 -- battery bus; DC bus 3; the ground service bus), the PSEU, X-Plane's
--- position, ground speed and magnetic heading, its long-range navigation
--- failures (L rel_lrn1, R rel_lrn2) and laminar/B747/irs/fail/iru[3], the
+-- position, ground speed, track and magnetic heading, its long-range navigation
+-- failures (L rel_lrn1, R rel_lrn2), laminar/B747/irs/fail/iru[3] and the
+-- tests' fail/drift_kt[3] (an IRU's drift east, kt), the
 -- FMC's position and SET HDG entries (laminar/B747/irs/pos_entry_*,
 -- set_hdg_*), the IRS source selectors and the simconfig's alignment time;
 -- writes each IRU's mode (laminar/B747/flt_mgmt/iru/status: 0 off,
 -- 1 aligned and waiting at ALIGN, 2 NAV, 3 ATT, 4 aligning, 5 failed) and
--- laminar/B747/irs/... (time to align, validity, position, ground speed,
+-- laminar/B747/irs/... (time to align, validity, position and ground speed
+-- with each IRU's errors (pos_err_n, _e, NM; vel_err_n, _e, kt: the
+-- model's drift, 2026-12-16, notes/ATA-34-61-FMC.md §206),
 -- heading, the FMC's prompts, ON BAT), each PFD's attitude and heading
 -- validity from its selected IRU (laminar/B747/pfd/capt/irs, fo/irs), the
 -- EICAS messages and ENTER IRS POSITION, CYCLE IRS OFF-NAV.
@@ -15,6 +18,10 @@
 
 dofile("B747.34.irs_model.lua")
 local IR = B747_irs_model
+-- (2026-12-16) a new drift at each session: the draws seeded at the module's
+-- load (unseeded, LuaJIT repeats its sequence: every flight drew the same
+-- drifts, s523's runs after two X-Plane starts the same to the digit)
+math.randomseed(os.time())
 
 
 --*************************************************************************************--
@@ -28,6 +35,7 @@ simDR_irs_mag_psi               = find_dataref("sim/flightmodel/position/mag_psi
 simDR_irs_fail_lrn1             = find_dataref("sim/operation/failures/rel_lrn1")
 simDR_irs_fail_lrn2             = find_dataref("sim/operation/failures/rel_lrn2")
 simDR_irs_time                  = find_dataref("sim/time/total_running_time_sec")
+simDR_irs_hpath                 = find_dataref("sim/flightmodel/position/hpath")
 
 
 --*************************************************************************************--
@@ -60,6 +68,11 @@ B747DR_irs_out_lat              = find_dataref("laminar/B747/irs/lat")
 B747DR_irs_out_lon              = find_dataref("laminar/B747/irs/lon")
 B747DR_irs_out_gs               = find_dataref("laminar/B747/irs/gs")
 B747DR_irs_out_hdg              = find_dataref("laminar/B747/irs/hdg")
+B747DR_irs_pos_err_n            = find_dataref("laminar/B747/irs/pos_err_n")
+B747DR_irs_pos_err_e            = find_dataref("laminar/B747/irs/pos_err_e")
+B747DR_irs_vel_err_n            = find_dataref("laminar/B747/irs/vel_err_n")
+B747DR_irs_vel_err_e            = find_dataref("laminar/B747/irs/vel_err_e")
+B747DR_irs_drift_fail           = find_dataref("laminar/B747/irs/fail/drift_kt")
 B747DR_irs_motion               = find_dataref("laminar/B747/irs/motion")
 B747DR_irs_set_pos              = find_dataref("laminar/B747/irs/set_pos")
 B747DR_irs_aligning             = find_dataref("laminar/B747/irs/aligning")
@@ -92,15 +105,14 @@ local ATT_DISAGREE_DEG, HDG_DISAGREE_DEG = 3, 4 -- FCOM p.1197-1198
 local FMC_CYCLE_IRS, FMC_ENTER_IRS_POS = 5, 12
 local AC_BUS = {2, 0, 1}                        -- L: AC 3, C: AC 1, R: AC 2 (ATA34_2 p.272-275)
 local MOVING_MPS = 0.5                          -- excessive motion for an alignment: about 1 kt (estimate)
-local OFFSET_DEG = 0.001                        -- each IRU's position error, at most (as before)
 local INIT_S = 3                                -- the first reads are 0
+local DRIFT_DT_MAX = 1                          -- the drift's step at most (s: a pause, a reload)
 
 local irs_state = IR.new()
 local irs_inputs = IR.inputs()
 local irs_t0 = nil
 local irs_started = false
-local irs_offset = {{0, 0}, {0, 0}, {0, 0}}
-local irs_was_nav = {false, false, false}
+local irs_last_t = nil
 
 -- the simconfig's alignment time (SIM.irs_align_time, seconds)
 local function align_time()
@@ -160,9 +172,19 @@ function B747_irs()
         irs_align_pending = false
         IR.align_now(irs_state, inp)
     end
+    for i = 1, 3 do inp.drift_fail[i] = math.max(0, B747DR_irs_drift_fail[i - 1]) end
     local out = IR.update(irs_state, inp, SIM_PERIOD)
+    -- (2026-12-16; notes/ATA-34-61-FMC.md §206) the drift over X-Plane's
+    -- time (SIM_PERIOD is not the frame's)
+    local ddt = (irs_last_t and now > irs_last_t) and math.min(now - irs_last_t, DRIFT_DT_MAX) or 0
+    irs_last_t = now
+    IR.drift(irs_state, inp, ddt)
 
+    -- the airplane's velocity (kt north, east) for each IRU's ground speed
     local gs_kt = simDR_irs_gs * 1.943844
+    local trk = math.rad(simDR_irs_hpath)
+    local v_n, v_e = gs_kt * math.cos(trk), gs_kt * math.sin(trk)
+    local k_lon = 60 * math.max(math.cos(math.rad(inp.lat)), 0.01)
     for i = 1, 3 do
         local o = out.iru[i]
         local status = 0
@@ -176,20 +198,22 @@ function B747_irs()
         B747_nav_put(B747DR_irs_att_valid, i - 1, B747_nav_flag(o.att_valid))
         B747_nav_put(B747DR_irs_hdg_valid, i - 1, B747_nav_flag(o.hdg_valid))
         B747_nav_put(B747DR_irs_nav_valid, i - 1, B747_nav_flag(o.nav_valid))
-        -- a new alignment: a new small position error (as before)
-        if o.nav_valid and not irs_was_nav[i] then
-            irs_offset[i][1] = (math.random() - 0.5) * 2 * OFFSET_DEG
-            irs_offset[i][2] = (math.random() - 0.5) * 2 * OFFSET_DEG
-        end
-        irs_was_nav[i] = o.nav_valid
+        -- (2026-12-16) its position and ground speed with its errors (the
+        -- model's drift: before, a fixed offset of at most 0.001 deg)
         if o.nav_valid then
-            B747DR_irs_out_lat[i - 1] = inp.lat + irs_offset[i][1]
-            B747DR_irs_out_lon[i - 1] = inp.lon + irs_offset[i][2]
-            B747_nav_put(B747DR_irs_out_gs, i - 1, gs_kt)
+            B747DR_irs_out_lat[i - 1] = inp.lat + o.en / 60
+            B747DR_irs_out_lon[i - 1] = (inp.lon + o.ee / k_lon + 540) % 360 - 180
+            B747DR_irs_out_gs[i - 1] = math.sqrt((v_n + o.vn) ^ 2 + (v_e + o.ve) ^ 2)
+            B747DR_irs_pos_err_n[i - 1], B747DR_irs_pos_err_e[i - 1] = o.en, o.ee
+            B747DR_irs_vel_err_n[i - 1], B747DR_irs_vel_err_e[i - 1] = o.vn, o.ve
         else
             B747_nav_put(B747DR_irs_out_lat, i - 1, 0)
             B747_nav_put(B747DR_irs_out_lon, i - 1, 0)
             B747_nav_put(B747DR_irs_out_gs, i - 1, 0)
+            B747_nav_put(B747DR_irs_pos_err_n, i - 1, 0)
+            B747_nav_put(B747DR_irs_pos_err_e, i - 1, 0)
+            B747_nav_put(B747DR_irs_vel_err_n, i - 1, 0)
+            B747_nav_put(B747DR_irs_vel_err_e, i - 1, 0)
         end
         B747_nav_put(B747DR_irs_out_hdg, i - 1, o.hdg_valid and o.hdg or 0)
         B747_nav_put(B747DR_irs_CAS_memo, MEMO_ALIGN[i], B747_nav_flag(o.align_memo))
@@ -238,5 +262,5 @@ function B747_irs_flight_start()
     irs_t0 = nil
     irs_started = false
     irs_align_pending = false
-    irs_was_nav = {false, false, false}
+    irs_last_t = nil
 end

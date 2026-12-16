@@ -21,7 +21,7 @@ local function pp_kt(gs) return string.format("%3d", math.floor(gs + 0.5)) end
 local function pp_line(lat, lon, gs, brg)
   local left, small = toDMS(lat, true) .. " " .. toDMS(lon, false), ""
   if brg then
-    local c, d = B747_route_model.course(simDR_latitude, simDR_longitude, lat, lon)
+    local c, d = B747_route_model.course(B747_fmc_lat(), B747_fmc_lon(), lat, lon)
     local var = B747_navdb.variation(B747_fmc_navdb, simDR_latitude, simDR_longitude)
     -- (2026-12-15) true outside the MAGVAR area (FCOM p.1242)
     if var == nil then var = B747_navdb.in_magvar_area(simDR_latitude, simDR_longitude) and -simDR_variation or 0 end
@@ -39,7 +39,8 @@ local function pos_ref(pgNo, small)
   L[1] = "        POS REF         "
   S[1] = string.format("                    %d/3 ", pgNo)
   local ilat, ilon, igs, irs = B747_fms_irs_pos()
-  local gs = simDR_groundspeed * 1.943844
+  -- (2026-12-16) the FMC's ground speed: IRS only, the IRUs' (notes/ATA-34-61-FMC.md §206)
+  local gs = B747_fmc_gs()
   local defs = fmsFunctionsDefs["POSINIT"]
   if pgNo == 2 then
     local title = (s.purge or (out.title or "") == "") and " FMC POS" or (" FMC POS (" .. out.title .. ")")
@@ -47,7 +48,7 @@ local function pos_ref(pgNo, small)
     if s.purge and ilat then
       L[3], S[3] = pp_line(ilat, ilon, igs, false)
     elseif s.anp then
-      L[3], S[3] = pp_line(simDR_latitude, simDR_longitude, gs, false)
+      L[3], S[3] = pp_line(B747_fmc_lat(), B747_fmc_lon(), gs, false)
     end
     if irs then
       S[4] = pp_lr(" IRS(" .. irs .. ")", "")

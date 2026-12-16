@@ -523,7 +523,7 @@ function fmsFunctions.arrr6(fmsO, value)
     fmsFunctions.setpage(fmsO, "RTE" .. curNum)
   elseif what == "intc" then
     local st = st_cur()
-    local err = R.approach_intc(st, j, crs, {lat = simDR_latitude, lon = simDR_longitude})
+    local err = R.approach_intc(st, j, crs, {lat = B747_fmc_lat(), lon = B747_fmc_lon()})
     if err then fmsO["notify"] = err return end
     B747_fmc_route_changed()
     fmsO.targetCustomFMC = true

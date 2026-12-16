@@ -206,6 +206,7 @@ function M.confirm(s)
     s.purge = false
     if s.irs_anp then s.anp = s.irs_anp end
     s.hold = M.PURGE_HOLD_S
+    s.purges = (s.purges or 0) + 1      -- (2026-12-16) for the FMC position (B747.68.fmcpos_model.lua)
 end
 
 local TITLE = {LOC_GPS = "LOC-GPS", LOC_DD = "LOC-DD", LOC_VD = "LOC-VD", LOC = "LOC",
@@ -247,9 +248,13 @@ function M.update(s, inp)
     end
     local loc = upd and inp.loc
     local src, best = M.IRS, math.huge
+    -- (2026-12-16, notes/ATA-34-61-FMC.md §206) the radios update in
+    -- flight only (FCOM p.1240: on the ground the IRS and/or GPS; the
+    -- stations still computed and shown). Before, RADIO on the ground too
+    local air = not inp.ground
     if gps then src, best = loc and M.LOC_GPS or M.GPS, M.ANP_GPS
-    elseif upd and dd then src, best = loc and M.LOC_DD or M.DD, dd.anp
-    elseif upd and vd then src, best = loc and M.LOC_VD or M.VD, vd.anp
+    elseif upd and dd and air then src, best = loc and M.LOC_DD or M.DD, dd.anp
+    elseif upd and vd and air then src, best = loc and M.LOC_VD or M.VD, vd.anp
     elseif loc then src = M.LOC end
 
     -- the ANPs: the IRS's from its start, the FMC's no better than its

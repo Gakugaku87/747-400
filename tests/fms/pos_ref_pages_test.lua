@@ -4,7 +4,8 @@
 -- p.1435-1436, p.1150) in the FMS module as XTLua runs it (tests/lib/
 -- xtlua.lua), near the synthetic ZZAA: GPS L and the DME-DME pair, RNP/
 -- ACTUAL, an RNP's entry (VERIFY RNP ENTRY, DELETE), GPS NAV INHIBIT>
--- (RADIO, DD on the ND), BRG/DIST>, PURGE and CONFIRM, 3/3, the ND's update
+-- (INERTIAL on the ground: no radio updating there), BRG/DIST>, PURGE and
+-- CONFIRM, 3/3, the ND's update
 -- lines, INIT/REF INDEX's <POS in the air, UNABLE RNP (advisory) and VERIFY
 -- RNP over the ocean, NAVAID INHIBIT leaving a DME out; LOC updating on ZZAA's ILS16R
 -- (LOC-DD, LOC-GPS L, LOCGPS).
@@ -111,12 +112,15 @@ delete("L3")
 T.equal(pad(), "INVALID DELETE", "DELETE of the default: INVALID DELETE")
 clear()
 
--- GPS NAV (FCOM p.1369): RADIO with DME-DME, DD on the ND
+-- GPS NAV (FCOM p.1369): on the ground no radio updating (FCOM p.1240:
+-- the IRS and/or GPS there; 2026-12-16, before RADIO with DME-DME, DD on
+-- the ND): INERTIAL, the ND's line blank, the stations still shown
 key("ls_key/R5")
 frames(1.2)
 T.check(line(11):find("ENABLE>$") ~= nil, "INHIBIT>: ENABLE>")
-T.check(small(2):find("^ FMC POS %(RADIO%)") ~= nil, "FMC POS (RADIO)")
-T.equal(rt:get(GPS_LINE), "DD", "the ND: DD")
+T.check(small(2):find("^ FMC POS %(INERTIAL%)") ~= nil, "on the ground: FMC POS (INERTIAL)")
+T.check(small(6):find("DME%-DME$") ~= nil, "DME-DME still computed: " .. small(6))
+T.equal(rt:get(GPS_LINE), "", "the ND: blank")
 key("func_key/next_pg")
 T.check(small(1):find("3/3", 1, true) ~= nil, "POS REF 3/3")
 T.check(small(2):find("^ IRS L +GS$") ~= nil and line(3):find("^N35`00%.0") ~= nil, "IRS L and its position")

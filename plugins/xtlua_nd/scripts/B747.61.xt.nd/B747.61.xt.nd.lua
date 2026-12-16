@@ -1553,11 +1553,23 @@ end
 -- plugin's dataref gives the value of its read before, the first 0
 B747DR_fms_plan_ctr_row = find_dataref("laminar/B747/fms/plan_ctr_row")
 B747DR_fms_plan_ctr_pos = find_dataref("laminar/B747/fms/plan_ctr_pos")
+-- (2026-12-16; notes/ATA-34-61-FMC.md §206) the map's airplane at the
+-- FMC's position (laminar/B747/fms/pos_dlat, pos_dlon: what it adds to the
+-- airplane's): the route, its line (laminar/B747/nd/line/view), the
+-- waypoints, navaids and airports drawn from it (FCOM p.1240: an FMC
+-- position error shows against the raw VOR data); the terrain, the
+-- weather radar and TCAS from the airplane's. Read every frame (another
+-- plugin's dataref: the value of the read before)
+B747DR_nd_fms_pos_dlat = find_dataref("laminar/B747/fms/pos_dlat")
+B747DR_nd_fms_pos_dlon = find_dataref("laminar/B747/fms/pos_dlon")
 function updateNDLatLong()
-  display_latitude_cpt=simDR_latitude
-  display_longitude_cpt=simDR_longitude
-  display_latitude_fo=simDR_latitude
-  display_longitude_fo=simDR_longitude
+  local fLat=simDR_latitude+B747DR_nd_fms_pos_dlat
+  local fLon=simDR_longitude+B747DR_nd_fms_pos_dlon
+  if fLon>=180 then fLon=fLon-360 elseif fLon<-180 then fLon=fLon+360 end
+  display_latitude_cpt=fLat
+  display_longitude_cpt=fLon
+  display_latitude_fo=fLat
+  display_longitude_fo=fLon
   local ctrOn, ctrLat, ctrLon=B747DR_fms_plan_ctr_pos[0], B747DR_fms_plan_ctr_pos[1], B747DR_fms_plan_ctr_pos[2]
   -- (2026-11-05 review) the plan's centre is used in PLAN only: before,
   -- X-Plane's FMS data was JSON-decoded every frame in every mode

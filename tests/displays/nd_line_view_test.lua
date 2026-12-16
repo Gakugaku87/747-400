@@ -44,6 +44,18 @@ T.near(view(3), 99, 1e-6, "up the true track (106 magnetic, 7 west)")
 T.near(view(4), 465 / 20, 1e-6, "20 NM: 465 pixels")
 T.equal(view(5), 2, "the F/O's MAP CTR")
 T.near(view(9), 232.5 / 40, 1e-6, "40 NM: the rose's 232.5 pixels")
+-- (2026-12-16; notes/ATA-34-61-FMC.md §206) the map's airplane at the
+-- FMC's position: X-Plane's with laminar/B747/fms/pos_dlat, pos_dlon
+rt:set("laminar/B747/fms/pos_dlat", 0.05)
+rt:set("laminar/B747/fms/pos_dlon", -0.02)
+frames(0.5)
+T.near(view(1), 34.65, 1e-6, "the FMC 3 NM north: the map's centre there")
+T.near(view(2), 134.48, 1e-6, "and its longitude")
+T.near(view(6), 34.65, 1e-6, "the F/O's too")
+rt:set("laminar/B747/fms/pos_dlat", 0)
+rt:set("laminar/B747/fms/pos_dlon", 0)
+frames(0.5)
+T.near(view(1), 34.6, 1e-6, "none: the airplane's")
 rt:set(ND .. "mode/capt/sel_dial_pos", 3)                          -- PLN
 frames(0.5)
 T.equal(view(0), 3, "PLAN")

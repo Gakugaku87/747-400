@@ -208,6 +208,19 @@ i2.lat = 83.4
 out = M.update(s2, i2)
 T.check(not out.polar and out.sta == "AAA BBB", "83.4N: normal, radio again")
 
+-- (2026-12-16) on the ground no radio updating (FCOM p.1240: the IRS
+-- and/or GPS), the stations still computed; in the air RADIO
+local s3, i3 = M.new(), M.inputs()
+i3.irs, i3.ground, i3.navaid_near, i3.d_term = true, true, true, 0
+i3.dd = {a = {ident = "AAA"}, b = {ident = "BBB"}, angle = 80, anp = 0.2}
+out = M.update(s3, i3)
+T.check(out.src == M.IRS and out.title == "INERTIAL" and out.nd == "", "on the ground, DME-DME and no GPS: INERTIAL")
+T.check(out.sta_title == "DME-DME" and out.sta == "AAA BBB", "the pair still shown")
+T.near(out.anp, M.ANP_ALIGN, 1e-9, "the ANP the IRS's")
+i3.ground = false
+out = M.update(s3, i3)
+T.check(out.src == M.DD and out.title == "RADIO", "in the air: RADIO")
+
 -- the CDU's numbers
 T.equal(M.text(2), "2.00", "2.00")
 T.equal(M.text(12), "12.00", "12.00")

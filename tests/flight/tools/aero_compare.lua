@@ -11,7 +11,8 @@
 -- Climbs (290/.84, max climb thrust) and idle descents (.84/290) with the
 -- flaps up: each table altitude crossed, averaged over 300 ft each side.
 -- The tables give pitch, EPR and N1 (and the KIAS) by weight; the tool
--- interpolates in weight and altitude and prints measured minus FCOM.
+-- interpolates in weight and altitude and prints measured minus FCOM
+-- (up to 5 t beyond the tables' weights the edge goes on, marked).
 local dir, window = arg[1], tonumber(arg[2] or "30")
 assert(dir, "usage: aero_compare.lua <run folder> [window s]")
 dir = dir:gsub("[/\\]$", "")
@@ -70,19 +71,31 @@ local FINAL = {
     [30] = {{0.5, 1.07, 55.8, 138}, {1.0, 1.09, 61.8, 154}, {1.0, 1.11, 66.8, 168}},
 }
 
--- a row's entry at weight t (linear; nil outside the filled part)
+-- a row's entry at weight t (linear; nil outside the filled part). Up to
+-- EDGE_T beyond the table's lightest or heaviest weight the line through
+-- the two edge columns goes on (2026-12-16: the 200 t measure, at the
+-- table's lightest weight, burns about 2 t in its 20 minutes); such an
+-- entry carries .beyond (t less the edge weight), which the report prints
+local EDGE_T = 5
 local function by_weight(ws, row, t)
-    for i = 1, #ws - 1 do
-        if t >= ws[i] - 1e-6 and t <= ws[i + 1] + 1e-6 then
-            local a, b = row[i], row[i + 1]
-            if not (a and b) then return nil end
-            local f = (t - ws[i]) / (ws[i + 1] - ws[i])
-            local out = {}
-            for k = 1, #a do out[k] = a[k] + (b[k] - a[k]) * f end
-            return out
+    local i, beyond
+    if t < ws[1] - 1e-6 then
+        if t < ws[1] - EDGE_T then return nil end
+        i, beyond = 1, t - ws[1]
+    elseif t > ws[#ws] + 1e-6 then
+        if t > ws[#ws] + EDGE_T then return nil end
+        i, beyond = #ws - 1, t - ws[#ws]
+    else
+        for j = 1, #ws - 1 do
+            if t <= ws[j + 1] + 1e-6 then i = j; break end
         end
     end
-    return nil
+    local a, b = row[i], row[i + 1]
+    if not (a and b) then return nil end
+    local f = (t - ws[i]) / (ws[i + 1] - ws[i])
+    local out = {beyond = beyond}
+    for k = 1, #a do out[k] = a[k] + (b[k] - a[k]) * f end
+    return out
 end
 -- a table by altitude rows at altitude h and weight t (linear in both)
 local ALTS = {0, 10000, 20000, 30000, 35000, 40000}
@@ -94,7 +107,7 @@ local function by_alt(tbl, h, t)
             local f = (h - h0) / (h1 - h0)
             if f < 0.02 then return a elseif f > 0.98 then return b end
             if not (a and b) then return nil end
-            local out = {}
+            local out = {beyond = a.beyond}
             for k = 1, #a do out[k] = a[k] + (b[k] - a[k]) * f end
             return out
         end
@@ -219,7 +232,8 @@ local function line(label, s, ref, ref_ias)
     if ref.n1 then parts[#parts + 1] = string.format("N1 %5.1f (%+.1f)", ref.n1, s.n1 - ref.n1) end
     if ref.vs then parts[#parts + 1] = string.format("V/S %5.0f (%+.0f)", ref.vs, s.vs - ref.vs) end
     if ref_ias then parts[#parts + 1] = string.format("KIAS %5.1f (%+.1f)", ref_ias, s.ias - ref_ias) end
-    print(string.format("%22s FCOM: %s", "", table.concat(parts, "  ")))
+    local edge = ref.beyond and string.format(" (the table's edge carried on %+.1f t)", ref.beyond) or ""
+    print(string.format("%22s FCOM%s: %s", "", edge, table.concat(parts, "  ")))
     -- the pitch less the flight path angle (the body's angle of attack in
     -- still air), which the thrust does not change: the FCOM's at its V/S
     -- (the glide path 3 deg) against the measured
@@ -270,19 +284,19 @@ for k, tm in ipairs(marks) do
         elseif s.detent == 25 or s.detent == 30 then
             local e = by_weight(W6, FINAL[s.detent], s.tons)
             label = string.format("final approach %d", s.detent)
-            if e then ref, ref_ias = {pitch = e[1], epr = e[2], n1 = e[3], glide = true}, e[4] end
+            if e then ref, ref_ias = {pitch = e[1], epr = e[2], n1 = e[3], glide = true, beyond = e.beyond}, e[4] end
         elseif s.detent > 0 or math.abs(s.alt - 5000) < 1500 then
             local e = TERMINAL[s.detent] and by_weight(W6, TERMINAL[s.detent], s.tons)
             label = string.format("terminal area %d", s.detent)
-            if e then ref, ref_ias = {pitch = e[1], epr = e[2], n1 = e[3]}, e[4] end
+            if e then ref, ref_ias = {pitch = e[1], epr = e[2], n1 = e[3], beyond = e.beyond}, e[4] end
         else
             local hold = math.abs(s.alt - 10000) < 1500 and by_weight(W5, HOLDING, s.tons)
             if hold and math.abs(s.ias - hold[4]) < math.abs(s.ias - table_speed(s.alt)) then
-                label, ref, ref_ias = "holding", {pitch = hold[1], epr = hold[2], n1 = hold[3]}, hold[4]
+                label, ref, ref_ias = "holding", {pitch = hold[1], epr = hold[2], n1 = hold[3], beyond = hold.beyond}, hold[4]
             else
                 local e = by_alt(CRUISE, s.alt, s.tons)
                 label, ref_ias = "cruise", table_speed(s.alt)
-                if e then ref = {pitch = e[1], epr = e[2], n1 = e[3]} end
+                if e then ref = {pitch = e[1], epr = e[2], n1 = e[3], beyond = e.beyond} end
             end
         end
         line(string.format("mark %d %s", k, label), s, ref, ref_ias)
@@ -306,7 +320,7 @@ for _, h in ipairs(ALTS) do
                 if math.abs(s.vs) >= 500 and (s.vs > 0) == up then
                     local e = by_alt(up and CLIMB or DESCENT, h, s.tons)
                     line(string.format("%s %d", up and "climb" or "descent", h), s,
-                        e and {pitch = e[1], vs = e[2]}, table_speed(h))
+                        e and {pitch = e[1], vs = e[2], beyond = e.beyond}, table_speed(h))
                 end
                 r = b + 1
             end

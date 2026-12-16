@@ -57,7 +57,7 @@ function B747_fms_appr_runway()
 	local o, d = r.origin, r.dest
 	local apt, id = nil, nil
 	if d and r.appr then
-		local lat, lon = simDR_latitude, simDR_longitude
+		local lat, lon = B747_fmc_lat(), B747_fmc_lon()
 		local from = o and o.lat and N.distance(o.lat, o.lon, lat, lon) or nil
 		local to = d.lat and N.distance(lat, lon, d.lat, d.lon) or nil
 		if o == nil or (from and from > APPR_RWY_SWITCH_NM) or (from and to and from > to) then

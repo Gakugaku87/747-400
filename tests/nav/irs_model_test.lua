@@ -241,4 +241,81 @@ T.equal(out.iru[3].mode, I.M_FAIL, "X-Plane's failure: IRS RIGHT")
 inp.fail[3] = false
 run(1)
 T.equal(out.iru[3].mode, I.M_ALIGN, "repaired on the ground: a new alignment")
+
+-- (2026-12-16; notes/ATA-34-61-FMC.md §206) each IRU's position error: the
+-- position taken at the alignment, then a drift at a constant velocity
+-- (estimates: a random direction and speed, 95 % under 2 kt)
+local seq = {}
+local function randoms(...) seq = {...} end
+local realRandom = I.random
+I.random = function() return table.remove(seq, 1) or 0.5 end
+local function drift_of(u1, u2)
+    local sigma = I.DRIFT_95_KT / math.sqrt(-2 * math.log(0.05))
+    local r = math.sqrt(-2 * math.log(1 - u1))
+    return sigma * r * math.cos(2 * math.pi * u2), sigma * r * math.sin(2 * math.pi * u2)
+end
+fresh()
+msu(I.NAV)
+run(1)
+randoms(0.95, 0.125, 0.5, 0.5, 0.2, 0.75)
+I.align_now(s, inp)
+run(1)
+local dn1, de1 = drift_of(0.95, 0.125)
+T.near(out.iru[1].en, 0, 1e-9, "a quick start: no position error (north)")
+T.near(out.iru[1].ee, 0, 1e-9, "nor east")
+T.near(out.iru[1].vn, dn1, 1e-9, "its drift north")
+T.near(out.iru[1].ve, de1, 1e-9, "and east")
+T.near(math.sqrt(dn1 ^ 2 + de1 ^ 2), I.DRIFT_95_KT, 1e-6, "u 0.95: the 95 % speed")
+I.drift(s, inp, 1800)
+T.near(out.iru[1].en, dn1 / 2, 1e-9, "half an hour: half its drift north (NM)")
+T.near(out.iru[1].ee, de1 / 2, 1e-9, "and east")
+local dn3, de3 = drift_of(0.2, 0.75)
+T.near(out.iru[3].en, dn3 / 2, 1e-9, "IRU R its own drift")
+inp.drift_fail[2] = 30
+I.drift(s, inp, 360)
+local _, de2 = drift_of(0.5, 0.5)
+T.near(out.iru[2].ve, de2 + 30, 1e-9, "a failure's drift: 30 kt more east")
+T.near(out.iru[2].ee, de2 / 2 + (de2 + 30) / 10, 1e-9, "its position six minutes on: 3 NM more east")
+inp.drift_fail[2] = 0
+-- no drift out of NAV; a fast alignment without an entry keeps its error
+local en1 = out.iru[1].en
+inp.msu[1] = I.ALIGN
+run(1)
+I.drift(s, inp, 3600)
+T.near(out.iru[1].en, en1, 1e-9, "aligning: no drift")
+randoms(0.5, 0.0)
+inp.msu[1] = I.NAV
+run(I.FAST_S + 1)
+T.equal(out.iru[1].mode, I.M_NAV, "the fast alignment: NAV")
+T.near(out.iru[1].en, en1, 1e-9, "without an entry: its own position from before")
+T.near(out.iru[1].vn, drift_of(0.5, 0.0), 1e-9, "a new drift")
+-- a fast alignment with an entry: the entered position
+inp.msu[1] = I.ALIGN
+run(1)
+enter(LAT + 0.01, LON)
+inp.msu[1] = I.NAV
+run(I.FAST_S + 1)
+T.near(out.iru[1].en, 0.6, 1e-6, "an entry 0.01 deg north: 0.6 NM north")
+T.near(out.iru[1].ee, 0, 1e-6, "none east")
+-- a full alignment: the entered position (a gate's 0.02 deg west)
+fresh()
+msu(I.NAV)
+run(1)
+enter(LAT, LON - 0.02)
+run(I.ALIGN_S + 1)
+T.check(out.all_nav, "a full alignment: NAV")
+T.near(out.iru[2].ee, -0.02 * 60 * math.cos(math.rad(LAT)), 1e-6, "0.02 deg west: about 0.97 NM west")
+T.near(out.iru[2].en, 0, 1e-6, "none north")
+-- the speeds' spread: 95 % under 2 kt
+I.random = realRandom
+math.randomseed(747)
+local under, n = 0, 4000
+for _ = 1, n do
+    local st = I.new()
+    local ii = I.inputs()
+    ii.msu = {I.NAV, I.NAV, I.NAV}
+    I.align_now(st, ii)
+    if math.sqrt(st.iru[1].dn ^ 2 + st.iru[1].de ^ 2) < I.DRIFT_95_KT then under = under + 1 end
+end
+T.near(under / n, 0.95, 0.015, "of 4000 IRUs about 95 % under 2 kt")
 T.done()
