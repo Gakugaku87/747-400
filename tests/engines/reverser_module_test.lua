@@ -53,6 +53,18 @@ rt:command("sim/engines/thrust_reverse_toggle")
 frames(3)
 for i = 0, 3 do T.equal(rt:get(MODE, i), 3, "toggle: engine " .. (i + 1) .. " in reverse") end
 for i = 0, 3 do T.equal(rt:get(ADV, 126 + i), 0, "deployed: no ENG " .. (i + 1) .. " REVERSER") end
+-- (2026-12-16) a TO/GA push leaves the reversers alone (its switches go to
+-- the A/T, the FMC's position and the AFDS: FCOM p.656 (4.10.18)). Before,
+-- it cleared the toggle's request and wrote forward for a frame: the toggle
+-- below asked for reverse again and nothing stowed
+rt:command("sim/engines/TOGA_power")
+for i = 0, 3 do T.equal(rt:get(MODE, i), 3, "TO/GA: engine " .. (i + 1) .. " kept in reverse at the push") end
+frames(3)
+for i = 0, 3 do T.equal(rt:get(MODE, i), 3, "TO/GA: engine " .. (i + 1) .. " still in reverse") end
+for i = 0, 3 do T.equal(rt:get(ADV, 126 + i), 0, "TO/GA: no ENG " .. (i + 1) .. " REVERSER") end
+rt:command("sim/autopilot/take_off_go_around")
+frames(1)
+T.equal(rt:get(MODE, 1), 3, "the other TO/GA command: engine 2 still in reverse")
 rt:command("sim/engines/thrust_reverse_toggle")
 frames(5)
 for i = 0, 3 do T.equal(rt:get(MODE, i), 1, "toggle again: engine " .. (i + 1) .. " stowed") end
