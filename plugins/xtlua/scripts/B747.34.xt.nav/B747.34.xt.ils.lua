@@ -38,6 +38,9 @@ B747DR_ils_armed_roll           = find_dataref("laminar/B747/autopilot/FMA/armed
 B747DR_ils_active_roll          = find_dataref("laminar/B747/autopilot/FMA/active_roll_mode")
 B747DR_ils_fail_loc             = find_dataref("laminar/B747/ils/fail/loc_antenna")
 B747DR_ils_fail_gs              = find_dataref("laminar/B747/ils/fail/gs_antenna")
+-- (2026-12-16) out, for the FCCs' antenna switch monitors (the AFDS)
+B747DR_ils_loc_disagree         = find_dataref("laminar/B747/ils/ant/loc_disagree")
+B747DR_ils_gs_disagree          = find_dataref("laminar/B747/ils/ant/gs_disagree")
 B747DR_ils_CAS_caution          = find_dataref("laminar/B747/CAS/caution_status")
 B747DR_ils_CAS_status           = find_dataref("laminar/B747/CAS/status_status")
 local CAUT_ILS_ANTENNA = 47
@@ -137,6 +140,8 @@ function B747_ils()
     for n = 1, 3 do
         B747_nav_put(B747DR_ils_CAS_status, STATUS_GS_ANTENNA + n - 1, B747_nav_flag(out.gs_status[n]))
         B747_nav_put(B747DR_ils_CAS_status, STATUS_LOC_ANTENNA + n - 1, B747_nav_flag(out.loc_status[n]))
+        B747_nav_put(B747DR_ils_loc_disagree, n - 1, B747_nav_flag(out.loc_status[n]))
+        B747_nav_put(B747DR_ils_gs_disagree, n - 1, B747_nav_flag(out.gs_status[n]))
     end
     B747_nav_put(B747DR_ils_CAS_caution, CAUT_ILS_ANTENNA, B747_nav_flag(out.ils_antenna))
     local t = simDR_ils_time

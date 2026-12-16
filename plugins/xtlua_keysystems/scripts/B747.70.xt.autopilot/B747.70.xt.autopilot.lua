@@ -957,8 +957,15 @@ simDR_afds_fail_loc = find_dataref("sim/operation/failures/rel_loc")
 simDR_afds_fail_gs = find_dataref("sim/operation/failures/rel_gls")
 B747DR_afds_srm_valid = find_dataref("laminar/B747/flt_ctrls/stab_trim/srm_valid")
 B747DR_afds_fcu_fail = find_dataref("laminar/B747/flt_ctrls/fail/fcu")
+-- (2026-12-16) the ILS antenna relays not where they are told (L, C, R: the
+-- navigation module's B747.34.xt.ils.lua, another plugin's, read every
+-- frame), for the FCCs' antenna switch monitors (the AFDS model's
+-- M.GS_ANT_RA note; ATA22 p.214, p.216)
+B747DR_afds_ils_loc_disagree = find_dataref("laminar/B747/ils/ant/loc_disagree")
+B747DR_afds_ils_gs_disagree = find_dataref("laminar/B747/ils/ant/gs_disagree")
 local AFDS_XP_FAILED = 6
 local afdsCap = {}
+local afdsLocAnt, afdsGsAnt = {false, false, false}, {false, false, false}
 local function afds_cap(inp)
 	local c = afdsCap
 	local n = 0
@@ -980,6 +987,11 @@ local function afds_cap(inp)
 	c.ils = ils
 	c.srm = (B747DR_afds_srm_valid[0] > 0.5 and 1 or 0) + (B747DR_afds_srm_valid[1] > 0.5 and 1 or 0)
 	inp.cap = c
+	for i = 0, 2 do
+		afdsLocAnt[i + 1] = B747DR_afds_ils_loc_disagree[i] > 0.5
+		afdsGsAnt[i + 1] = B747DR_afds_ils_gs_disagree[i] > 0.5
+	end
+	inp.loc_ant, inp.gs_ant = afdsLocAnt, afdsGsAnt
 end
 -- the mode failures (step 5c; ATA22 p.382): the ILS receivers with a
 -- localizer and with a glide slope (a signal and not failed: NAV 1 as L and
