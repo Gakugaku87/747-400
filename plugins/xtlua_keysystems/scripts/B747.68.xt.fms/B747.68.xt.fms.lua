@@ -1620,6 +1620,23 @@ function B747_fms_pred_input(crz, rt, rtPts)
   if not st.active or crz == nil or crz <= 0 then return nil end
   local R, r = B747_route_model, rt or st.rte
   local legs, clbLast, lastCon, rwy = {}, nil, nil, nil
+  -- (2026-12-16) FCOM p.1253 (11.31.19): barometric altitude constraints
+  -- must be below the cruise altitude to be valid; a holding pattern's may
+  -- be at it, not a block (FMSPG p.127 (3.3-18): the entries, as
+  -- R.set_constraint takes them; p.131 (3.4-2): a cruise altitude entry
+  -- deletes a hold's constraints above it, the other waypoints' at or above
+  -- it). The others shape neither the climb's nor the descent's path here;
+  -- the LEGS, CLB and DES pages keep them (the deletion not built). A
+  -- window with its upper bound alone not valid keeps its lower bound
+  -- (estimate). Before, every constraint did (the 2026-11-11 Fable review:
+  -- an AT OR BELOW at or above the cruise altitude anchored the descent's
+  -- path, its T/D at that waypoint)
+  local function valid_con(con, l)
+    if not con then return nil end
+    if con.a < crz or (con.a == crz and con.kind ~= "W" and R.is_hold(l)) then return con end
+    if con.kind == "W" and con.b < crz then return {kind = "A", a = con.b} end
+    return nil
+  end
   -- (step 9e2) the approach's runway passed: its legs left are the missed
   -- approach's, no E/D (FCOM p.1258: the E/D 50 ft above the threshold;
   -- before, its constraint made a new one and ended END OF DES); (step 9e3)
@@ -1656,6 +1673,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
       elseif l.akind == "B" then con = {kind = "B", a = l.alt}
       elseif l.akind == "AB" then con = {kind = "W", a = math.max(l.alt, l.alt2 or l.alt), b = math.min(l.alt, l.alt2 or l.alt)}
       else con = {kind = "AT", a = l.alt} end
+      con = valid_con(con, l)
     end
     if l.fix and l.fix.kind == "RWY" and l.proc ~= "SID" and not missed_leg(l) then
       con = {kind = "AT", a = (l.fix.elev or 0) + 50}
@@ -1716,9 +1734,13 @@ function B747_fms_pred_input(crz, rt, rtPts)
           elseif pl.akind == "B" then con = {kind = "B", a = pl.alt}
           elseif pl.akind == "AB" then con = {kind = "W", a = math.max(pl.alt, pl.alt2 or pl.alt), b = math.min(pl.alt, pl.alt2 or pl.alt)}
           else con = {kind = "AT", a = pl.alt} end
-          behindList = behindList or {}
-          behindList[#behindList + 1] = {x = -dacc, con = con}
-          if k == #r.passed then behind = behindList[1] end
+          -- (2026-12-16) those at or above the cruise altitude none
+          con = valid_con(con, pl)
+          if con then
+            behindList = behindList or {}
+            behindList[#behindList + 1] = {x = -dacc, con = con}
+            if k == #r.passed then behind = behindList[1] end
+          end
         end
       end
     end

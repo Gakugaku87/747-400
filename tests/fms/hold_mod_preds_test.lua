@@ -241,6 +241,20 @@ local mlegs = P.fmsPages["LEGS"]:getSmallPage(math.ceil(mhi / 5), "fmsL")[2 * ((
 T.equal(small(3), mlegs, "as on its MOD RTE 1 LEGS line")
 key("ls_key/L6")                 -- ERASE
 T.check(st.mod == nil and line(3) == lr("DELTA", ""), "ERASE: the predictions again: " .. line(3))
+-- (2026-12-16) a target altitude at the cruise altitude (FL100): taken on
+-- a hold's leg (FMSPG p.127 (3.3-18)) and kept in the paths' legs (FMSPG
+-- p.131 (3.4-2): a cruise altitude entry deletes a hold's constraints
+-- above it, the other waypoints' at or above it; FCOM p.1253 (11.31.19):
+-- the others at or above it not valid, notes/ATA-34-61-FMC.md §207)
+enter("FL100", "R1")
+frames(0.3)
+T.check(st.mod ~= nil and line(1):find("MOD RTE 1 HOLD"), "FL100 (the cruise altitude) at 1R taken: " .. line(1))
+mhi = hold_i(st.mod, "DELTA")
+local ms = P.B747_fms_pred_input(10000, st.mod)
+local mc = ms and ms.legs[mhi].con
+T.check(mc ~= nil and mc.kind == "AT" and mc.a == 10000, "the hold's AT 10000 at the cruise altitude kept in the paths' legs")
+key("ls_key/L6")                 -- ERASE
+T.check(st.mod == nil and line(3) == lr("DELTA", ""), "ERASE again: " .. line(3))
 -- the missed approach's hold (after the E/D: no predictions) its
 -- constraint alone
 key("func_key/next_pg")
