@@ -786,28 +786,44 @@ end
 -- EFIS control panel's knobs' own ranges: no source. Before, MDA -101 to
 -- 10,000 ft (no minimums for La Paz, Lhasa, Cusco), DH -1 to 1,000 (the
 -- display gone at 1,000), 26.00 to 34.00 inHg
+-- (2026-12-16, the comparison's candidate 19) a click of the BARO selector
+-- (and the held selector's repeat): with IN selected 0.01 inHg, with HPA
+-- 1 hPa, from the setting the PFD shows (the panel's: 33.863892 hPa an
+-- inHg, rounded to a whole hectopascal) to the next. FCOM p.1037
+-- (10.10.75): rotate, adjusts the PFD barometric reference; no step in any
+-- source: a digit of the display a click (推定). Before, 0.01 inHg with HPA
+-- too (0.34 hPa: three clicks a hectopascal)
+local BARO_HPA_PER_INHG = 33.863892
+local function baro_click(inhg, hpa_sel, dir)
+    if hpa_sel == 1 then
+        inhg = (math.floor(inhg * BARO_HPA_PER_INHG + 0.5) + dir) / BARO_HPA_PER_INHG
+    else
+        inhg = inhg + 0.01 * dir
+    end
+    return math.max(22.00, math.min(32.00, inhg))
+end
 function B747_efis_baro_set_capt_sel_dial_up_CMDhandler(phase, duration)
     if not efis_panel_ok(0) then return end
     if phase == 0 then
         B747DR_efis_baro_capt_set_dial_pos = B747DR_efis_baro_capt_set_dial_pos + 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_capt_switch_pos == 0 then
-            simDR_altimeter_baro_inHg = math.min(32.00, simDR_altimeter_baro_inHg + 0.01)
+            simDR_altimeter_baro_inHg = baro_click(simDR_altimeter_baro_inHg, B747DR_efis_baro_ref_capt_sel_dial_pos, 1)
             B747DR_efis_baro_std_capt_show_preselect = 0
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_capt_switch_pos == 1 then
-            B747DR_efis_baro_capt_preselect = math.min(32.00, B747DR_efis_baro_capt_preselect + 0.01)
+            B747DR_efis_baro_capt_preselect = baro_click(B747DR_efis_baro_capt_preselect, B747DR_efis_baro_ref_capt_sel_dial_pos, 1)
             B747DR_efis_baro_std_capt_show_preselect = 1
         end
     elseif phase == 1 and duration > 0.5 then 
         B747DR_efis_baro_capt_set_dial_pos = B747DR_efis_baro_capt_set_dial_pos + 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_capt_switch_pos == 0 then
-            simDR_altimeter_baro_inHg = math.min(32.00, simDR_altimeter_baro_inHg + 0.01)
+            simDR_altimeter_baro_inHg = baro_click(simDR_altimeter_baro_inHg, B747DR_efis_baro_ref_capt_sel_dial_pos, 1)
             B747DR_efis_baro_std_capt_show_preselect = 0
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_capt_switch_pos == 1 then
-            B747DR_efis_baro_capt_preselect = math.min(32.00, B747DR_efis_baro_capt_preselect + 0.01)
+            B747DR_efis_baro_capt_preselect = baro_click(B747DR_efis_baro_capt_preselect, B747DR_efis_baro_ref_capt_sel_dial_pos, 1)
             B747DR_efis_baro_std_capt_show_preselect = 1
         end
     end
@@ -819,22 +835,22 @@ function B747_efis_baro_set_capt_sel_dial_dn_CMDhandler(phase, duration)
         B747DR_efis_baro_capt_set_dial_pos = B747DR_efis_baro_capt_set_dial_pos - 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_capt_switch_pos == 0 then
-            simDR_altimeter_baro_inHg = math.max(22.00, simDR_altimeter_baro_inHg - 0.01)
+            simDR_altimeter_baro_inHg = baro_click(simDR_altimeter_baro_inHg, B747DR_efis_baro_ref_capt_sel_dial_pos, -1)
             B747DR_efis_baro_std_capt_show_preselect = 0
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_capt_switch_pos == 1 then
-            B747DR_efis_baro_capt_preselect = math.max(22.00, B747DR_efis_baro_capt_preselect - 0.01)
+            B747DR_efis_baro_capt_preselect = baro_click(B747DR_efis_baro_capt_preselect, B747DR_efis_baro_ref_capt_sel_dial_pos, -1)
             B747DR_efis_baro_std_capt_show_preselect = 1
         end
     elseif phase == 1 and duration > 0.5 then  
         B747DR_efis_baro_capt_set_dial_pos = B747DR_efis_baro_capt_set_dial_pos - 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_capt_switch_pos == 0 then
-            simDR_altimeter_baro_inHg = math.max(22.00, simDR_altimeter_baro_inHg - 0.01)
+            simDR_altimeter_baro_inHg = baro_click(simDR_altimeter_baro_inHg, B747DR_efis_baro_ref_capt_sel_dial_pos, -1)
             B747DR_efis_baro_std_capt_show_preselect = 0
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_capt_switch_pos == 1 then
-            B747DR_efis_baro_capt_preselect = math.max(22.00, B747DR_efis_baro_capt_preselect - 0.01)
+            B747DR_efis_baro_capt_preselect = baro_click(B747DR_efis_baro_capt_preselect, B747DR_efis_baro_ref_capt_sel_dial_pos, -1)
             B747DR_efis_baro_std_capt_show_preselect = 1
         end
     end
@@ -982,22 +998,22 @@ function B747_efis_baro_set_fo_sel_dial_up_CMDhandler(phase, duration)
         B747DR_efis_baro_fo_set_dial_pos = B747DR_efis_baro_fo_set_dial_pos + 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_fo_switch_pos == 0 then
-            simDR_altimeter_baro_inHg_fo = math.min(32.00, simDR_altimeter_baro_inHg_fo + 0.01)
+            simDR_altimeter_baro_inHg_fo = baro_click(simDR_altimeter_baro_inHg_fo, B747DR_efis_baro_ref_fo_sel_dial_pos, 1)
             B747DR_efis_baro_std_fo_show_preselect = 0 
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_fo_switch_pos == 1 then
-            B747DR_efis_baro_fo_preselect = math.min(32.00, B747DR_efis_baro_fo_preselect + 0.01)
+            B747DR_efis_baro_fo_preselect = baro_click(B747DR_efis_baro_fo_preselect, B747DR_efis_baro_ref_fo_sel_dial_pos, 1)
             B747DR_efis_baro_std_fo_show_preselect = 1
         end
     elseif phase == 1 and duration > 0.5 then
         B747DR_efis_baro_fo_set_dial_pos = B747DR_efis_baro_fo_set_dial_pos + 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_fo_switch_pos == 0 then
-            simDR_altimeter_baro_inHg_fo = math.min(32.00, simDR_altimeter_baro_inHg_fo + 0.01)
+            simDR_altimeter_baro_inHg_fo = baro_click(simDR_altimeter_baro_inHg_fo, B747DR_efis_baro_ref_fo_sel_dial_pos, 1)
             B747DR_efis_baro_std_fo_show_preselect = 0 
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_fo_switch_pos == 1 then
-            B747DR_efis_baro_fo_preselect = math.min(32.00, B747DR_efis_baro_fo_preselect + 0.01)
+            B747DR_efis_baro_fo_preselect = baro_click(B747DR_efis_baro_fo_preselect, B747DR_efis_baro_ref_fo_sel_dial_pos, 1)
             B747DR_efis_baro_std_fo_show_preselect = 1
         end
     end
@@ -1009,22 +1025,22 @@ function B747_efis_baro_set_fo_sel_dial_dn_CMDhandler(phase, duration)
         B747DR_efis_baro_fo_set_dial_pos = B747DR_efis_baro_fo_set_dial_pos - 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_fo_switch_pos == 0 then
-            simDR_altimeter_baro_inHg_fo = math.max(22.00, simDR_altimeter_baro_inHg_fo - 0.01)
+            simDR_altimeter_baro_inHg_fo = baro_click(simDR_altimeter_baro_inHg_fo, B747DR_efis_baro_ref_fo_sel_dial_pos, -1)
             B747DR_efis_baro_std_fo_show_preselect = 0
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_fo_switch_pos == 1 then
-            B747DR_efis_baro_fo_preselect = math.max(22.00, B747DR_efis_baro_fo_preselect - 0.01)
+            B747DR_efis_baro_fo_preselect = baro_click(B747DR_efis_baro_fo_preselect, B747DR_efis_baro_ref_fo_sel_dial_pos, -1)
             B747DR_efis_baro_std_fo_show_preselect = 1
         end
     elseif phase == 1 and duration > 0.5 then
         B747DR_efis_baro_fo_set_dial_pos = B747DR_efis_baro_fo_set_dial_pos - 0.01
         -- NORMAL BARO ADJUST
         if B747DR_efis_baro_std_fo_switch_pos == 0 then
-            simDR_altimeter_baro_inHg_fo = math.max(22.00, simDR_altimeter_baro_inHg_fo - 0.01)
+            simDR_altimeter_baro_inHg_fo = baro_click(simDR_altimeter_baro_inHg_fo, B747DR_efis_baro_ref_fo_sel_dial_pos, -1)
             B747DR_efis_baro_std_fo_show_preselect = 0
         -- PRESELECT BARO ADJUST
         elseif B747DR_efis_baro_std_fo_switch_pos == 1 then
-            B747DR_efis_baro_fo_preselect = math.max(22.00, B747DR_efis_baro_fo_preselect - 0.01)
+            B747DR_efis_baro_fo_preselect = baro_click(B747DR_efis_baro_fo_preselect, B747DR_efis_baro_ref_fo_sel_dial_pos, -1)
             B747DR_efis_baro_std_fo_show_preselect = 1
         end
     end
