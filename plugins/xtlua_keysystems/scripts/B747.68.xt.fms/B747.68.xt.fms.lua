@@ -1615,30 +1615,48 @@ local function missed_leg(l) return vnavMissed ~= nil and vnavMissed[l.orig or l
 -- (2026-12-01) `rt`: the active route's modification for its own
 -- predictions (B747_fms_mod_preds), else the active route; `rtPts` the
 -- predictions for its turns' speeds (B747_fms_turns)
+-- leg l's altitude constraint as the paths take it ({kind "AT", "A", "B"
+-- or "W", a, b (the window's lower)}), nil without one or with one not
+-- valid under the cruise altitude crz.
+-- (2026-12-16) FCOM p.1253 (11.31.19): barometric altitude constraints
+-- must be below the cruise altitude to be valid; a holding pattern's may
+-- be at it, not a block (FMSPG p.127 (3.3-18): the entries, as
+-- R.set_constraint takes them; p.131 (3.4-2): a cruise altitude entry
+-- deletes a hold's constraints above it, the other waypoints' at or above
+-- it: R.delete_above_crz). The others shape neither the climb's nor the
+-- descent's path here: the procedures' inserted later, those under a CRZ
+-- ALT changed by the MCP altitude, ENG OUT or a missed approach (no entry:
+-- estimate); the LEGS, CLB and DES pages keep them. A window with its
+-- upper bound alone not valid keeps its lower bound (estimate). Before,
+-- every constraint did (the 2026-11-11 Fable review:
+-- an AT OR BELOW at or above the cruise altitude anchored the descent's
+-- path, its T/D at that waypoint)
+function B747_fms_leg_con(l, crz)
+  if not l.alt then return nil end
+  local con
+  if l.akind == "A" then con = {kind = "A", a = l.alt}
+  elseif l.akind == "B" then con = {kind = "B", a = l.alt}
+  elseif l.akind == "AB" then con = {kind = "W", a = math.max(l.alt, l.alt2 or l.alt), b = math.min(l.alt, l.alt2 or l.alt)}
+  else con = {kind = "AT", a = l.alt} end
+  if con.a < crz or (con.a == crz and con.kind ~= "W" and B747_route_model.is_hold(l)) then return con end
+  if con.kind == "W" and con.b < crz then return {kind = "A", a = con.b} end
+  return nil
+end
+-- (2026-12-16) the holding pattern LNAV flies on route r (the active one or
+-- its modification): its leg, the first, once over its fix (past the "to"
+-- phase: B747.68.lnav_model.lua's hold_step), else nil
+function B747_fms_hold_flown(r)
+  local l = B747_fmc_route.active and r and r.legs[1]
+  local h = B747_fmc_lnav and B747_fmc_lnav.hp
+  if not (l and l.fix and h and h.phase ~= "to" and B747_route_model.is_hold(l)) then return nil end
+  if h.lat ~= l.fix.lat or h.lon ~= l.fix.lon then return nil end
+  return l
+end
 function B747_fms_pred_input(crz, rt, rtPts)
   local st = B747_fmc_route
   if not st.active or crz == nil or crz <= 0 then return nil end
   local R, r = B747_route_model, rt or st.rte
   local legs, clbLast, lastCon, rwy = {}, nil, nil, nil
-  -- (2026-12-16) FCOM p.1253 (11.31.19): barometric altitude constraints
-  -- must be below the cruise altitude to be valid; a holding pattern's may
-  -- be at it, not a block (FMSPG p.127 (3.3-18): the entries, as
-  -- R.set_constraint takes them; p.131 (3.4-2): a cruise altitude entry
-  -- deletes a hold's constraints above it, the other waypoints' at or above
-  -- it: R.delete_above_crz). The others shape neither the climb's nor the
-  -- descent's path here: the procedures' inserted later, those under a CRZ
-  -- ALT changed by the MCP altitude, ENG OUT or a missed approach (no entry:
-  -- estimate); the LEGS, CLB and DES pages keep them. A window with its
-  -- upper bound alone not valid keeps its lower bound (estimate). Before,
-  -- every constraint did (the 2026-11-11 Fable review:
-  -- an AT OR BELOW at or above the cruise altitude anchored the descent's
-  -- path, its T/D at that waypoint)
-  local function valid_con(con, l)
-    if not con then return nil end
-    if con.a < crz or (con.a == crz and con.kind ~= "W" and R.is_hold(l)) then return con end
-    if con.kind == "W" and con.b < crz then return {kind = "A", a = con.b} end
-    return nil
-  end
   -- (step 9e2) the approach's runway passed: its legs left are the missed
   -- approach's, no E/D (FCOM p.1258: the E/D 50 ft above the threshold;
   -- before, its constraint made a new one and ended END OF DES); (step 9e3)
@@ -1658,7 +1676,25 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- the distances: great circles from the point before (the airplane's
   -- for the first), across a conditional leg or a discontinuity too (an
   -- estimate; a conditional leg itself none)
-  local from = {lat = B747_fmc_lat(), lon = B747_fmc_lon()}
+  -- (2026-12-16) in a holding pattern flown, from its fix: the descent
+  -- path's frame fixed to the ground (the waypoints passed behind the fix,
+  -- VNAV's place the fix: FMSPG p.161 (3.4-32), the hold in level flight,
+  -- the descent resumed after its exit) and the way back to the fix in the
+  -- times and the fuel (lead: the great circle at the ground speed and the
+  -- fuel flow now, as the first leg's before; the predictions on an
+  -- immediate exit, p.161). Before, from the airplane: the fix d ahead and
+  -- d behind it at once, the path moving with the racetrack
+  local hold = B747_fms_hold_flown(r)
+  local start = hold and {lat = hold.fix.lat, lon = hold.fix.lon} or {lat = B747_fmc_lat(), lon = B747_fmc_lon()}
+  local lead = nil
+  if hold then
+    local _, d = R.course(B747_fmc_lat(), B747_fmc_lon(), start.lat, start.lon)
+    local t = d / math.max(simDR_groundspeed * 1.94384, 100) * 3600
+    local ff = 0
+    for n = 0, 3 do ff = ff + simDR_eng_fuel_flow_kg_sec[n] end
+    lead = {t = t, fuel = ff * t}
+  end
+  local from = start
   local total, lxs = 0, {}
   for i, l in ipairs(r.legs) do
     local d, p0 = 0, from
@@ -1669,14 +1705,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
     end
     total = total + d
     lxs[i] = total
-    local con = nil
-    if l.alt then
-      if l.akind == "A" then con = {kind = "A", a = l.alt}
-      elseif l.akind == "B" then con = {kind = "B", a = l.alt}
-      elseif l.akind == "AB" then con = {kind = "W", a = math.max(l.alt, l.alt2 or l.alt), b = math.min(l.alt, l.alt2 or l.alt)}
-      else con = {kind = "AT", a = l.alt} end
-      con = valid_con(con, l)
-    end
+    local con = B747_fms_leg_con(l, crz)
     if l.fix and l.fix.kind == "RWY" and l.proc ~= "SID" and not missed_leg(l) then
       con = {kind = "AT", a = (l.fix.elev or 0) + 50}
       rwy = rwy or i
@@ -1721,7 +1750,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- as the predictions' direct; a leg without an end point ends the list
   local behind, behindList = nil, nil
   if phase == "des" then
-    local lat, lon, dacc = B747_fmc_lat(), B747_fmc_lon(), 0
+    local lat, lon, dacc = start.lat, start.lon, 0
     for k = #r.passed, 1, -1 do
       local pl = r.passed[k]
       if not pl.disc then
@@ -1731,13 +1760,8 @@ function B747_fms_pred_input(crz, rt, rtPts)
         local _, d = R.course(p.lat, p.lon, lat, lon)
         dacc, lat, lon = dacc + d, p.lat, p.lon
         if pl.fix and pl.alt and pl.proc ~= "SID" and pl.fix.kind ~= "RWY" and not missed_leg(pl) then
-          local con
-          if pl.akind == "A" then con = {kind = "A", a = pl.alt}
-          elseif pl.akind == "B" then con = {kind = "B", a = pl.alt}
-          elseif pl.akind == "AB" then con = {kind = "W", a = math.max(pl.alt, pl.alt2 or pl.alt), b = math.min(pl.alt, pl.alt2 or pl.alt)}
-          else con = {kind = "AT", a = pl.alt} end
           -- (2026-12-16) those at or above the cruise altitude none
-          con = valid_con(con, pl)
+          local con = B747_fms_leg_con(pl, crz)
           if con then
             behindList = behindList or {}
             behindList[#behindList + 1] = {x = -dacc, con = con}
@@ -1745,6 +1769,16 @@ function B747_fms_pred_input(crz, rt, rtPts)
           end
         end
       end
+    end
+    -- (2026-12-17) in a holding pattern flown, its own constraint at its
+    -- fix, the frame's start (the legs' count past it only): kept as when
+    -- the fix was ahead. Before, left out there once the hold was flown
+    -- (the path at the fix back up to the idle line's: a hold's TGT ALT
+    -- 11000B under the path's 11,859, offline)
+    local hc = hold and B747_fms_leg_con(hold, crz)
+    if hc then
+      behindList = behindList or {}
+      table.insert(behindList, 1, {x = 0, con = hc})
     end
   end
   -- (2026-11-08, step 9i's review, finding 3) the climb's legs, the
@@ -1812,7 +1846,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
     alt = math.max(0, simDR_pressureAlt1), cas = (simDR_onGround ~= 1 and simDR_ias_pilot > 100) and simDR_ias_pilot or nil,
     phase = phase, crz = crz, clb = clb, des = des, crzspd = crzspd, legs = legs, ed = ed, clb_last = clbLast,
     steps = steps, wind = {clb = 0, crz = 0, des = 0}, field = field, eo = eo, crz_des = crzDes, behind = behind, behind_list = behindList,
-    spd_behind = (phase == "des" or phase == "crz") and B747_fms_des_spd() or nil, clb_floor = floor}
+    spd_behind = (phase == "des" or phase == "crz") and B747_fms_des_spd() or nil, clb_floor = floor, lead = lead}
 end
 -- the ND's altitude profile points (6-1/6-2 step 8d3; notes/
 -- ATA-34-61-FMC.md §50; FCOM p.1149): the predictions' T/C, the next S/C
@@ -2767,6 +2801,7 @@ local function update_vnav()
   -- VNAV part too
   if not B747_fmc_route.mod and (vnavMod.kind or vnavMod.pg[1] or vnavMod.pg[3]) then B747_fms_vnav_erase() end
   local perf = B747_fms_perf()
+  inp.hold, inp.hold_next, inp.hold_left = nil, nil, nil
   inp.alt = simDR_pressureAlt1
   inp.vs = simDR_vvi_fpm_pilot
   inp.gs = simDR_groundspeed * 1.94384
@@ -2878,6 +2913,49 @@ local function update_vnav()
       local _, d1 = B747_route_model.course(B747_fmc_lat(), B747_fmc_lon(), p.lat, p.lon)
       inp.path = g.path
       inp.d_ed = d1 + rem
+      -- (2026-12-16) in a holding pattern flown, its fix's, the path level
+      -- there (B747_vnav_model.hold_level: FMSPG p.227 (4-16), p.161
+      -- (3.4-32)) with the hold's constraint (B747_fms_leg_con)
+      local hl = B747_fms_hold_flown(st.rte)
+      if hl and g.rem and g.rem[hl.fix] then
+        inp.d_ed = g.rem[hl.fix]
+        -- (2026-12-17) the way flown in it since its start (the path's
+        -- rounding at its fix carried on: B747_vnav_model.update)
+        local ht = vnavState.hold_t
+        if not (ht and ht.lat == hl.fix.lat and ht.lon == hl.fix.lon) then
+          ht = {lat = hl.fix.lat, lon = hl.fix.lon, t = simDRTime}
+          vnavState.hold_t = ht
+        end
+        inp.hold = {con = inp.crz_alt and B747_fms_leg_con(hl, inp.crz_alt) or nil,
+          x = math.max(inp.gs or 0, 0) * math.max(simDRTime - ht.t, 0) / 3600}
+        -- (2026-12-17) EXIT ARMED back to the fix (the turn back, an
+        -- entry's intercept, the inbound leg: the racetrack cut short when
+        -- armed outbound, FMSPG p.221-222): the great circle to the
+        -- fix (the corner past it rounded before it)
+        local hp = B747_fmc_lnav.hp
+        if hp.exit and (hp.phase == "inbound" or hp.phase == "turn2" or hp.phase == "intercept") then
+          local _, dfix = B747_route_model.course(B747_fmc_lat(), B747_fmc_lon(), hl.fix.lat, hl.fix.lon)
+          inp.hold.exit_d = dfix
+        end
+        vnavState.turn = nil
+      else
+        vnavState.hold_t = nil
+        -- (2026-12-17) the hold the last leg passed (its level the path's
+        -- ceiling before its fix a while: B747_vnav_model.update)
+        local pl = st.active and st.rte and st.rte.passed[#st.rte.passed]
+        inp.hold_left = (pl and B747_route_model.is_hold(pl)) and true or nil
+        -- (2026-12-17) the next holding pattern ahead, not flown yet: its
+        -- fix's distance to go and constraint (its level the path's floor
+        -- past the fix, the corner rounded: B747_vnav_model.update)
+        for _, l in ipairs(st.active and st.rte and st.rte.legs or {}) do
+          if B747_route_model.is_hold(l) then
+            if l.fix and g.rem and g.rem[l.fix] then
+              inp.hold_next = {e = g.rem[l.fix], con = inp.crz_alt and B747_fms_leg_con(l, inp.crz_alt) or nil}
+            end
+            break
+          end
+        end
+      end
       -- (step LF2; notes/ATA-34-61-FMC.md §127) through a turn flown over
       -- its fix the distance flown taken off, until LNAV is on the leg (or
       -- not engaged, or TURN_MAX_S on); LNAV's deviations from the new leg

@@ -1,0 +1,301 @@
+-- Run from the repository root with LuaJIT: luajit tests/fms/vnav_hold_test.lua
+-- (2026-12-16) A holding pattern flown in the descent (notes/
+-- ATA-34-61-FMC.md §209), as XTLua runs the FMS module (tests/lib/
+-- xtlua.lua), in closed loop: the airplane turned by LNAV's roll command
+-- (3 degrees a second) and moved by VNAV PTH's vertical speed, on the
+-- synthetic CIFP of ZZAA (the STAR ALPHA1 by DELTA, a hold at its ALPHA).
+-- FMSPG p.227 (4-16): in the descent the FMC never commands a climb; in a
+-- hold it descends to the path's altitude (an AT OR BELOW the lower of it
+-- and the path, an AT OR ABOVE the higher, a window's bounds) and levels
+-- off where the airplane is below it; p.161 (3.4-32): a hold without a
+-- target altitude in level flight, the descent resumed after its exit, the
+-- predictions on an immediate exit. Before, VNAV's path along its distance
+-- to go to the airplane's place on the racetrack (up and down by 1,600 ft
+-- in a loop) and the waypoints passed placed behind the airplane by its
+-- distance from the fix while the fix was ahead by it too: VNAV PTH went
+-- down with the path on each inbound leg and never up (an AT 12,000 at the
+-- fix: 2,385 ft under it in three loops; the 2026-11-11 review's AT
+-- 8,000 about 1,950 ft).
+-- (2026-12-17) VNAV PTH's vertical speed flown through the AFDS's V/S law
+-- (B747.70.afds_pitch_model.lua, its 0.05 g) on an airplane lagged as
+-- X-Plane's 747 (vnav_path_blend_test's: the attitude 2 s behind the
+-- command, the flight path 3 s behind the attitude), its angle of attack
+-- up in the turns, the MCP altitude captured. Before, the vertical speed
+-- at once and the FMC altitude captured, which hid s526's (2026-12-16) 445
+-- ft under the level at the entry: the path levelled only over the fix,
+-- from 1,560 fpm. Now the level is the path's floor past the fix ahead,
+-- that corner rounded (B747.68.vnav_model.lua).
+B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
+local T = dofile("tests/lib/check.lua")("vnav_hold")
+local xtlua = dofile("tests/lib/xtlua.lua")
+local AP = dofile("plugins/xtlua_keysystems/scripts/B747.70.xt.autopilot/B747.70.afds_pitch_model.lua")
+local RAD = math.pi / 180
+-- the angle of attack wings level (degrees: s526's at 250 kt and 15,000 ft,
+-- 0.6 degrees of pitch at 1,560 fpm down)
+local ALPHA = 3.5
+local function clamp(v, lo, hi) return v < lo and lo or (v > hi and hi or v) end
+
+-- a flight: PERF INIT (COST INDEX 100, STEP SIZE 0, CRZ ALT FL350, 250 t),
+-- the route ZZAA to ZZAA, ZULU1 from 34L by ALPHA, ALPHA1 by DELTA to the
+-- ILS 16R (crz_alt_delete_test's); in the air at 16,000 ft on the STAR 42
+-- NM before ALPHA, its earlier legs passed, LNAV and VNAV engaged, the
+-- MCP altitude 3,000 ft; fixCon the STAR's ALPHA's constraint in place of
+-- its window (nil: kept), then HOLD AT ALPHA (holdCon its TGT ALT) and EXEC
+local function flight(fixCon, holdCon)
+    local types = {["xtlua/loadtoFMS"] = "string"}
+    for _, cdu in ipairs({"cdu1", "cdu2"}) do
+        for n = 0, 15 do types["sim/cockpit2/radios/indicators/fms_" .. cdu .. "_text_line" .. n] = "string" end
+    end
+    local rt = xtlua.new{types = types}
+    local fms = rt:load("plugins/xtlua_keysystems/scripts/B747.68.xt.fms/B747.68.xt.fms.lua")
+    rt:set("laminar/B747/simconfig", '{"SIM":{"weight_display_units":"KGS","kgs_to_lbs":2.20462},'
+        .. '"PLANE":{"thrust_ref":"EPR","engines":"PW4056","model":"747-400"},'
+        .. '"FMC":{"INIT":{"active":"","op_program":"TEST","drag_ff":"+0.0/-0.0"}}}')
+    rt:set("laminar/B747/newsimconfig", 1)
+    rt:set("sim/operation/prefs/startup_running", 1)
+    rt:set("sim/flightmodel/failures/onground_any", 1)
+    rt:set("laminar/B747/gear/air_ground/pri_gnd", 1)
+    rt:set("sim/flightmodel/position/latitude", 35)
+    rt:set("sim/flightmodel/position/longitude", 140)
+    rt:set("sim/flightmodel/weight/m_total", 250000)
+    rt:set("sim/flightmodel/weight/m_fuel_total", 40000)
+    rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", 100)
+    rt:set("sim/cockpit2/temperature/outside_air_temp_degc", 15 - 1.98 * 0.1)
+    for _, v in ipairs({"V1", "Vr", "V2"}) do rt:set("laminar/B747/airspeed/" .. v, 999) end
+    for i = 6, 8 do rt:set("laminar/B747/electrical/display_has_power", i, 6) end
+    for _, b in ipairs({"xfr_capt", "xfr_fo", "stby_apu"}) do rt:set("laminar/B747/electrical/bus/" .. b, 1) end
+    rt:callout("flight_start")
+    for _, cdu in ipairs({"cdu1", "cdu2"}) do
+        for n = 0, 15 do rt:set("sim/cockpit2/radios/indicators/fms_" .. cdu .. "_text_line" .. n, string.rep(" ", 24)) end
+    end
+    local function frames(seconds)
+        for _ = 1, math.floor(seconds * 30 + 0.5) do rt:frame(1 / 30) end
+    end
+    frames(4)
+    local K = "laminar/B747/fms1/"
+    local function key(k) rt:command(K .. k) frames(0.3) end
+    local function enter(text, lsk)
+        for _ = 1, 30 do rt:command(K .. "key/clear") end
+        for ch in text:gmatch(".") do
+            local k = ch == "/" and "key/slash" or ch == "." and "key/period" or "alphanum_key/" .. ch
+            rt:command(K .. k)
+        end
+        frames(0.1)
+        key("ls_key/" .. lsk)
+    end
+    local P = fms.ns
+    local st, R = P.B747_fmc_route, P.B747_route_model
+    key("func_key/index")
+    enter("100", "L5")
+    enter("0", "R5")
+    enter("FL350", "R1")
+    key("func_key/fpln")
+    enter("ZZAA", "L1")
+    enter("ZZAA", "R1")
+    key("func_key/next_pg")
+    enter("ALPHA", "R1")
+    key("ls_key/L1")
+    enter("DELTA", "R2")
+    key("func_key/clb")
+    key("ls_key/L1")                 -- DEPARTURES
+    key("ls_key/L1")                 -- ZULU1
+    key("ls_key/R2")                 -- 34L
+    key("ls_key/L2")                 -- ALPHA
+    key("ls_key/L6")                 -- INDEX
+    key("ls_key/R2")                 -- ARRIVALS
+    key("ls_key/L1")                 -- ALPHA1
+    key("ls_key/L2")                 -- DELTA
+    key("ls_key/R1")                 -- ILS16R
+    key("func_key/fpln")
+    key("ls_key/R6")                 -- ACTIVATE
+    key("key/execute")
+    frames(11)
+    local alpha
+    for i, l in ipairs(st.rte.legs) do
+        if l.fix and l.fix.ident == "ALPHA" and l.proc == "STAR" and not R.is_hold(l) then alpha = i break end
+    end
+    -- the airplane
+    local a = {lat = 36.2, lon = 140.5, hdg = 180, tas = 300, alt = 16000, bank = 0, vs = 0}
+    local function put()
+        rt:set("sim/flightmodel/position/latitude", a.lat)
+        rt:set("sim/flightmodel/position/longitude", a.lon)
+        rt:set("sim/flightmodel/position/psi", a.hdg)
+        rt:set("sim/flightmodel/position/hpath", a.hdg)
+        rt:set("sim/flightmodel/position/phi", a.bank)
+        rt:set("sim/flightmodel/position/true_airspeed", a.tas / 1.94384)
+        rt:set("sim/flightmodel2/position/groundspeed", a.tas / 1.94384)
+        rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", a.alt)
+        rt:set("sim/cockpit2/gauges/indicators/vvi_fpm_pilot", a.vs)
+        rt:set("laminar/B747/gauges/indicators/airspeed_kts_pilot", 250)
+    end
+    rt:set("sim/flightmodel/failures/onground_any", 0)
+    rt:set("laminar/B747/gear/air_ground/pri_gnd", 0)
+    put()
+    R.sequence(st, alpha - 1, nil, false)
+    if fixCon then
+        local l = st.rte.legs[1]
+        l.alt, l.alt2, l.akind = fixCon.alt, nil, fixCon.akind
+    end
+    P.B747_fmc_route_changed()
+    rt:set("laminar/B747/autopilot/heading/altitude_dial_ft", 3000)
+    rt:set("laminar/B747/autopilot/vnav_state", 2)
+    rt:set("laminar/B747/autopilot/lnav_state", 2)
+    frames(3)
+    P.B747_fms_preds_now()
+    frames(3)
+    -- on the path, on its vertical speed
+    a.alt = a.alt - rt:get("laminar/B747/fms/vnav/path_dev")
+    a.vs = math.min(rt:get("laminar/B747/fms/vnav/vs"), 0)
+    a.gam = math.deg(math.asin(a.vs / 60 * 0.3048 / (a.tas * 1852 / 3600)))
+    a.ap, a.ai = AP.new(), AP.inputs()
+    a.ai.active, a.ai.mode, a.ai.pitch = true, "VNAV", a.gam + ALPHA
+    put()
+    frames(0.1)
+    local ih = R.hold_at(st, 1, 35000)
+    if holdCon then R.set_constraint(st, ih, holdCon, 35000) end
+    key("key/execute")
+    local f = {rt = rt, P = P, st = st, R = R, a = a, t = 0, key = key}
+    -- fly `secs` (0.1 s steps); each(f) after each step (true: stop)
+    function f.fly(secs, each)
+        local dt = 0.1
+        for _ = 1, math.floor(secs / dt + 0.5) do
+            rt:frame(dt)
+            f.t = f.t + dt
+            local roll = rt:get("laminar/B747/fms/lnav/roll")
+            a.cmd = (a.cmd or a.bank) + clamp(roll - (a.cmd or a.bank), -3 * dt, 3 * dt)
+            a.bank = a.cmd
+            a.hdg = (a.hdg + 9.80665 * math.tan(a.bank * RAD) / (a.tas * 1852 / 3600) / RAD * dt) % 360
+            local d = a.tas * dt / 3600
+            a.lat = a.lat + d * math.cos(a.hdg * RAD) / 60
+            a.lon = a.lon + d * math.sin(a.hdg * RAD) / 60 / math.cos(a.lat * RAD)
+            -- VNAV PTH's V/S through the AFDS's V/S law on the lagged
+            -- airplane (above), the MCP's 3,000 ft captured
+            local ai = a.ai
+            ai.alt, ai.vs, ai.tas = a.alt, a.vs, a.tas
+            ai.vnav_law, ai.vnav_vs = "VS", rt:get("laminar/B747/fms/vnav/mode") == 2 and rt:get("laminar/B747/fms/vnav/vs") or 0
+            local c = AP.update(a.ap, ai, dt)
+            if c then ai.pitch = ai.pitch + (c - ai.pitch) * dt / 2 end
+            a.gam = a.gam + ((ai.pitch - ALPHA / math.cos(a.bank * RAD)) - a.gam) * dt / 3
+            local vs = a.tas * 1852 / 3600 * math.sin(a.gam * RAD) / 0.3048 * 60
+            local alt = a.alt + vs / 60 * dt
+            if alt < 3000 then alt, vs, a.gam = 3000, 0, 0 end
+            a.alt, a.vs = alt, vs
+            put()
+            if each and each(f) then return true end
+        end
+        return false
+    end
+    function f.hold() return P.B747_fmc_lnav.hp end
+    function f.dev() return rt:get("laminar/B747/fms/vnav/path_dev") end
+    function f.dist() return rt:get("laminar/B747/fms/vnav/dist") end
+    -- fly until the hold is entered (LNAV's phase past "to")
+    function f.enter()
+        local pathAt = nil
+        f.fly(900, function()
+            local h = f.hold()
+            if h and h.phase ~= "to" then return true end
+            pathAt = a.alt - f.dev()
+        end)
+        return pathAt
+    end
+    -- fly `secs` in the hold: the airplane's lowest and highest
+    -- altitudes, VNAV's path, its distance to go, the hold's loops
+    function f.watch(secs)
+        local w = {lo = 1e9, hi = -1e9, plo = 1e9, phi = -1e9, dlo = 1e9, dhi = -1e9, vsHi = -1e9, cmdHi = -1e9, atOther = 0,
+            devLo = 1e9, devHi = -1e9}
+        f.fly(secs, function()
+            local p = a.alt - f.dev()
+            w.devLo, w.devHi = math.min(w.devLo, f.dev()), math.max(w.devHi, f.dev())
+            w.lo, w.hi = math.min(w.lo, a.alt), math.max(w.hi, a.alt)
+            w.plo, w.phi = math.min(w.plo, p), math.max(w.phi, p)
+            w.dlo, w.dhi = math.min(w.dlo, f.dist()), math.max(w.dhi, f.dist())
+            w.vsHi = math.max(w.vsHi, a.vs)
+            w.cmdHi = math.max(w.cmdHi, f.rt:get("laminar/B747/fms/vnav/vs"))
+            if f.rt:get("laminar/B747/fms/vnav/at") ~= 3 then w.atOther = w.atOther + 1 end
+        end)
+        local h = f.hold()
+        w.loops = h and h.loops or -1
+        return w
+    end
+    return f
+end
+local function ft(v) return string.format("%.0f", v) end
+
+-- 1. ALPHA's constraint AT 12,000 (the review's case), the hold without
+-- one: level at the path's 12,000 at the fix through three loops
+do
+    local f = flight({alt = 12000, akind = ""})
+    local P, st, R, a = f.P, f.st, f.R, f.a
+    T.check(R.is_hold(st.rte.legs[2]) and st.rte.legs[2].fix.ident == "ALPHA", "HOLD AT ALPHA after it")
+    local pathAt = f.enter()
+    T.check(f.hold() ~= nil and R.is_hold(st.rte.legs[1]), "the hold entered over ALPHA: " .. tostring(f.hold() and f.hold().phase))
+    T.near(pathAt or 0, 12000, 100, "the path at ALPHA's crossing (its corner rounded: §165 FMC-3): " .. ft(pathAt or 0))
+    T.near(a.alt, 12000, 100, "the airplane there: " .. ft(a.alt))
+    -- (the predictions made again from the fix: a cycle)
+    f.fly(30)
+    local w = f.watch(1100)
+    T.check(w.loops >= 3, "three loops flown: " .. w.loops)
+    T.near(w.lo, 12000, 40, "the lowest altitude in them, the entry's turn's sink: " .. ft(w.lo) .. " (before: 9,615 ft; 2026-12-16's 11,701: levelled over the fix only)")
+    T.check(w.hi - w.lo < 40, "level, the turns' swings (s526: 18 ft): " .. ft(w.lo) .. " to " .. ft(w.hi))
+    T.check(w.phi - w.plo < 1, "VNAV's path the same all round: " .. ft(w.plo) .. " to " .. ft(w.phi) .. " (before: 10,454 to 12,018)")
+    T.near(w.plo, 12000, 1, "at the fix's 12,000")
+    T.check(w.dhi - w.dlo < 1e-6, string.format("its distance to go the fix's: %.3f to %.3f NM", w.dlo, w.dhi))
+    T.near(f.rt:get("laminar/B747/fms/vnav/alt"), 12000, 1, "the FMC altitude the hold's level (before: ZZV's path, 4,885 ft)")
+    T.equal(f.rt:get("laminar/B747/fms/vnav/phase"), 3, "VNAV in the descent")
+    T.equal(w.atOther, 0, "the A/T on speed (3) all round: FCOM p.1258, a path too shallow for idle (estimate; before: IDLE)")
+    -- the predictions from the fix, the way back to it ahead of them
+    local s = P.B747_fms_pred_input_last()
+    T.check(s and s.legs[1].dist < 1e-6 and s.lead ~= nil, "the predictions' legs from the fix, a lead")
+    local _, d = R.course(P.B747_fmc_lat(), P.B747_fmc_lon(), st.rte.legs[1].fix.lat, st.rte.legs[1].fix.lon)
+    T.near(s and s.lead and s.lead.t or 0, d / 300 * 3600, 60,
+        string.format("its time the way back at the ground speed: %.0f s (%.1f NM)", s and s.lead and s.lead.t or 0, d))
+    -- 1,500 ft over the level: down to it, not under it
+    a.alt = a.alt + 1500
+    w = f.watch(300)
+    T.check(w.lo > 12000 - 20 and a.alt - 12000 < 50, "1,500 ft over it: down to it (" .. ft(a.alt) .. ", the lowest " .. ft(w.lo) .. ")")
+    -- 800 ft under it: level there, no climb (FMSPG p.227)
+    a.alt = a.alt - 800
+    local was = a.alt
+    w = f.watch(200)
+    T.check(w.cmdHi <= 0 and math.abs(a.alt - was) < 40, "800 ft under it: level, VNAV's V/S never up (" .. ft(was) .. " to " .. ft(a.alt) .. ")")
+    -- back at it; EXIT HOLD: the descent resumed on the path once over
+    -- the fix (FMSPG p.161)
+    a.alt = 12000
+    T.equal(R.hold_exit(st, 1), nil, "EXIT HOLD")
+    f.key("key/execute")
+    local out, dLo, dHi = false, 1e9, -1e9
+    f.fly(3)  -- (the deviation from 800 ft under it gone: the path's next cycle)
+    f.fly(400, function()
+        if not R.is_hold(st.rte.legs[1]) then out = true return true end
+        dLo, dHi = math.min(dLo, f.dev()), math.max(dHi, f.dev())
+    end)
+    T.check(out and st.rte.legs[1].fix and st.rte.legs[1].fix.ident == "ZZV", "the hold left over ALPHA: ZZV next")
+    -- (2026-12-17) the exit's corner rounded before the fix (EXIT ARMED:
+    -- the way back to it), the level the ceiling past it a while
+    T.check(dLo > -50 and dHi < 50, string.format("EXIT ARMED back to the fix: on the path (%s to %s ft off it)", ft(dLo), ft(dHi)))
+    T.near(f.dev(), 0, 50, "on the path there: " .. ft(f.dev()) .. " ft")
+    w = f.watch(60)
+    T.check(w.devLo > -50 and w.devHi < 50,
+        string.format("the minute after it on the path: %s to %s ft off it (before: 280 ft over it 21 s on, the path down from the fix at once)", ft(w.devLo), ft(w.devHi)))
+    T.check(a.alt < 12000 - 1000 and math.abs(f.dev()) < 100,
+        string.format("a minute on: down the path (%s ft, %s ft off it)", ft(a.alt), ft(f.dev())))
+end
+
+-- 2. the hold's TGT ALT 11000B (AT OR BELOW under the path's 11,859 at
+-- ALPHA, the STAR's window 11,000-15,000 kept): its level 11,000
+do
+    local f = flight(nil, {alt = 11000, akind = "B"})
+    local st, R, a = f.st, f.R, f.a
+    T.equal(st.rte.legs[2].alt, 11000, "the hold's TGT ALT 11000B")
+    f.enter()
+    f.fly(30)
+    local w = f.watch(800)
+    T.check(w.loops >= 2, "two loops flown: " .. w.loops)
+    T.near(w.lo, 11000, 40, "the lowest altitude, the entry's turn's sink: " .. ft(w.lo) .. " (2026-12-16's 10,753)")
+    T.check(w.hi - w.lo < 40, "level, the turns' swings (s526: 18 ft): " .. ft(w.lo) .. " to " .. ft(w.hi))
+    T.near(w.plo, 11000, 1, "VNAV's path level at the AT OR BELOW's 11,000: " .. ft(w.plo))
+    T.check(w.phi - w.plo < 1, "the same all round")
+    T.near(f.rt:get("laminar/B747/fms/vnav/alt"), 11000, 1, "the FMC altitude 11,000")
+end
+
+T.done()

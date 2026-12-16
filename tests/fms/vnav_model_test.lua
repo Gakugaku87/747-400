@@ -729,6 +729,130 @@ do
     T.near(o2.alt, 19000, 1, "on the path (VNAV PTH): 19,000 ft too")
 end
 
+-- (2026-12-16) a holding pattern flown in the descent (inp.hold, the
+-- glue's: d_ed its fix's): its level (V.hold_level, FMSPG p.227 (4-16):
+-- an AT OR BELOW the lower of it and the path at the fix, a window the
+-- path within its bounds, an AT OR ABOVE the higher, none the path; an AT
+-- its altitude, estimate; p.161 (3.4-32): the hold in level flight), the
+-- path level there (no slope's rate: before, the path along d_ed to the
+-- airplane's place on the racetrack), the FMC altitude it, no climb to it
+do
+    T.equal(V.hold_level(19000, nil), 19000, "no constraint: the path at the fix")
+    T.equal(V.hold_level(19000, {kind = "B", a = 24000}), 19000, "an AT OR BELOW 24,000 over the path's 19,000: 19,000")
+    T.equal(V.hold_level(19000, {kind = "B", a = 15000}), 15000, "an AT OR BELOW 15,000 under it: 15,000")
+    T.equal(V.hold_level(19000, {kind = "A", a = 24000}), 24000, "an AT OR ABOVE 24,000 over it: 24,000")
+    T.equal(V.hold_level(19000, {kind = "A", a = 15000}), 19000, "an AT OR ABOVE 15,000 under it: the path's 19,000")
+    T.equal(V.hold_level(19000, {kind = "W", a = 24000, b = 21000}), 21000, "a window 21,000-24,000 over it: its lower")
+    T.equal(V.hold_level(19000, {kind = "W", a = 17000, b = 15000}), 17000, "a window 15,000-17,000 under it: its upper")
+    T.equal(V.hold_level(19000, {kind = "W", a = 20000, b = 18000}), 19000, "a window about it: the path")
+    T.equal(V.hold_level(19000, {kind = "AT", a = 16000}), 16000, "an AT 16,000: its altitude (estimate)")
+    local p = {e = {0, 100}, h = {0, 30000}, k = {"idle", "idle"}}
+    -- (the descent from 25,000 ft first: a new state's phase the climb's)
+    local function hold(alt, con)
+        local sH = V.new()
+        local i = inp{alt = 25000, mcp_alt = 3000, path = p, d_ed = 63.333, gs = 250, des_alt = 10000, des_kind = "AT",
+            hold = {con = con}}
+        V.update(sH, i)
+        i.alt = alt
+        return V.update(sH, i)
+    end
+    local oh = hold(19000)
+    T.check(oh.phase == "DES" and oh.mode == "PTH", "in the hold at the path's 19,000 at its fix: VNAV PTH in the descent")
+    T.near(oh.path_alt, 19000, 1, "the path level there: 19,000 ft")
+    T.near(oh.vs, 0, 1, "on it: V/S 0 (before: the path's 1,250 fpm down at 250 kt)")
+    T.near(oh.alt, 19000, 1, "the FMC altitude: the hold's level (before: the next constraint's 10,000)")
+    T.equal(oh.at, V.AT_SPD, "the A/T on speed (FCOM p.1258: a path too shallow for idle; estimate; before: IDLE)")
+    oh = hold(19500)
+    T.check(oh.vs < 0 and oh.vs >= -1000, string.format("500 ft over it: down to it (%.0f fpm)", oh.vs))
+    T.equal(oh.at, V.AT_SPD, "down to it: the A/T on speed too")
+    oh = hold(18200)
+    T.near(oh.vs, 0, 1e-6, "800 ft under it: level, no climb (FMSPG p.227)")
+    oh = hold(19000, {kind = "A", a = 21000})
+    T.near(oh.path_alt, 21000, 1, "an AT OR ABOVE 21,000: the level 21,000 ft")
+    T.near(oh.vs, 0, 1e-6, "under it: level, no climb")
+    oh = hold(19000, {kind = "B", a = 17000})
+    T.near(oh.path_alt, 17000, 1, "an AT OR BELOW 17,000: the level 17,000 ft")
+    T.check(oh.vs < 0, "over it: down")
+    local sN = V.new()
+    local iN = inp{alt = 19000, mcp_alt = 3000, path = p, d_ed = 63.333, gs = 250, des_alt = 10000, des_kind = "AT"}
+    V.update(sN, iN)
+    oh = V.update(sN, iN)
+    T.check(oh.vs < -1000, string.format("not in a hold: the path's rate (%.0f fpm)", oh.vs))
+    T.equal(oh.at, V.AT_IDLE, "its idle path: the A/T at IDLE")
+end
+
+-- (2026-12-17) the level-off at a hold's fix rounded as the path's other
+-- breaks (estimates; s526 of 2026-12-16, levelled only over its fix from
+-- 1,560 fpm: 445 ft under the level, held there): a hold ahead
+-- (hold_next) its level the path's floor past the fix; flown, the
+-- rounding carried on along the way flown in it (hold.x), down to a level
+-- under the path at the fix at the path's rate; EXIT ARMED back to the fix
+-- (hold.exit_d) the corner past it rounded before it, the level the
+-- path's ceiling before the fix after the exit a while (hold_left).
+-- 300 ft a NM, 300 kt (1,500 fpm): the windows 2.5 NM (PATH_BLEND_S), the
+-- lead 0.5 NM (PATH_LEAD_S); the fix 50 NM to go, 15,000 ft on the path
+do
+    local p = {e = {0, 100}, h = {0, 30000}, k = {"idle", "idle"}}
+    local eF = 50
+    local function run(alt, d_ed, extra, sx)
+        local sH = sx or V.new()
+        local i = inp{alt = 25000, mcp_alt = 3000, path = p, d_ed = d_ed, gs = 300, des_alt = 3000, des_kind = "AT"}
+        for k, v in pairs(extra or {}) do i[k] = v end
+        if not sx then V.update(sH, i) end
+        i.alt = alt
+        return V.update(sH, i), sH
+    end
+    local o = run(18000, eF + 10, {hold_next = {e = eF}})
+    T.near(o.path_alt, 18000, 0.5, "a hold 10 NM ahead: the path as before (18,000 ft)")
+    T.near(o.vs, -1500, 1, "its rate (1,500 fpm)")
+    o = run(15525, eF + 1.75, {hold_next = {e = eF}})
+    T.near(o.path_alt, 15525, 0.5, "1.75 NM before its fix (the windows' half and the lead): the path still")
+    o = run(15375, eF + 1.25, {hold_next = {e = eF}})
+    T.near(o.path_alt, 15375, 0.5, "1.25 NM before: the path still")
+    T.near(o.vs, -1200, 1, "its rate eased a lead ahead (the level in the slope's window: 1,200 fpm)")
+    o = run(15093.75, eF, {hold_next = {e = eF}})
+    T.near(o.path_alt, 15093.75, 0.5, "over the fix: the rounded corner 93.75 ft over the level (before: 15,000, a corner)")
+    T.near(o.vs, -450, 1, "its rate 450 fpm (before: 1,500 until the fix)")
+    local base = run(15093.75, eF, {hold_next = {e = eF}})
+    o = run(15093.75, eF, {hold = {x = 0}})
+    T.near(o.path_alt, base.path_alt, 1e-6, "the hold flown from its fix (x 0): the same path (no step)")
+    T.near(o.vs, base.vs, 1e-6, "and rate")
+    o = run(15000, eF, {hold = {x = 1.25}})
+    T.near(o.path_alt, 15000, 0.5, "1.25 NM flown in it: the level")
+    T.near(o.vs, 0, 1, "level")
+    o = run(15020, eF, {hold = {x = 0.5}})
+    T.check(o.path_alt > 15000 and o.path_alt < 15093.75, string.format("0.5 NM in it: the rounding on (%.1f ft)", o.path_alt))
+    -- the hold's AT OR BELOW 14,000 under the path at the fix: down to it
+    -- at the path's rate past the fix, rounded, then level
+    o = run(15000, eF, {hold = {x = 0, con = {kind = "B", a = 14000}}})
+    T.near(o.path_alt, 15000, 0.5, "an AT OR BELOW 14,000 at the fix's 15,000: the path on (15,000 over the fix)")
+    T.near(o.vs, -1500, 1, "at its rate")
+    o = run(14000, eF, {hold = {x = 5, con = {kind = "B", a = 14000}}})
+    T.near(o.path_alt, 14000, 0.5, "5 NM in it: its 14,000")
+    T.near(o.alt, 14000, 0.5, "the FMC altitude 14,000")
+    -- EXIT ARMED back to the fix: the level until the windows reach past
+    -- it, the corner rounded about the fix, the level the ceiling after it
+    local sE
+    o, sE = run(15000, eF, {hold = {x = 100, exit_d = 2}})
+    T.near(o.path_alt, 15000, 0.5, "EXIT ARMED 2 NM from the fix: the level")
+    T.near(o.vs, 0, 1, "level")
+    o = run(15000, eF, {hold = {x = 100, exit_d = 1.25}}, sE)
+    T.near(o.path_alt, 15000, 0.5, "1.25 NM from it: the level")
+    T.near(o.vs, -300, 1, "the descent begun a lead early (300 fpm)")
+    o = run(14906.25, eF, {hold = {x = 100, exit_d = 0}}, sE)
+    T.near(o.path_alt, 14906.25, 0.5, "over the fix: the corner 93.75 ft under the level (before: 15,000 and 1,500 fpm at once)")
+    T.near(o.vs, -1050, 1, "1,050 fpm down")
+    o = run(14816.25, eF - 0.5, {hold_left = true}, sE)
+    T.near(o.path_alt, 14816.25, 2, "0.5 NM past it, the hold passed: the ceiling kept, the corner rounded on (the path 14,850)")
+    o = run(14400, eF - 2, {hold_left = true}, sE)
+    T.near(o.path_alt, 14400, 0.5, "2 NM past it: the path (the windows past the fix)")
+    o = run(14816.25, eF - 0.5, {hold_left = true}, sE)
+    T.near(o.path_alt, 14850, 0.5, "and the ceiling gone for good")
+    o, sE = run(15000, eF, {hold = {x = 100, exit_d = 0}})
+    o = run(14850, eF - 0.5, {}, sE)
+    T.near(o.path_alt, 14850, 0.5, "past it with another leg passed last (a DIRECT TO): no ceiling")
+end
+
 -- (2026-11-08, step 9i's review, finding 3) the climb's legs ahead
 -- (V.clb_last, the rule of V.clb_keep), the predictions' and VNAV's: the
 -- SID's; in the climb the enroute legs to the T/C (or before predictions
