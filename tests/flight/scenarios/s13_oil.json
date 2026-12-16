@@ -22,6 +22,7 @@
     { "do": "set", "note": "パーキング・ブレーキ", "dref": "laminar/B747/flt_ctrls/parking_brake_ratio", "value": 1 },
     { "do": "snapshot", "note": "アイドルのオイルと振動", "drefs": [
       "laminar/B747/engines/type", "laminar/B747/engines/display_N1[0]", "laminar/B747/engines/display_N2[0]",
+      "sim/flightmodel/engine/ENGN_N2_[0]",
       "sim/cockpit2/engine/indicators/oil_pressure_psi[0]", "sim/cockpit2/engine/indicators/oil_temperature_deg_C[0]",
       "sim/cockpit2/engine/indicators/oil_quantity_ratio[0]",
       "laminar/B747/engines/oil_press_psi[0]", "laminar/B747/engines/oil_press_psi[1]",
@@ -32,6 +33,8 @@
       "laminar/B747/engines/oil_qty_liters[2]", "laminar/B747/engines/oil_qty_liters[3]",
       "laminar/B747/engines/vibration[0]", "laminar/B747/engines/vibration[1]",
       "laminar/B747/engines/vibration[2]", "laminar/B747/engines/vibration[3]" ] },
+    { "do": "check", "note": "地上アイドルの N2 は、表示の N1 からの式の値（2026-12-16、N19-ENG-07 の N2：PW4056 の IDLE N2 63.0〜63.6 %、PW_PPM p.7・p.500。前は X-Plane の N2 の約 70 %）", "dref": "laminar/B747/engines/display_N2[0]", "op": "between", "value": [62, 66] },
+    { "do": "check", "note": "エンジン 4 も", "dref": "laminar/B747/engines/display_N2[3]", "op": "between", "value": [62, 66] },
     { "do": "check", "note": "アイドルの油圧は X-Plane の値の近く", "dref": "laminar/B747/engines/oil_press_psi[0]", "op": ">", "value": 100 },
     { "do": "check", "note": "油圧は白", "dref": "laminar/B747/engines/EICAS2_oil_press_status[0]", "op": "==", "value": 0 },
     { "do": "check", "note": "ENG 1 OIL PRESS なし", "dref": "laminar/B747/CAS/advisory_status[317]", "op": "==", "value": 0 },

@@ -412,6 +412,66 @@ for _, n in ipairs(SCALARS) do rt:set(n, saved[n]) end
 for _, n in ipairs(ARRAYS) do for i = 0, 3 do rt:set(n, i, saved[n][i]) end end
 frames(1)
 
+-- (2026-12-16, N19-ENG-07's N2) the P&W's shown N2 (B747.42.xt.EEC.PW.lua):
+-- X-Plane's up to 50 % (the start), the formula from the shown N1 from 60 %
+-- (a ground idle at the PW4056's IDLE N2 63-64 %, PW_PPM p.7, p.500, where
+-- X-Plane's is 69.7 %: s482), blended between; at once on a flight that
+-- starts with the engines running. Before, the larger of the two: X-Plane's
+-- 69.7 % at a ground idle, and from 0 with the 10 s lag after an air start
+do
+    local XN2_, RUN = "sim/flightmodel/engine/ENGN_N2_", "sim/flightmodel/engine/ENGN_running"
+    local THR, RPM = "sim/cockpit2/engine/indicators/thrust_dry_n", "sim/cockpit2/engine/indicators/engine_speed_rpm"
+    local function formula(n1) return 51.57 + 0.3996 * n1 + 0.000759 * n1 * n1 end
+    local was = {}
+    for i = 0, 3 do was[i] = {get(RUN, i), get(XN2_, i), get(THR, i), get(RPM, i)} end
+    local was_s = {}
+    for _, n in ipairs(SCALARS) do was_s[n] = get(n) end
+    rt:set("sim/weather/aircraft/barometer_current_pas", 101325)
+    rt:set("sim/flightmodel2/position/pressure_altitude", 0)
+    rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", 0)
+    rt:set("sim/flightmodel/misc/machno", 0)
+    rt:set("sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot", 0)
+    rt:set("sim/cockpit2/temperature/outside_air_temp_degc", 15)
+    rt:set("sim/cockpit2/temperature/outside_air_LE_temp_degc", 15)
+    for i = 0, 3 do
+        rt:set(RUN, i, 1)
+        rt:set(XN2_, i, 69.7)
+        rt:set(RPM, i, 3500)
+        rt:set(THR, i, 2000)        -- a ground idle's shown N1, about 30 % (s482)
+    end
+    frames(5)
+    local n1, n2 = get(ENG .. "display_N1", 0), get(ENG .. "display_N2", 0)
+    T.check(n1 > 15 and n1 < 40, string.format("P&W ground idle: the shown N1 %.1f", n1))
+    T.near(n2, formula(n1), 1.0, string.format("P&W ground idle: the shown N2 %.0f the formula's %.1f at the shown N1, not X-Plane's 69.7", n2, formula(n1)))
+    -- the start: X-Plane's N2 up to 50 %, halfway to the formula at 55 %
+    rt:set(XN2_, 0, 45)
+    frames(2)
+    T.near(get(ENG .. "display_N2", 0), 45, 0.6, "P&W start: the shown N2 X-Plane's 45 % (before, the formula's)")
+    rt:set(XN2_, 0, 55)
+    frames(2)
+    local mid = 0.5 * 55 + 0.5 * formula(get(ENG .. "display_N1", 0))
+    T.near(get(ENG .. "display_N2", 0), mid, 1.0, string.format("P&W start: at X-Plane's 55 %% halfway to the formula, %.1f", mid))
+    -- a flight that starts with the engines running: engine 2 shut down until
+    -- its display is at 0, then running at X-Plane's 94 %
+    rt:set(RUN, 1, 0)
+    rt:set(XN2_, 1, 0)
+    frames(70)
+    T.check(get(ENG .. "display_N2", 1) < 1, string.format("P&W shut down: the shown N2 %.1f", get(ENG .. "display_N2", 1)))
+    rt:set(RUN, 1, 1)
+    rt:set(XN2_, 1, 94)
+    rt:frame(1 / 30)
+    local n1b = get(ENG .. "display_N1", 1)
+    T.near(get(ENG .. "display_N2", 1), formula(n1b), 1.0, string.format("P&W air start: the formula's %.1f at once (before, from 0 with the 10 s lag)", formula(n1b)))
+    for i = 0, 3 do
+        rt:set(RUN, i, was[i][1])
+        rt:set(XN2_, i, was[i][2])
+        rt:set(THR, i, was[i][3])
+        rt:set(RPM, i, was[i][4])
+    end
+    for _, n in ipairs(SCALARS) do rt:set(n, was_s[n]) end
+    frames(1)
+end
+
 -- the thrust control drives X-Plane's throttle (ecc_spd): engines running,
 -- forward thrust, in the air; the stand-in engine gives no thrust, so the
 -- EPR stays low and full forward opens the throttle fully, idle closes it
@@ -501,8 +561,9 @@ do
     rt:set("laminar/B747/gear/air_ground/pri_gnd", 1)
     rt:set("sim/weather/aircraft/barometer_current_pas", 101325)
     rt:set("sim/flightmodel/misc/machno", 0.06)
-    -- running engines (on the ground the fuel is cut below a shown N2 of 60 %;
-    -- the shown N2 follows X-Plane's slowly)
+    -- running engines (on the ground the fuel is cut below an N2 of 60 %:
+    -- X-Plane's since 2026-12-16, the shown one before, which followed
+    -- X-Plane's slowly)
     for i = 0, 3 do rt:set("sim/flightmodel/engine/ENGN_N2_", i, 90) end
     frames(90)
     -- from idle to a lever part forward, the stand-in engine's thrust held
