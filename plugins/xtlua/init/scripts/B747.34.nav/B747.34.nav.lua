@@ -68,6 +68,15 @@ B747DR_irs_pos_entry_lon        = deferred_dataref("laminar/B747/irs/pos_entry_l
 B747DR_irs_set_hdg_seq          = deferred_dataref("laminar/B747/irs/set_hdg_seq", "number")
 B747DR_irs_set_hdg              = deferred_dataref("laminar/B747/irs/set_hdg", "number")
 B747DR_irs_fail                 = deferred_dataref("laminar/B747/irs/fail/iru", "array[3]")
+-- (2026-12-16; notes/ATA-34-61-FMC.md §206) each IRU's position error (NM
+-- north, east of the airplane) and velocity error (its drift, kt) in NAV,
+-- for the FMC (its position: B747.68.fmcpos_model.lua); a failure's drift
+-- east (kt; the tests', an integer)
+B747DR_irs_pos_err_n            = deferred_dataref("laminar/B747/irs/pos_err_n", "array[3]")
+B747DR_irs_pos_err_e            = deferred_dataref("laminar/B747/irs/pos_err_e", "array[3]")
+B747DR_irs_vel_err_n            = deferred_dataref("laminar/B747/irs/vel_err_n", "array[3]")
+B747DR_irs_vel_err_e            = deferred_dataref("laminar/B747/irs/vel_err_e", "array[3]")
+B747DR_irs_drift_fail           = deferred_dataref("laminar/B747/irs/fail/drift_kt", "array[3]")
 -- a quick start: every IRU at NAV aligned at once
 B747CMD_irs_align_now           = deferred_command("laminar/B747/irs/align_now", "IRS: IRUs at NAV aligned at once (quick start)", null_command)
 

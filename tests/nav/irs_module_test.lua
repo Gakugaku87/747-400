@@ -10,7 +10,12 @@ local T = dofile("tests/lib/check.lua")("irs_module")
 local xtlua = dofile("tests/lib/xtlua.lua")
 
 local rt = xtlua.new()
+local seeds, randomseed = {}, math.randomseed
+math.randomseed = function(x) seeds[#seeds + 1] = x return randomseed(x) end
 rt:load("plugins/xtlua/scripts/B747.34.xt.nav/B747.34.xt.nav.lua")
+math.randomseed = randomseed
+T.check(#seeds == 1 and math.abs(seeds[1] - os.time()) <= 1,
+    "the drifts seeded at the load by the time: a new drift each session (before, every flight the same)")
 local function frames(seconds, dt)
     dt = dt or 1 / 30
     for _ = 1, math.floor(seconds / dt + 0.5) do rt:frame(dt) end
@@ -60,6 +65,35 @@ frames(600, 0.5)
 T.equal(rt:get(STATUS, 0), 2, "ten minutes: NAV (status 2)")
 T.equal(rt:get(IRS .. "nav_valid", 2), 1, "IRU R navigating")
 T.near(rt:get(IRS .. "lat", 0), LAT, 0.0011, "its position (a small error)")
+-- (2026-12-16; notes/ATA-34-61-FMC.md §206) its errors: the entered
+-- position (LAT, LON: none) and its drift, in its position and ground speed
+-- (at rest the drift rate: ATA34_2 p.356)
+do
+    local en, ee = rt:get(IRS .. "pos_err_n", 0), rt:get(IRS .. "pos_err_e", 0)
+    local vn, ve = rt:get(IRS .. "vel_err_n", 0), rt:get(IRS .. "vel_err_e", 0)
+    T.check(vn ~= 0 or ve ~= 0, "a drift")
+    T.near(rt:get(IRS .. "gs", 0), math.sqrt(vn ^ 2 + ve ^ 2), 1e-4, "at rest its ground speed: the drift rate")
+    T.near(rt:get(IRS .. "lat", 0), LAT + en / 60, 1e-9, "its latitude: the error north")
+    T.near(rt:get(IRS .. "lon", 0), LON + ee / (60 * math.cos(math.rad(LAT))), 1e-9, "its longitude: the error east")
+    frames(360, 0.5)
+    T.near(rt:get(IRS .. "pos_err_n", 0), en + vn / 10, 1e-6, "six minutes on (X-Plane's clock): a tenth of its drift north")
+    T.near(rt:get(IRS .. "pos_err_e", 0), ee + ve / 10, 1e-6, "and east")
+    local vc = rt:get(IRS .. "vel_err_e", 1)
+    rt:set(IRS .. "fail/drift_kt", 1, 30)
+    frames(0.2)
+    T.near(rt:get(IRS .. "vel_err_e", 1), vc + 30, 1e-6, "IRU C's failure: 30 kt more east")
+    rt:set(IRS .. "fail/drift_kt", 1, 0)
+    frames(0.2)
+    T.near(rt:get(IRS .. "vel_err_e", 1), vc, 1e-6, "the failure gone: its own drift")
+    -- moving east at 300 kt: its ground speed with its drift
+    rt:set("sim/flightmodel/position/groundspeed", 300 / 1.943844)
+    rt:set("sim/flightmodel/position/hpath", 90)
+    frames(0.2)
+    vn, ve = rt:get(IRS .. "vel_err_n", 0), rt:get(IRS .. "vel_err_e", 0)
+    T.near(rt:get(IRS .. "gs", 0), math.sqrt(vn ^ 2 + (300 + ve) ^ 2), 1e-3, "300 kt east: its ground speed with its drift")
+    rt:set("sim/flightmodel/position/groundspeed", 0)
+    frames(0.2)
+end
 T.equal(rt:get(IRS .. "aligning"), 0, "none aligning")
 T.equal(rt:get(MEMO, 14), 0, "no memo")
 T.equal(rt:get("laminar/B747/pfd/capt/irs"), 1, "the captain's PFD: attitude and heading")
