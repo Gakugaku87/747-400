@@ -98,11 +98,14 @@ M.crz_mach = crz_mach
 -- meaning; the FMC takes a procedure's constraints into the waypoints'
 -- constraint fields as the crew's (FCOM p.1332), each at or below at its
 -- waypoint, and the FCOM and FMSPG give no other rule for several
+-- (2026-12-17) a hold's entry (hold: FMSPG p.225's deceleration to the
+-- holding command speed before a hold) not in force: its speed at its fix
+-- only (descent_path)
 local function spd_in_force(sp, x, incl)
     if not sp then return nil end
     local lim = sp.base
     for _, c in ipairs(sp) do
-        if (c.x < x - 1e-6 or (incl and c.x <= x + 1e-6)) and (not lim or c.spd < lim) then lim = c.spd end
+        if not c.hold and (c.x < x - 1e-6 or (incl and c.x <= x + 1e-6)) and (not lim or c.spd < lim) then lim = c.spd end
     end
     return lim
 end
@@ -198,8 +201,27 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
         return nil
     end
     local steps = 0
+    -- (2026-12-17) going back over the deceleration to a hold's command
+    -- speed (below)
+    local hdec = false
     while h < CEIL and steps < 20000 do
         steps = steps + 1
+        -- (2026-12-17) at a hold's fix (sp's hold entries: the descent's
+        -- deceleration to the holding command speed before a hold with an
+        -- altitude constraint, FMSPG p.225 (4-14)) its speed: the
+        -- deceleration to it before the fix (the steps going back end there:
+        -- spd_back), the schedule's again after it (the predictions'
+        -- immediate exit, FMSPG p.161: the planned CAS back up over the
+        -- step after the fix, its time and fuel at the schedule's: estimate)
+        for _, c in ipairs(sp or {}) do
+            if c.hold and math.abs(c.x - x) < 1e-6 and cas > c.spd + 0.5 then
+                cas, hdec = c.spd, true
+                if #xs > 1 and math.abs(xs[#xs] - x) < 1e-6 then ss[#ss] = cas end
+                -- a deceleration of its own before the fix, its target the
+                -- hold's (VNAV's decelCas), not one going on past the fix
+                if kind == "decel" then kind = "spd" end
+            end
+        end
         -- the next anchor going back: a constraint the idle path would miss
         while ci >= 1 and cons[ci].x >= x do ci = ci - 1 end
         local anchor, level = nil, nil
@@ -279,14 +301,31 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
             local v0 = P.tas(mm, h, isa) * KT          -- m/s
             local vs = M.DECEL_VS
             local xl = nil
+            -- (2026-12-17) the deceleration to a hold's command speed: a
+            -- deceleration segment (FMSPG p.224-225) at DECEL_VS (FCOM
+            -- p.1264), a window on the way kept within its bounds at its
+            -- waypoint, not along the idle line through it (con_alt's 300
+            -- ft/NM): at about the idle path's angle at the hold's speed,
+            -- that line kept the speed (on IRNMN2, 231 kt from 60 NM before
+            -- IRNMN's AT 15,000: s527 of 12-17). Estimate; the other
+            -- decelerations as before
+            local wl = nil
+            if hdec and anchor and not level and ci >= 1 and cons[ci].c.kind == "W" then
+                local c = cons[ci]
+                local hd = h + vs * ((x - c.x) * NM / gs) / 60
+                local w = con_alt(c.c, hd)
+                if math.abs(w - hd) <= 1 then anchor, wl = nil, c.x else anchor = {x = c.x, h = w} end
+            end
             if level then
                 vs, xl = 0, level.x
             elseif anchor then
                 xl = anchor.x
                 vs = (anchor.h - h) / math.max((x - xl) * NM / gs, 1) * 60
+            elseif wl then
+                xl = wl
             end
             local ae = a - G * (vs * FT / 60) / math.max(v0, 1)
-            if not xl and ae < 0.1 then ae, vs = a, 0 end
+            if (not xl or wl) and ae < 0.1 then ae, vs = a, 0 end
             if ae < 0 then ae = 0 end
             local dx = gs * dt / NM
             if xl and x - dx < xl then
@@ -314,7 +353,7 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
             -- than the CAS after it: where the line is too steep for the CAS
             -- to fall at idle, the CAS kept on it (as before; an estimate)
             cas = math.min(tgt, math.max(cas, P.mach_to_cas(tas / P.tas(1, h, isa), h)))
-            if cas >= tgt - 0.5 then decel[#decel + 1] = {x = x, h = h} end
+            if cas >= tgt - 0.5 then decel[#decel + 1] = {x = x, h = h}; hdec = false end
             kind = "decel"
         elseif level then
             -- (2026-11-09) level back to the constraint at this altitude:
@@ -374,6 +413,7 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
                 ci = ci - 1
             end
         end
+        if kind ~= "decel" then hdec = false end
         push()
     end
     return {x = xs, h = hs, t = ts, f = fs, k = ks, c = cs, s = ss, decel = decel}
@@ -439,7 +479,11 @@ end
 --               first from the present position), con = {kind "AT", "A",
 --               "B" or "W", a, b (the window's lower)} or nil, gp (step
 --               9e4: the leg's glide path angle, degrees down) or nil, spd
---               (FMC-08: the waypoint's speed constraint, CAS kt) or nil}
+--               (FMC-08: the waypoint's speed constraint, CAS kt) or nil,
+--               hold_spd (2026-12-17: a holding pattern's holding
+--               command speed, CAS kt: in the descent with con the
+--               deceleration to it before its fix, in the climb and the
+--               cruise its predicted speed) or nil}
 --   ed          the E/D's index in legs (nil: none, the cruise to the end)
 --   clb_last    the last leg whose constraint the climb keeps to (nil:
 --               those before half the distance to the E/D or the end)
@@ -566,6 +610,12 @@ function M.predict(s)
         if not xed then return sp end
         for i, l in ipairs(legs) do
             if l.spd and i > clbLast and lx[i] > xfrom and lx[i] <= xed + 0.01 then sp[#sp + 1] = {x = lx[i], spd = l.spd} end
+            -- (2026-12-17) a hold's command speed at its fix (the glue's
+            -- hold_spd) with its altitude constraint (FMSPG p.225), there
+            -- only
+            if l.hold_spd and l.con and i > clbLast and lx[i] > xfrom and lx[i] < xed - 0.01 then
+                sp[#sp + 1] = {x = lx[i], spd = l.hold_spd, hold = true}
+            end
         end
         return sp
     end
@@ -974,13 +1024,14 @@ function M.predict(s)
     -- speed constraints in force there (the climb's until passing, the
     -- descent's at and after: a waypoint's own there too)
     local inClb = (s.phase or "clb") == "clb"
-    for _, p in ipairs(R.pts) do
+    for i, p in ipairs(R.pts) do
         local cas, mach, mm
-        local lim = nil
+        local lim, inDes = nil, false
         if inClb and ((tc and p.x < tc - 0.01) or (not tc and td and p.x < td - 0.01)) then
             cas, mach, mm = M.schedule(P, s.clb, p.h)
             lim = clb_spd_at(p.x)
         elseif td and p.x > td + 0.01 or (startDes and xed and p.x <= xed) then
+            inDes = true
             cas, mach, mm = M.schedule(P, s.des, p.h)
             -- (to the E/D: not the missed approach's)
             if xed and p.x <= xed + 1e-6 then
@@ -997,6 +1048,13 @@ function M.predict(s)
             if s.crzspd.cas then cas = s.crzspd.cas end
         end
         if lim and lim < cas then cas, mach, mm = lim, P.cas_to_mach(lim, p.h), false end
+        -- (2026-12-17) a holding pattern's in the climb or the cruise: its
+        -- holding command speed (FMSPG p.224 (4-13); the deceleration to it
+        -- before the hold always there, FMSPG p.225 (4-14); its distance
+        -- and time left out: estimate). In the descent the path's (the
+        -- deceleration with the hold's altitude constraint only)
+        local hs = (not inDes) and s.legs[i] and s.legs[i].hold_spd
+        if hs and hs < cas then cas, mach, mm = hs, P.cas_to_mach(hs, p.h), false end
         p.cas, p.mach, p.machMode = cas, mach, mm
     end
     R.dest = {x = xEnd, t = tt, fuel = fuel0 - burnt}

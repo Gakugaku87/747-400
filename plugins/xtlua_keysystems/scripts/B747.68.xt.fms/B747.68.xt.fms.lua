@@ -1652,6 +1652,58 @@ function B747_fms_hold_flown(r)
   if h.lat ~= l.fix.lat or h.lon ~= l.fix.lon then return nil end
   return l
 end
+-- (2026-12-17) the FMC's minimum maneuvering speed (CAS kt) at a pressure
+-- altitude ft for the gross weight kg, flaps up: the speed envelope
+-- function's (ATA34_2 p.610: the minimum and maximum operating speeds
+-- "for any altitude, weight and configuration"; p.501: the lowest speed
+-- the FMC may use), by the flight instruments' rule (FCOM p.973:
+-- B747.60.minspeed_model.lua's vmin_man, loaded from their folder, XTLua's
+-- dofile taking "../" as B747.68.efb_glue.lua's loads) with VREF30 for kg
+-- (the PFDs' landing elevation) and PERF FACTORS' MNVR MARGIN as the
+-- speed tape takes them. Nil when the model did not load
+B747_fms_minspeed_loaded = pcall(dofile, "../B747.60.xt.fltInst/B747.60.minspeed_model.lua")
+function B747_fms_vmin_at(kg, ft)
+  if not (B747_fms_minspeed_loaded and kg and kg > 0 and ft) then return nil end
+  local mg = B747DR_fms_mnvr_margin
+  mg = (mg and mg >= 1.195 and mg <= 1.305) and mg or 1.3
+  return B747_minspeed_model.vmin_man(0, math.max(ft, 0), kg, B747_vref_model.vref(30, kg, B747_fms_vref_elev()), mg)
+end
+-- (2026-12-17) the FMC holding command speed (CAS kt) of hold leg l at ft
+-- for the gross weight kg (FMSPG p.224 (4-13)): the best holding speed
+-- (PI 11.6's table, flaps up: B747_perf_db.hold) limited by Vgmin (taken
+-- as the FMC's minimum maneuvering speed at ft: B747_fms_vmin_at; an
+-- estimate, the guide does not define it), the lesser of it and the
+-- crew's speed constraint on the hold; within the speed transition's and
+-- restriction's below their altitudes (FMSPG p.162 (3.4-33): the best
+-- speed limited by any speed constraints that may apply) of sched (the
+-- climb's in the climb, else the descent's; nil: the descent's now). Nil
+-- without the weight. Speed intervention's MCP speed, p.224's first, is
+-- VNAV's own
+function B747_fms_hold_cmd(l, kg, ft, sched)
+  local perf = B747_fms_perf()
+  if not (perf and kg and kg > 0 and ft) then return nil end
+  local cas = B747_perf_db.hold(perf, kg, math.max(ft, 0))
+  if not cas then return nil end
+  -- (2026-12-17) the minimum maneuvering speed at the hold's altitude; the
+  -- one shown, the present altitude's, for a hold within 1,000 ft of it
+  -- without the model (estimate). Before, the one shown for every hold:
+  -- above 20,200 ft the buffet's, rising with the altitude (FCOM p.973),
+  -- a hold at 15,000 ft entered at FL355 had 234 kt (RTE HOLD's 1R small
+  -- text), 221 kt by FL210 (s527 of 12-17)
+  local vmin = B747_fms_vmin_at(kg, ft)
+  if not vmin and B747DR_fms_vnav_vminm > 0 and B747DR_fms_vnav_show_mins > 0.5
+    and math.abs(ft - simDR_pressureAlt1) <= 1000 then vmin = B747DR_fms_vnav_vminm end
+  if vmin and cas < vmin then cas = vmin end
+  if l and l.spd and l.spd < cas then cas = l.spd end
+  local s = sched
+  if not s then
+    local _, d = B747_fms_schedules(perf)
+    s = d
+  end
+  if s and s.trans_cas and s.trans_alt and ft < s.trans_alt then cas = math.min(cas, s.trans_cas) end
+  if s and s.restr_cas and s.restr_alt and ft < s.restr_alt then cas = math.min(cas, s.restr_cas) end
+  return cas
+end
 function B747_fms_pred_input(crz, rt, rtPts)
   local st = B747_fmc_route
   if not st.active or crz == nil or crz <= 0 then return nil end
@@ -1718,6 +1770,8 @@ function B747_fms_pred_input(crz, rt, rtPts)
     legs[i] = {name = l.fix and l.fix.ident or "", dist = d, con = con, p0 = p0, p1 = l.fix,
       gp = (l.vangle and l.vangle < 0) and -l.vangle or nil, step = l.step, proc = l.proc,
       spd = (l.spd and not missed_leg(l)) and l.spd or nil}
+    -- (2026-12-17: the holding command speed below)
+    if R.is_hold(l) and not missed_leg(l) then legs[i].hold = true end
     if l.missed and l.proc == "APPR" then mapPassed = true end
     if con and not rwy and not mapPassed and not (missed and l.proc == "APPR") then lastCon = i end
   end
@@ -1805,6 +1859,18 @@ function B747_fms_pred_input(crz, rt, rtPts)
   if not ed and lastCon and lastCon > clbLast then ed = lastCon end
   local perf, isa = B747_fms_perf(), B747_fms_isa_dev()
   local clb, des, crzspd = B747_fms_schedules(perf)
+  -- (2026-12-17) a holding pattern's holding command speed (FMSPG p.224
+  -- (4-13)) at its target altitude (ATA34_2 p.574: the best speed for the
+  -- target altitude), the constraint's, else the cruise altitude (the
+  -- weight now; the climb's limits on the climb's legs: estimates): the
+  -- deceleration to it before the hold in the climb and the cruise, in
+  -- the descent with an altitude constraint only (FMSPG p.225 (4-14):
+  -- B747.68.pred_model.lua)
+  for i, pl in ipairs(legs) do
+    if pl.hold then
+      pl.hold_spd = B747_fms_hold_cmd({spd = pl.spd}, B747_fms_gw_kg(), pl.con and pl.con.a or crz, i <= clbLast and clb or des)
+    end
+  end
   -- (step 9h4b) ENG OUT active: the engine-out data (no step climbs:
   -- estimate); (2026-12-01, 2-3) or ENG OUT's modification's while its own
   -- predictions are made (B747_fms_eo_pred_state)
@@ -2801,6 +2867,7 @@ local function update_vnav()
   -- VNAV part too
   if not B747_fmc_route.mod and (vnavMod.kind or vnavMod.pg[1] or vnavMod.pg[3]) then B747_fms_vnav_erase() end
   local perf = B747_fms_perf()
+  inp.perf_t = perf
   inp.hold, inp.hold_next, inp.hold_left = nil, nil, nil
   inp.alt = simDR_pressureAlt1
   inp.vs = simDR_vvi_fpm_pilot
@@ -2928,6 +2995,11 @@ local function update_vnav()
         end
         inp.hold = {con = inp.crz_alt and B747_fms_leg_con(hl, inp.crz_alt) or nil,
           x = math.max(inp.gs or 0, 0) * math.max(simDRTime - ht.t, 0) / 3600}
+        -- (2026-12-17) its holding command speed at the present altitude
+        -- (FMSPG p.224 (4-13); the climb's limits in the climb) at the
+        -- predictions' weight (the FMC's, else X-Plane's: their path's
+        -- deceleration to it before the hold)
+        inp.hold.cas = B747_fms_hold_cmd(hl, B747_fms_gw_kg(), inp.alt, vnavState.phase == "CLB" and inp.clb or inp.des)
         -- (2026-12-17) EXIT ARMED back to the fix (the turn back, an
         -- entry's intercept, the inbound leg: the racetrack cut short when
         -- armed outbound, FMSPG p.221-222): the great circle to the
@@ -2951,6 +3023,15 @@ local function update_vnav()
           if B747_route_model.is_hold(l) then
             if l.fix and g.rem and g.rem[l.fix] then
               inp.hold_next = {e = g.rem[l.fix], con = inp.crz_alt and B747_fms_leg_con(l, inp.crz_alt) or nil}
+              -- (§210) in the climb and the cruise its holding command
+              -- speed at its constraint's altitude, else the present one
+              -- (FMSPG p.224; ATA34_2 p.574): the deceleration to it before
+              -- the fix (FMSPG p.225: B747_vnav_model.update)
+              local ph = vnavState.phase
+              if ph == "CLB" or ph == "CRZ" then
+                local c = inp.hold_next.con
+                inp.hold_next.cas = B747_fms_hold_cmd(l, B747_fms_gw_kg(), c and c.a or inp.alt, ph == "CLB" and inp.clb or inp.des)
+              end
             end
             break
           end

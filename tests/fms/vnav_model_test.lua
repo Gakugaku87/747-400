@@ -1084,4 +1084,94 @@ do
     o = at(25, 0)
     T.near(o.vs, -500, 1, "5 NM past it: the deceleration's 500 fpm")
 end
+
+-- (2026-12-17, §210) the FMC holding command speed (FMSPG p.224 (4-13);
+-- the glue's hold.cas and hold_next.cas): in a holding pattern flown the
+-- target in place of the phase's in any phase, a waypoint speed
+-- constraint in force the lower (FMSPG p.162), the MCP's in speed
+-- intervention, the minimum maneuvering speed plus 5 the least; in the
+-- climb and the cruise the deceleration to the next hold's before its fix
+-- (FMSPG p.225 (4-14)) from the level deceleration's distance at idle
+-- (level_decel_nm) and HOLD_DECEL_LEAD_S (estimates); in the descent the
+-- path's (B747.68.pred_model.lua), no deceleration of VNAV's own there
+do
+    local pw = P.tables(0)
+    local p = {e = {0, 100}, h = {0, 30000}, k = {"idle", "idle"}}
+    local eF = 50
+    local function des(alt, extra)
+        local sH = V.new()
+        local i = inp{alt = 25000, mcp_alt = 3000, path = p, d_ed = eF + 10, gs = 300, des_alt = 3000, des_kind = "AT"}
+        V.update(sH, i)
+        i.alt, i.d_ed = alt, eF
+        for k, v in pairs(extra or {}) do i[k] = v end
+        return V.update(sH, i), sH
+    end
+    local o = des(15000, {hold = {x = 5}})
+    T.equal(o.phase, "DES", "a hold flown in the descent")
+    T.near(o.cas, 290, 0.5, string.format("without a command speed the descent's (%.1f kt: before §210)", o.cas))
+    o = des(15000, {hold = {x = 5, cas = 228}})
+    T.near(o.cas, 228, 1e-6, "with it its holding command speed, 228 kt (FMSPG p.224)")
+    T.check(o.mach_mode == false, "in knots")
+    T.check(not o.title and not o.spd_kt, "no LIM SPD nor XXXKT title")
+    o = des(15000, {hold = {x = 5, cas = 228}, des_spd = 220})
+    T.near(o.cas, 220, 1e-6, "a waypoint's 220 kt in force: the lower (FMSPG p.162)")
+    o = des(15000, {hold = {x = 5, cas = 228}, spd_int = {cas = 250}})
+    T.near(o.cas, 250, 1e-6, "speed intervention: the MCP's 250 (FMSPG p.224's first)")
+    o = des(15000, {hold = {x = 5, cas = 228}, vmin = 230})
+    T.near(o.cas, 235, 1e-6, "the minimum maneuvering 230 kt: 235 (LIM SPD)")
+    T.equal(o.title, "LIM SPD", "LIM SPD")
+    -- the cruise and the climb
+    local s3 = V.new()
+    o = V.update(s3, inp{alt = 35000})
+    T.equal(o.phase, "CRZ", "(the cruise at FL350)")
+    o = V.update(s3, inp{alt = 35000, hold = {cas = 240}})
+    T.near(o.cas, 240, 1e-6, "a hold flown in the cruise: 240 kt, not M.85")
+    T.check(o.mach_mode == false, "in knots")
+    local s4 = V.new()
+    o = V.update(s4, inp{alt = 20000, hold = {cas = 235}})
+    T.equal(o.phase, "CLB", "(the climb at FL200)")
+    T.near(o.cas, 235, 1e-6, "a hold flown in the climb: 235 kt, not 340")
+    -- the level deceleration's distance: FL350, 300 t, M.85 (its CAS) to
+    -- 240 kt at 480 kt over the ground
+    local c0 = P.mach_to_cas(0.85, 35000)
+    local dd = V.level_decel_nm(P, pw, 300000, 35000, c0, 240, 480)
+    local m0, m1 = P.cas_to_mach(c0, 35000), P.cas_to_mach(240, 35000)
+    local a = P.drag(pw, 300000, 35000, (m0 + m1) / 2) / 300000 / 0.514444
+    local dv = P.tas(m0, 35000) - P.tas(m1, 35000)
+    T.near(dd, (480 - dv / 2) * dv / a / 3600, 1e-6, string.format("FL350 M.85 to 240 kt: %.1f NM (%.0f kt of TAS at %.2f kt/s)", dd, dv, a))
+    T.check(dd > 4 and dd < 25, "between 4 and 25 NM")
+    T.equal(V.level_decel_nm(P, nil, 300000, 35000, c0, 240, 480), 0, "without the table 0")
+    T.equal(V.level_decel_nm(P, pw, 300000, 35000, 240, 250, 480), 0, "an acceleration 0")
+    local lead = 480 * V.HOLD_DECEL_LEAD_S / 3600
+    local function crz(d, extra)
+        local sC = V.new()
+        local i = inp{alt = 35000, gs = 480, perf_t = pw}
+        V.update(sC, i)
+        i.hold_next = {e = i.d_ed - d, cas = 240}
+        for k, v in pairs(extra or {}) do i[k] = v end
+        return V.update(sC, i)
+    end
+    o = crz(dd + lead + 0.5)
+    T.check(o.mach_mode and math.abs(o.mach - 0.85) < 1e-9, "the cruise: before the deceleration M.85")
+    o = crz(dd + lead - 0.1)
+    T.near(o.cas, 240, 1e-6, string.format("%.1f NM before the fix (the deceleration's and the lead's %.1f): 240 kt (FMSPG p.225)", dd + lead - 0.1, lead))
+    T.check(o.mach_mode == false, "in knots")
+    o = crz(0.2)
+    T.near(o.cas, 240, 1e-6, "0.2 NM before: 240")
+    o = crz(5, {spd_int = {mach = 0.84}})
+    T.check(o.mach_mode and math.abs(o.mach - 0.84) < 1e-9, "speed intervention: the MCP's M.84")
+    o = crz(5, {vmin = 250})
+    T.near(o.cas, 255, 1e-6, "the minimum maneuvering 250 kt: 255 (LIM SPD)")
+    T.equal(o.title, "LIM SPD", "LIM SPD")
+    o = crz(5, {hold_next = {e = 300 - 5}})
+    T.check(o.mach_mode and math.abs(o.mach - 0.85) < 1e-9, "a hold ahead without a command speed: none")
+    local s5 = V.new()
+    local i5 = inp{alt = 20000, gs = 400, perf_t = pw}
+    i5.hold_next = {e = i5.d_ed - 2, cas = 235}
+    o = V.update(s5, i5)
+    T.equal(o.phase, "CLB", "(the climb)")
+    T.near(o.cas, 235, 1e-6, "the climb 2 NM before a hold: 235 kt")
+    o = des(16000, {hold_next = {e = eF - 2, cas = 228}})
+    T.near(o.cas, 290, 0.5, string.format("the descent 2 NM before a hold: the path's, no deceleration of its own (%.1f kt)", o.cas))
+end
 T.done()

@@ -380,6 +380,17 @@ local function target_speed(P, sched, crz, inp, phase, to_cas, crz_ft)
         local w = wpt_spd(inp, phase)
         if w and w < cas then cas, mach, mm, wkt = w, P.cas_to_mach(w, inp.alt), false, w end
     end
+    -- (2026-12-17) in a holding pattern flown, its holding command speed
+    -- (inp.hold.cas, the glue's: FMSPG p.224 (4-13)) in place of the
+    -- phase's, the waypoint speed constraint in force the lower (FMSPG
+    -- p.162: limited by any speed constraints that may apply). Before, the
+    -- descent's speed at the fix kept in the hold
+    if not inp.spd_int and inp.hold and inp.hold.cas then
+        cas, wkt = inp.hold.cas, nil
+        local w = wpt_spd(inp, phase)
+        if w and w < cas then cas = w end
+        mach, mm = P.cas_to_mach(cas, inp.alt), false
+    end
     local lim, limited = nil, false
     if inp.flaps_placard then lim = inp.flaps_placard - M.PLACARD_MARGIN end
     if lim and cas > lim then cas, mach, mm, limited = lim, P.cas_to_mach(lim, inp.alt), false, true end
@@ -499,6 +510,25 @@ function M.hold_level(h, con)
     return con.a
 end
 
+-- (2026-12-17) a level deceleration's distance (NM) at idle from cas0 to
+-- cas1 (kt) at ft for kg (kg) at the ground speed gs (kt) now: the drag
+-- (P.drag on the performance table t) at their mean Mach, the idle thrust
+-- left out, the ground speed falling with the true airspeed (estimates);
+-- 0 without the table or the weight
+function M.level_decel_nm(P, t, kg, ft, cas0, cas1, gs)
+    if not (t and kg and kg > 0 and cas0 and cas1 and cas0 > cas1) then return 0 end
+    local KT = 0.514444
+    local m0, m1 = P.cas_to_mach(cas0, ft), P.cas_to_mach(cas1, ft)
+    local dv = P.tas(m0, ft) - P.tas(m1, ft)                   -- kt
+    local a = P.drag(t, kg, ft, (m0 + m1) / 2) / kg / KT       -- kt/s
+    if not (a > 0) or dv <= 0 then return 0 end
+    return math.max((gs or 0) - dv / 2, 100) * dv / a / 3600
+end
+-- (2026-12-17) the deceleration to a holding pattern's command speed in
+-- the climb and the cruise begins this long (s) before the level
+-- deceleration's start (estimate: the A/T's and the pitch's response)
+M.HOLD_DECEL_LEAD_S = 10
+
 -- inp:
 --   P            the performance database (cas_to_mach, mach_to_cas,
 --                econ_limit)
@@ -541,12 +571,19 @@ end
 --                rounding at the fix carried on along it; exit_d with
 --                EXIT ARMED on the way back to its fix (the turn back,
 --                an entry's intercept, the inbound leg) the way to it
---                (NM), else nil. hold_left (2026-12-17) the hold the last
---                leg passed: the level the path's ceiling before its fix.
+--                (NM), else nil; cas (2026-12-17, §210) its holding
+--                command speed (CAS kt: FMSPG p.224), the target in it in
+--                any phase, or nil. hold_left (2026-12-17) the hold the
+--                last leg passed: the level the path's ceiling before its
+--                fix.
 --                hold_next (2026-12-17) nil, or the next holding pattern
 --                ahead, not flown yet: {e its fix's distance to go to the
 --                E/D (NM), con as hold's}: its level the descent's path's
---                floor past the fix, the corner rounded
+--                floor past the fix, the corner rounded; cas (§210) its
+--                holding command speed (CAS kt) in the climb and the
+--                cruise, the deceleration to it before the fix.
+--                perf_t (2026-12-17) the performance table (P.drag's) or
+--                nil
 --   clb_spd      (FMC-08) the lowest speed constraint (CAS kt) of the
 --                climb's waypoints ahead, nil without one; des_spd the
 --                lowest of the waypoints passed in the descent, nil
@@ -708,6 +745,30 @@ function M.update(s, inp)
             -- kept LIM SPD with 210 kt the target (not 210KT)
             limited = atMin
             wkt = (not limited) and c or nil
+        end
+    end
+    -- (2026-12-17) in the climb and the cruise the deceleration to the
+    -- next holding pattern's command speed (hold_next.cas: FMSPG p.224)
+    -- before its fix (FMSPG p.225 (4-14): always there; in the descent the
+    -- path's, with the hold's altitude constraint only:
+    -- B747.68.pred_model.lua), from the level deceleration's distance at
+    -- idle and HOLD_DECEL_LEAD_S before the fix (estimates); not under the
+    -- minimum maneuvering speed plus 5 (LIM SPD) as the descent's
+    local hn = inp.hold_next
+    if (ph == "CLB" or ph == "CRZ") and hn and hn.cas and hn.e and inp.d_ed and not inp.spd_int
+        and out.cas and hn.cas < out.cas - 0.5 then
+        local gs = math.max(inp.gs or 0, 0)
+        local dd = M.level_decel_nm(P, inp.perf_t, inp.kg, inp.alt, out.cas, hn.cas, gs)
+            + gs * M.HOLD_DECEL_LEAD_S / 3600
+        if inp.d_ed - hn.e <= dd then
+            local c = hn.cas
+            local vm = (inp.vmin and inp.vmin > 0) and inp.vmin + M.VMIN_MARGIN or nil
+            local atMin = false
+            if vm and c < vm then c, atMin = vm, true end
+            if c < out.cas then
+                out.cas, out.mach, out.mach_mode = c, P.cas_to_mach(c, inp.alt), false
+                limited, wkt = atMin, nil
+            end
         end
     end
     -- (FMC-08) the titles' fixed speed (FCOM p.1391-1392, FMSPG p.3.3-3:

@@ -208,6 +208,66 @@ local qspd = q.machMode and string.format(".%03d", math.floor(q.mach * 1000 + 0.
 -- 4000 "); before, right-aligned to 24
 T.equal(small(3), string.rep(" ", 13) .. string.format("%4s/%5d ", qspd, math.floor(q.h / 10 + 0.5) * 10),
     "speed/altitude in columns 14-23: " .. small(3))
+-- (2026-12-17, §210) the predicted speed the holding command speed at
+-- the target altitude, here the cruise altitude (FMSPG p.224 (4-13);
+-- ATA34_2 p.574: the best speed for the target altitude; the
+-- deceleration to it before the hold always in the cruise, FMSPG p.225):
+-- the holding table's at the FMC's weight (PI 11.6), in knots. Before,
+-- the cruise's speed
+local gwKg = P.B747_fms_gw_kg()
+local cmd = P.B747_fms_hold_cmd(st.rte.legs[ai], gwKg, 10000)
+local best = P.B747_perf_db.hold(P.B747_fms_perf(), gwKg, 10000)
+T.check(cmd ~= nil and math.abs(cmd - best) < 1e-6, string.format("its command speed the holding table's at FL100 (%.1f kt)", best))
+T.check(not q.machMode and math.abs(q.cas - cmd) < 0.5, string.format("the hold's predicted speed it: %.1f kt", q.cas))
+local hs = P.B747_fms_pred_input(10000).legs[ai].hold_spd
+T.check(hs and math.abs(hs - cmd) < 1e-6, "the predictions' leg carries it (hold_spd)")
+T.check(small(3):find(string.format("%3d/", math.floor(cmd + 0.5)), 1, true), "1R small: " .. small(3))
+-- its speed constraint the lower (FMSPG p.224), below its best
+local lim = math.floor(best) - 20
+T.near(P.B747_fms_hold_cmd({spd = lim}, gwKg, 10000), lim, 1e-6, string.format("a %d kt constraint on it: %d", lim, lim))
+T.near(P.B747_fms_hold_cmd({spd = best + 30}, gwKg, 10000), best, 1e-6, "one over the best: the best")
+-- below the speed transition's altitude within its speed (FMSPG p.162)
+local _, desS = P.B747_fms_schedules(P.B747_fms_perf())
+local b6 = P.B747_perf_db.hold(P.B747_fms_perf(), gwKg, 6000)
+T.near(P.B747_fms_hold_cmd({}, gwKg, 6000), math.min(b6, desS.trans_cas), 1e-6,
+    string.format("at 6,000 ft within the transition's %d kt (best %.1f)", desS.trans_cas, b6))
+T.check(P.B747_fms_hold_cmd({}, nil, 10000) == nil, "without the weight none")
+-- (2026-12-17) Vgmin the FMC's minimum maneuvering speed at the hold's
+-- altitude (B747_fms_vmin_at: the speed envelope function, ATA34_2 p.610;
+-- the flight instruments' rule, FCOM p.973, loaded from their folder),
+-- not the one shown at the present altitude. Before, the one shown for
+-- every hold (s527 of 12-17: a hold at 15,000 ft entered at FL355 had
+-- 234 kt, FL355's buffet; 221 kt by FL210)
+do
+    local MS = dofile("plugins/xtlua_keysystems/scripts/B747.60.xt.fltInst/B747.60.minspeed_model.lua")
+    local function rule(kg, ft) return MS.vmin_man(0, ft, kg, P.B747_vref_model.vref(30, kg, P.B747_fms_vref_elev()), 1.3) end
+    T.check(P.B747_fms_minspeed_loaded == true, "the flight instruments' minimum speed model loaded from their folder (../B747.60.xt.fltInst)")
+    local vm = P.B747_fms_vmin_at(gwKg, 15000)
+    T.near(vm, rule(gwKg, 15000), 1e-9, string.format("the minimum maneuvering speed at 15,000 ft for %.0f kg: %.1f kt (FCOM p.973's rule, MNVR MARGIN 1.3)", gwKg, vm or -1))
+    rt:set("laminar/B747/airspeed/Vminm", 300)
+    rt:set("laminar/B747/pfd/show_mins", 1)
+    rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", 10000)
+    T.near(P.B747_fms_hold_cmd({}, gwKg, 10000), best, 1e-6, string.format("a shown minimum of 300 kt not taken for a hold at FL100 (%.1f kt; before 300)", best))
+    -- GE, 340 t: the holding table's below the minimum maneuvering speed
+    -- at FL350 (1.3 g to the low speed buffet: 279 against 290 kt)
+    rt:set("laminar/B747/engines/type", 1)
+    local ge35 = P.B747_perf_db.hold(P.B747_fms_perf(), 340000, 35000)
+    local v35 = rule(340000, 35000)
+    T.check(ge35 < v35 - 5, string.format("(GE, 340 t, FL350: the table's %.1f kt under the minimum %.1f kt)", ge35, v35))
+    T.near(P.B747_fms_hold_cmd({}, 340000, 35000), v35, 1e-6, string.format("GE, 340 t, a hold at FL350: the minimum maneuvering speed there (%.1f kt) from FL100", v35))
+    T.near(P.B747_fms_hold_cmd({}, 340000, 20000), P.B747_perf_db.hold(P.B747_fms_perf(), 340000, 20000), 1e-6, "at FL200 the table's (above the minimum there)")
+    -- without the model the one shown, for a hold within 1,000 ft of the
+    -- present altitude only (estimate)
+    P.B747_fms_minspeed_loaded = false
+    T.check(P.B747_fms_vmin_at(gwKg, 15000) == nil, "without the model no minimum at an altitude")
+    rt:set("laminar/B747/engines/type", 0)
+    T.near(P.B747_fms_hold_cmd({}, gwKg, 10500), 300, 1e-6, "without it the shown 300 kt for a hold 500 ft away")
+    T.near(P.B747_fms_hold_cmd({}, gwKg, 15000), P.B747_perf_db.hold(P.B747_fms_perf(), gwKg, 15000), 1e-6, "and not for one 5,000 ft away")
+    P.B747_fms_minspeed_loaded = true
+    rt:set("laminar/B747/airspeed/Vminm", 0)
+    rt:set("laminar/B747/pfd/show_mins", 0)
+    rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", 100)
+end
 -- the predicted altitude at the fix not the cruise altitude: dashes
 -- (FMSPG p.161)
 local h0 = q.h
@@ -236,6 +296,17 @@ frames(0.3)
 T.check(st.mod ~= nil and line(1):find("MOD RTE 1 HOLD"), "8000 at 1R: MOD RTE 1 HOLD: " .. line(1))
 T.equal(line(3), lr("DELTA", "    / 8000 "), "the constraint large, the altitude in 19-23: " .. line(3))
 T.check(small(3):find("^%s+%.?%d%d%d       $") and #small(3) == 24, "the predicted speed small before it, in 14-17: [" .. small(3) .. "]")
+-- (2026-12-17, §210) the hold with an altitude constraint in the
+-- descent: its command speed at 8,000 ft the predicted speed (the
+-- descent's deceleration to it before the fix, FMSPG p.225 (4-14))
+do
+    local mi = hold_i(st.mod, "DELTA")
+    local ms8 = P.B747_fms_pred_input(10000, st.mod)
+    local hs8 = ms8 and ms8.legs[mi].hold_spd
+    T.check(hs8 and math.abs(hs8 - P.B747_fms_hold_cmd(st.mod.legs[mi], P.B747_fms_gw_kg(), 8000)) < 1e-6,
+        string.format("the MOD's leg: its command speed at 8,000 ft (%s kt)", tostring(hs8)))
+    T.check(hs8 and small(3):find(string.format("%3d", math.floor(hs8 + 0.5)), 1, true), "1R small its speed: [" .. small(3) .. "]")
+end
 local mhi = hold_i(st.mod, "DELTA")
 local mlegs = P.fmsPages["LEGS"]:getSmallPage(math.ceil(mhi / 5), "fmsL")[2 * ((mhi - 1) % 5 + 1) + 1]
 T.equal(small(3), mlegs, "as on its MOD RTE 1 LEGS line")
