@@ -287,6 +287,31 @@ local s3 = fms.ns.B747_fms_pred_input(10000)
 local wu, wv = s3.field.vec(0, rt:get("sim/cockpit2/gauges/indicators/altitude_ft_pilot"), "clb")
 T.check(math.abs(wu - 20) < 1e-6 and math.abs(wv) < 1e-6,
     string.format("the predictions' winds at the airplane the IRUs': the air 20 kt east (%.2f, %.2f)", wu, wv))
+-- (2026-12-18) the ND's wind line (the FMC's) with a TAS over 100 kt and a
+-- wind over 5 kt (ATA34_2 p.504); before, from 100 kt IAS at any wind (the
+-- stock's). The TAS the FMS's from the Mach and the total air temperature
+do
+    local keep = {}
+    for _, n in ipairs({"laminar/B747/efis/hdg_ref/true", "sim/cockpit2/gauges/indicators/mach_pilot",
+            "sim/cockpit2/temperature/outside_air_LE_temp_degc", "laminar/B747/gauges/indicators/airspeed_kts_pilot"}) do
+        keep[n] = rt:get(n)
+    end
+    local function line(mach, ias, kt)
+        rt:set("sim/cockpit2/gauges/indicators/mach_pilot", mach)
+        rt:set("laminar/B747/gauges/indicators/airspeed_kts_pilot", ias)
+        rt:set("sim/weather/aircraft/wind_now_x_msc", kt / 1.94384)
+        fms.ns.nd_speed_wind_display()
+        return rt:get("laminar/B747/nd/wind_line")
+    end
+    rt:set("laminar/B747/efis/hdg_ref/true", 1)                    -- TRU: the line true
+    rt:set("sim/cockpit2/temperature/outside_air_LE_temp_degc", 0)
+    T.equal(line(0.5, 250, 20), "270`/20", "the ND's wind line at M.50 (a TAS of about 320 kt) and 20 kt from 270")
+    T.equal(line(0.5, 250, 5), "", "a wind of 5 kt: no wind data (over 5 only)")
+    T.equal(line(0.5, 250, 6), "270`/6", "6 kt: the line")
+    T.equal(line(0.15, 102, 20), "", "a TAS of 96 kt: none, the IAS over 100 kt (a cold day) not read")
+    T.equal(line(0.1634, 95, 20), "270`/20", "a TAS of 105 kt with the IAS under 100 kt (a high airport): the line")
+    for n, v in pairs(keep) do rt:set(n, v) end
+end
 rt:set("sim/weather/aircraft/wind_now_x_msc", 0)
 rt:set("sim/cockpit2/gauges/indicators/wind_speed_kts", 0)
 

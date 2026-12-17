@@ -7251,19 +7251,25 @@ function nd_speed_wind_display()
 		B747DR_ND_GS_TAS_Line = "GS"
 		B747DR_ND_GS_TAS_Line_Pilot = string.format("%d", groundspeed)
 		B747DR_ND_GS_TAS_Line_CoPilot = string.format("%d", groundspeed)
-		B747DR_ND_Wind_Line = ""
 	else
 		-- the groundspeed only: the 109 has no TAS on the ND (FCOM p.1141:
 		-- 405, 570; 5-2 step 5c)
 		B747DR_ND_GS_TAS_Line = "GS"
 		B747DR_ND_GS_TAS_Line_Pilot = string.format("%3.0f", groundspeed)
 		B747DR_ND_GS_TAS_Line_CoPilot = string.format("%3.0f", groundspeed)
+	end
+	-- (2026-12-18) the wind data with a TAS over 100 kt and a wind over 5 kt
+	-- (ATA34_2 p.504; no hysteresis given; the arrow in the ND model alike);
+	-- before, from 100 kt IAS at any wind (the stock's)
+	if TAS_pilot > 100 and B747_fms_wind_kt() > 5 then
 		B747DR_ND_Wind_Line = wind_line_tmp:gsub("°", "`")
 		if wind_bearing < 0 then
 			B747DR_ND_Wind_Bearing = wind_bearing + 180
 		else
 			B747DR_ND_Wind_Bearing = wind_bearing - 180
 		end
+	else
+		B747DR_ND_Wind_Line = ""
 	end
 end
 

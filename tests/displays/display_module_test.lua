@@ -442,6 +442,9 @@ rt:set(NDP .. "mode/capt/sel_dial_pos", 2)                         -- MAP
 rt:set(NDP .. "mode/fo/sel_dial_pos", 1)                           -- VOR
 rt:set("sim/cockpit2/EFIS/map_mode_copilot", 2)                   -- the stock's VOR (X-Plane's MAP)
 rt:set("laminar/B747/gauges/indicators/airspeed_kts_pilot", 250)
+-- (2026-12-18) the ND's wind data by each side's TAS (ATA34_2 p.504)
+rt:set("sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot", 250)
+rt:set("sim/cockpit2/gauges/indicators/true_airspeed_kts_copilot", 250)
 -- (2026-12-18, §212) the IRUs' wind (the FMC's: ATA34_2 p.504): X-Plane's
 -- wind at the airplane (the air's motion in OpenGL coordinates, m/s), 20 kt
 -- from 350 magnetic (true by X-Plane's mag_psi and psi here); X-Plane's
@@ -460,12 +463,30 @@ T.check(rt:get(NDP .. "capt/box") == 2 and rt:get(NDP .. "fo/box") == 1, "the bo
 T.equal(rt:get(NDP .. "capt/rose"), 1, "the Captain's rose (track valid)")
 T.equal(rt:get(NDP .. "capt/hdg_ptr"), 1, "the current heading pointer")
 T.equal(rt:get(NDP .. "capt/hdg_bug"), 1, "the selected heading bug")
-T.equal(rt:get(NDP .. "capt/wind"), 1, "the wind arrow at 250 kt")
+T.equal(rt:get(NDP .. "capt/wind"), 1, "the wind arrow at 250 kt TAS and a 20 kt wind")
 T.equal(rt:get(NDP .. "capt/trk_line"), 1, "MAP expanded: the track line")
 T.equal(rt:get(NDP .. "fo/trk_line"), 0, "the F/O's VOR without WXR or TFC: none")
 rt:set("sim/cockpit2/gauges/indicators/ground_track_mag_pilot", 100)
 frames(0.1)
 T.near(rt:get(NDP .. "capt/wind_deg"), 70, 1e-6, "wind from 350 on a track-up display (track 100): 70 right")
+-- (2026-12-18) the arrow with a TAS over 100 kt and a wind over 5 kt
+-- (ATA34_2 p.504): X-Plane's TAS by side, the IRUs' wind; before, from
+-- 100 kt IAS at any wind
+rt:set("sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot", 95)
+frames(0.1)
+T.equal(rt:get(NDP .. "capt/wind"), 0, "a TAS of 95 kt (the IAS 250): no arrow")
+rt:set("sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot", 250)
+do
+    local x, z = rt:get("sim/weather/aircraft/wind_now_x_msc"), rt:get("sim/weather/aircraft/wind_now_z_msc")
+    rt:set("sim/weather/aircraft/wind_now_x_msc", x * 4 / 20)
+    rt:set("sim/weather/aircraft/wind_now_z_msc", z * 4 / 20)
+    frames(0.1)
+    T.equal(rt:get(NDP .. "capt/wind"), 0, "a wind of 4 kt: no arrow")
+    rt:set("sim/weather/aircraft/wind_now_x_msc", x)
+    rt:set("sim/weather/aircraft/wind_now_z_msc", z)
+end
+frames(0.1)
+T.equal(rt:get(NDP .. "capt/wind"), 1, "20 kt at 250 kt TAS again: the arrow")
 for i = 0, 2 do rt:set(IRS .. "nav_valid", i, 0) end
 frames(0.1)
 T.equal(rt:get(NDP .. "capt/map_flag"), 1, "no IRU in NAV: the MAP flag (estimate)")

@@ -43,8 +43,12 @@ M.HDG_LINE_S = 10
 -- they showed on the other ND (the user's report: the Captain's bug on
 -- the F/O's ND with the selected heading well to the right)
 M.HDG_BUG_ARC_DEG = 50
--- the wind arrow from 100 kt (the stock's IAS threshold, kept: estimate)
-M.WIND_KT = 100
+-- the wind data (here the arrow; the direction and speed in the FMS) with a
+-- TAS over 100 kt and a wind over 5 kt (ATA34_2 p.504; no hysteresis
+-- given); before (2026-12-18), from 100 kt IAS at any wind (the stock's
+-- threshold, kept as an estimate)
+M.WIND_TAS_KT = 100
+M.WIND_MIN_KT = 5
 -- the EFIS control panel's VOR/ADF switches, left (VOR L, ADF L) and right
 -- (VOR R, ADF R)
 M.SW_OFF, M.SW_VOR, M.SW_ADF = 0, 1, 2
@@ -91,7 +95,7 @@ local function side_in()
         trk = 0,            -- that side's track, magnetic
         hdg_valid = true,   -- the PFD model's heading (step 4a)
         trk_valid = true,   -- the PFD model's track
-        ias = 0,            -- that side's airspeed, kt
+        tas = 0,            -- that side's true airspeed, kt
         center = false,     -- the CTR (centred) display
         wxr = false,        -- WXR selected on that side's EFIS control panel
         tfc = false,        -- TFC selected
@@ -126,6 +130,7 @@ function M.inputs()
         gps_ok = false,                 -- a GPS position
         map_valid = true,   -- the FMC's position (an IRU in NAV: estimate)
         wind_from = 0,      -- the wind direction, magnetic
+        wind_kt = 0,        -- the wind speed, kt
         hdg_sel = 0,        -- the MCP selected heading
         roll_mode = 0,      -- the AFDS's roll mode (FMA: 2 LNAV, 3 LOC, 4 ROLLOUT)
         -- MAP track up: the airplanes built, the 109 (PW; RR as PW) and the
@@ -348,7 +353,7 @@ function M.update(s, inp, dt)
         local ppr = ctr_map and M.CTR_PX_PER_RANGE or M.PX_PER_RANGE
         -- the wind arrow with respect to the display orientation (FCOM
         -- p.1142): where the wind blows to
-        o.wind = i.ias >= M.WIND_KT and o.rose
+        o.wind = i.tas > M.WIND_TAS_KT and inp.wind_kt > M.WIND_MIN_KT and o.rose
         o.wind_deg = wrap(inp.wind_from + 180 - o.up)
 
         -- the VOR mode (ATA34_1 p.356-369): a failed receiver (invalid

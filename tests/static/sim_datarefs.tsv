@@ -223,6 +223,7 @@ sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot	number
 sim/cockpit2/gauges/indicators/roll_AHARS_deg_copilot	number
 sim/cockpit2/gauges/indicators/roll_AHARS_deg_pilot	number
 sim/cockpit2/gauges/indicators/sideslip_degrees	number
+sim/cockpit2/gauges/indicators/true_airspeed_kts_copilot	number
 sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot	number
 sim/cockpit2/gauges/indicators/vvi_fpm_copilot	number
 sim/cockpit2/gauges/indicators/vvi_fpm_pilot	number
