@@ -761,6 +761,7 @@ do
     T.near(oh.path_alt, 19000, 1, "the path level there: 19,000 ft")
     T.near(oh.vs, 0, 1, "on it: V/S 0 (before: the path's 1,250 fpm down at 250 kt)")
     T.near(oh.alt, 19000, 1, "the FMC altitude: the hold's level (before: the next constraint's 10,000)")
+    T.check(oh.hold_lvl, "(§213) hold_lvl: the AFDS keeps it")
     T.equal(oh.at, V.AT_SPD, "the A/T on speed (FCOM p.1258: a path too shallow for idle; estimate; before: IDLE)")
     oh = hold(19500)
     T.check(oh.vs < 0 and oh.vs >= -1000, string.format("500 ft over it: down to it (%.0f fpm)", oh.vs))
@@ -851,6 +852,29 @@ do
     o, sE = run(15000, eF, {hold = {x = 100, exit_d = 0}})
     o = run(14850, eF - 0.5, {}, sE)
     T.near(o.path_alt, 14850, 0.5, "past it with another leg passed last (a DIRECT TO): no ceiling")
+    -- (2026-12-18, §213) the hold's level the FMC's next: the FMC altitude
+    -- and hold_lvl, which the AFDS captures and keeps (FCOM p.665; FMSPG
+    -- p.227). Before, the FMC altitude the next constraint's until the
+    -- fix, the level flown on the V/S alone (never up): s526 of 2026-12-18
+    -- 228 ft under it
+    o = run(18000, eF + 10, {hold_next = {e = eF}})
+    T.check(o.hold_lvl, "(§213) a hold 10 NM ahead, its level over the next constraint's: hold_lvl")
+    T.near(o.alt, 15000, 0.5, "(§213) the FMC altitude its level, 15,000 ft (before: the next constraint's 3,000)")
+    o = run(18000, eF + 10, {hold_next = {e = eF}, des_alt = 16000})
+    T.check(not o.hold_lvl and o.alt == 16000, "(§213) a constraint's 16,000 ahead over the hold's level: that first, no hold_lvl")
+    o = run(18000, eF + 10, {hold_next = {e = eF}, des_alt = 15000})
+    T.check(o.hold_lvl and o.alt == 15000, "(§213) the next constraint at the hold's level (an AT 15,000 at its fix): hold_lvl")
+    o = run(18000, eF + 10, {})
+    T.check(not o.hold_lvl and o.alt == 3000, "(§213) no hold: none, the FMC altitude the constraint's")
+    o = run(15000, eF, {hold = {x = 5}})
+    T.check(o.hold_lvl and o.alt == 15000, "(§213) in the hold: hold_lvl, the FMC altitude its level")
+    o = run(15000, eF, {hold = {x = 100, exit_d = 2}})
+    T.check(o.hold_lvl, "(§213) EXIT ARMED 2 NM from the fix (the corner not begun): hold_lvl still")
+    o = run(15000, eF, {hold = {x = 100, exit_d = 1.75}})
+    T.check(not o.hold_lvl, "(§213) 1.75 NM from it (the windows' half and the lead: the corner begins): no hold_lvl")
+    T.near(o.alt, 15000, 0.5, "(§213) the FMC altitude still the level (until the fix)")
+    o = run(15000, eF, {hold = {x = 100, exit_d = 0.5}})
+    T.check(not o.hold_lvl, "(§213) 0.5 NM from it: none")
 end
 
 -- (2026-11-08, step 9i's review, finding 3) the climb's legs ahead

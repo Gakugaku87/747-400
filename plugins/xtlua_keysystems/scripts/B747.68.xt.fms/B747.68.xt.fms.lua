@@ -2303,6 +2303,7 @@ B747DR_fms_vnav_dd = find_dataref("laminar/B747/fms/vnav/dd")
 -- (step 9i) past the T/D, the cruise kept by the MCP altitude: the AFDS's
 -- VNAV ALT (FMSPG p.34 (2-22))
 B747DR_fms_vnav_td_hold = find_dataref("laminar/B747/fms/vnav/td_hold")
+B747DR_fms_vnav_hold_lvl = find_dataref("laminar/B747/fms/vnav/hold_lvl")
 B747DR_fms_alt_sel_pushes = find_dataref("laminar/B747/autopilot/alt_sel_pushes")
 -- (step 9e3) the AFDS's pitch mode (the FMA's: 1 TO/GA, in the air G/A's)
 B747DR_fms_afds_pitch = find_dataref("laminar/B747/autopilot/FMA/active_pitch_mode")
@@ -3133,6 +3134,10 @@ local function update_vnav()
   B747DR_fms_vnav_at = out.at or 0
   local tdh = out.td_hold and 1 or 0
   if B747DR_fms_vnav_td_hold ~= tdh then B747DR_fms_vnav_td_hold = tdh end
+  -- (2026-12-18) the FMC altitude a holding pattern's level in the
+  -- descent: the AFDS captures and keeps it (B747.70.vnav_mode_model.lua)
+  local hlv = out.hold_lvl and 1 or 0
+  if B747DR_fms_vnav_hold_lvl ~= hlv then B747DR_fms_vnav_hold_lvl = hlv end
   -- (step 9h4b) the driftdown; the predictions at once when it starts or
   -- ends (its level off: s157's first ones were before it)
   local dd = out.dd and 1 or 0

@@ -141,7 +141,9 @@ local function guidance(inp)
     end
     local vs = inp.vs or 0
     if inp.phase == M.PHASE_DES then
-        return "VS", vs, tgt, vs < -M.DES_FPM and -1 or 0, false
+        -- (2026-12-18) the FMC altitude a holding pattern's level (hold_lvl,
+        -- the FMC's: B747.68.vnav_model.lua): levelled there (new_level)
+        return "VS", vs, tgt, vs < -M.DES_FPM and -1 or 0, inp.hold_lvl and true or false
     end
     if inp.phase == M.PHASE_CRZ and vs ~= 0 then
         return "VS", vs, tgt, vs < 0 and -1 or 1, true
@@ -176,7 +178,7 @@ end
 -- the FAF. On a descending part the path goes on through the constraint:
 -- the MCP's capture VNAV ALT as before (LF2)
 local function fmc_holds(inp, tgt, dir, levels, a)
-    return inp.phase == M.PHASE_DES and inp.mode ~= M.MODE_SPD and not levels and dir == 0
+    return inp.phase == M.PHASE_DES and inp.mode ~= M.MODE_SPD and (not levels or inp.hold_lvl) and dir == 0
         and math.abs(tgt - a) <= M.SAME_FT
         and math.abs(inp.alt - (inp.path_dev or 0) - a) <= M.SAME_FT
 end
@@ -184,6 +186,17 @@ end
 -- a new level, or false
 local function new_level(inp, tgt, dir, levels)
     if not inp.valid then return {kind = "invalid", alt = inp.alt} end
+    -- (2026-12-18) the FMC altitude a holding pattern's level (hold_lvl):
+    -- captured on the descent's way down to it, also where the FMC's V/S
+    -- levels (the hold flown), and kept as the climb's FMC altitude (FCOM
+    -- p.665: VNAV PTH, the AFDS maintains the FMC altitude or the descent
+    -- path; FMSPG p.227 (4-16): the FMC descends until reaching it); the
+    -- airplane FAR_FT or more under it levelled where it is (p.227: no
+    -- climb in the descent). Marked (hold): over when the FMC no longer
+    -- holds it (EXIT ARMED's corner begun). Estimates; before, the level
+    -- flown on the FMC's V/S alone (never up): s526 of 2026-12-18 levelled
+    -- 228 ft under it in the entry's turn and kept there
+    local hold = (inp.phase == M.PHASE_DES and inp.hold_lvl) and true or nil
     -- the captures' way: the FMC's, in the descent down on a level part of
     -- its path too (FMSPG p.227 (4-16): the MCP altitude captured from
     -- above; no conflict there, nor the FMC altitude's capture)
@@ -200,7 +213,7 @@ local function new_level(inp, tgt, dir, levels)
     -- PTH (FCOM p.1256: VNAV ALT is for an MCP altitude not in the FMC)
     if settled and fmc_holds(inp, tgt, dir, levels, inp.mcp)
         and inp.cap_mcp and dMcp >= -M.CAP_NEAR_FT and not app_above(inp) then
-        return {kind = "fmc", alt = tgt}
+        return {kind = "fmc", alt = tgt, hold = hold}
     end
     if settled and dir ~= 0 and conflict(inp, dir) then
         if math.abs(inp.mcp - inp.alt) <= M.AT_MCP_FT then
@@ -212,15 +225,17 @@ local function new_level(inp, tgt, dir, levels)
         return {kind = "hold", alt = inp.alt}
     end
     local dFmc = (tgt - inp.alt) * dir
-    if dir ~= 0 and levels and dFmc < -M.FAR_FT then return {kind = "far", alt = inp.alt, tgt = tgt, dir = dir} end
-    local capF = dir ~= 0 and levels and inp.cap_fmc and true or false
+    local fdir = dir
+    if hold then fdir, dFmc = -1, inp.alt - tgt end
+    if fdir ~= 0 and levels and dFmc < -M.FAR_FT then return {kind = "far", alt = inp.alt, tgt = tgt, dir = dir, hold = hold} end
+    local capF = fdir ~= 0 and levels and inp.cap_fmc and true or false
     local capM = settled and (not app_above(inp)) and inp.cap_mcp and dMcp >= -M.CAP_NEAR_FT and true or false
     local same = levels and math.abs(tgt - inp.mcp) <= M.SAME_FT
     if capF and capM and not same then
         -- both at once: the nearer on the way first (estimate)
         if dFmc <= dMcp then capM = false else capF = false end
     end
-    if capF or (capM and same) then return {kind = "fmc", alt = tgt} end
+    if capF or (capM and same) then return {kind = "fmc", alt = tgt, hold = hold} end
     if capM then return {kind = "mcp", alt = inp.mcp} end
     return false
 end
@@ -233,6 +248,8 @@ end
 --                at its A/T mode; path_dev ft above its path (the descent)
 --   td_hold      past the T/D, the cruise kept by the MCP altitude (the
 --                FMC's: B747.68.vnav_model.lua)
+--   hold_lvl     (2026-12-18) the FMC altitude a holding pattern's level in
+--                the descent (the FMC's: laminar/B747/fms/vnav/hold_lvl)
 --   on_app       the FMC on approach (FCOM p.1261)
 --   mcp, alt     the MCP altitude, the airplane's (ft); settled false while
 --                the MCP altitude is being set (no new level of it then)
@@ -260,9 +277,11 @@ function M.update(s, inp)
         elseif not inp.valid then
             -- (a level holds on while the data is lost)
         elseif k == "fmc" then
-            if math.abs(tgt - L.alt) > M.MOVED_FT or inp.td_hold then L = false end
+            if math.abs(tgt - L.alt) > M.MOVED_FT or inp.td_hold or (L.hold and not inp.hold_lvl) then L = false end
         elseif k == "far" then
-            if math.abs(tgt - L.tgt) > M.MOVED_FT or dir ~= L.dir then L = false end
+            -- (2026-12-18) a hold's over when the FMC no longer holds it, not
+            -- by the FMC's V/S levelling (the hold's fix)
+            if math.abs(tgt - L.tgt) > M.MOVED_FT or (L.hold and not inp.hold_lvl) or (not L.hold and dir ~= L.dir) then L = false end
         else
             -- VNAV ALT
             local ok = not conflict(inp, dir)

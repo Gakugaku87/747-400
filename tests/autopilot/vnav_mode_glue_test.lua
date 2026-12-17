@@ -279,6 +279,30 @@ local c2 = rt:get(PITCH_CMD)
 frames(30)
 T.equal(rt:get(PITCH), 5, "VNAV ALT still")
 T.check(rt:get(PITCH_CMD) > c2, string.format("200 ft under the 20,500 ft it holds: the command up (%.2f from %.2f)", rt:get(PITCH_CMD), c2))
+-- (2026-12-18, §213) the FMC altitude a holding pattern's level in the
+-- descent (laminar/B747/fms/vnav/hold_lvl, the FMC's): captured on the way
+-- down, VNAV PTH levelled there, the A/T SPD (FCOM p.665: the AFDS
+-- maintains the FMC altitude or the descent path; FMSPG p.227); without it
+-- the descent's FMC altitude not captured (the path's V/S on, the FMC's
+-- IDLE); hold_lvl gone (EXIT ARMED's corner): the level left
+rt:set(MCP_ALT, 3000)
+rt:command(PUSH)
+fvn({phase = 3, mode = 2, alt = 14000, vs = -2000, path_dev = 0, at = 2, on_app = 0, hold_lvl = 0})
+rt:set(RA, 14500)
+rt:set(ALT_IND, 14500)
+rt:set(VSI, -2000 / FPM)
+settle()
+T.equal(rt:get(PITCH), 6, "(§213) the descent on the path: VNAV PTH")
+local atNo = rt:get(AT_FMA)
+T.check(atNo == 2 or atNo == 1, "(§213) 500 ft over the FMC altitude at 2,000 fpm, no hold_lvl: not captured, the FMC's IDLE: " .. atNo)
+fvn({hold_lvl = 1})
+frames()
+T.equal(rt:get(PITCH), 6, "(§213) the FMC altitude a hold's level: VNAV PTH")
+T.equal(rt:get(AT_FMA), 3, "(§213) captured within the level-off's distance: the A/T SPD (before: the FMC's IDLE)")
+fvn({hold_lvl = 0})
+frames()
+local atGone = rt:get(AT_FMA)
+T.check(atGone == 2 or atGone == 1, "(§213) hold_lvl gone: the level left, the FMC's IDLE: " .. atGone)
 -- (2026-11-07, the step's review's finding 4) VNAV armed, waiting for the
 -- FMC's data (the MCP's speed flown): the IAS/MACH window changes its units
 -- by itself as with VNAV off (FCOM p.643, 4.10.4: climbing through about
