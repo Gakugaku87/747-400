@@ -227,7 +227,18 @@ do
     local f = flight({alt = 12000, akind = ""})
     local P, st, R, a = f.P, f.st, f.R, f.a
     T.check(R.is_hold(st.rte.legs[2]) and st.rte.legs[2].fix.ident == "ALPHA", "HOLD AT ALPHA after it")
-    local pathAt = f.enter()
+    -- (2026-12-17, §210) no deceleration before it without an altitude
+    -- constraint on it in the descent (FMSPG p.225 (4-14))
+    local cmd12 = P.B747_fms_hold_cmd(st.rte.legs[2], P.B747_fms_gw_kg(), 12000)
+    local casLo = 1e9
+    f.fly(900, function()
+        local h = f.hold()
+        if h and h.phase ~= "to" then return true end
+        local _, d = R.course(P.B747_fmc_lat(), P.B747_fmc_lon(), st.rte.legs[1].fix.lat, st.rte.legs[1].fix.lon)
+        if d < 30 then casLo = math.min(casLo, f.rt:get("laminar/B747/fms/vnav/cas")) end
+    end)
+    T.check(cmd12 and casLo > cmd12 + 5, string.format("(§210) the last 30 NM before it the descent's speed: %.1f kt the least (its command speed %.1f)", casLo, cmd12 or -1))
+    local pathAt = a.alt - f.dev()
     T.check(f.hold() ~= nil and R.is_hold(st.rte.legs[1]), "the hold entered over ALPHA: " .. tostring(f.hold() and f.hold().phase))
     T.near(pathAt or 0, 12000, 100, "the path at ALPHA's crossing (its corner rounded: §165 FMC-3): " .. ft(pathAt or 0))
     T.near(a.alt, 12000, 100, "the airplane there: " .. ft(a.alt))
@@ -243,6 +254,13 @@ do
     T.near(f.rt:get("laminar/B747/fms/vnav/alt"), 12000, 1, "the FMC altitude the hold's level (before: ZZV's path, 4,885 ft)")
     T.equal(f.rt:get("laminar/B747/fms/vnav/phase"), 3, "VNAV in the descent")
     T.equal(w.atOther, 0, "the A/T on speed (3) all round: FCOM p.1258, a path too shallow for idle (estimate; before: IDLE)")
+    -- (2026-12-17, §210) in it the holding command speed at the altitude
+    -- (FMSPG p.224 (4-13): the best holding speed, PI 11.6), not the
+    -- descent's
+    local c = f.rt:get("laminar/B747/fms/vnav/cas")
+    T.near(c, P.B747_fms_hold_cmd(st.rte.legs[1], P.B747_fms_gw_kg(), a.alt), 0.5,
+        string.format("(§210) VNAV's speed in it its command speed: %.1f kt (the descent's before: %.1f)", c, casLo))
+    T.equal(f.rt:get("laminar/B747/fms/vnav/mach_mode"), 0, "in knots")
     -- the predictions from the fix, the way back to it ahead of them
     local s = P.B747_fms_pred_input_last()
     T.check(s and s.legs[1].dist < 1e-6 and s.lead ~= nil, "the predictions' legs from the fix, a lead")
@@ -287,7 +305,22 @@ do
     local f = flight(nil, {alt = 11000, akind = "B"})
     local st, R, a = f.st, f.R, f.a
     T.equal(st.rte.legs[2].alt, 11000, "the hold's TGT ALT 11000B")
-    f.enter()
+    -- (2026-12-17, §210) with it the descent's deceleration to its command
+    -- speed at 11,000 ft before ALPHA (FMSPG p.225 (4-14)): VNAV's target
+    -- the path's deceleration's from its start on
+    local P = f.P
+    local cmd11 = P.B747_fms_hold_cmd(st.rte.legs[2], P.B747_fms_gw_kg(), 11000)
+    local dStart, casAt = nil, nil
+    f.fly(900, function()
+        local h = f.hold()
+        if h and h.phase ~= "to" then return true end
+        local c = f.rt:get("laminar/B747/fms/vnav/cas")
+        local _, d = R.course(P.B747_fmc_lat(), P.B747_fmc_lon(), st.rte.legs[1].fix.lat, st.rte.legs[1].fix.lon)
+        if not dStart and cmd11 and math.abs(c - cmd11) < 0.5 then dStart = d end
+        casAt = c
+    end)
+    T.check(dStart and dStart > 1 and dStart < 30, string.format("(§210) VNAV's speed its command speed %.1f kt from %.1f NM before ALPHA", cmd11 or -1, dStart or -1))
+    T.near(casAt or 0, cmd11 or -1, 0.5, "at ALPHA it")
     f.fly(30)
     local w = f.watch(800)
     T.check(w.loops >= 2, "two loops flown: " .. w.loops)
@@ -296,6 +329,8 @@ do
     T.near(w.plo, 11000, 1, "VNAV's path level at the AT OR BELOW's 11,000: " .. ft(w.plo))
     T.check(w.phi - w.plo < 1, "the same all round")
     T.near(f.rt:get("laminar/B747/fms/vnav/alt"), 11000, 1, "the FMC altitude 11,000")
+    T.near(f.rt:get("laminar/B747/fms/vnav/cas"), P.B747_fms_hold_cmd(st.rte.legs[1], P.B747_fms_gw_kg(), a.alt), 0.5,
+        "(§210) in it its command speed at the altitude")
 end
 
 T.done()

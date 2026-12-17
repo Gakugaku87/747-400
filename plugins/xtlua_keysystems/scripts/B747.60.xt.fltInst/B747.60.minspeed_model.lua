@@ -247,6 +247,24 @@ function M.new()
     }
 end
 
+-- the minimum maneuvering speed (FCOM p.973), CAS kt: 1.3 g to the stick
+-- shaker with flaps down; flaps up below 20,200 ft that or VREF+80 (VREF30:
+-- FCOM PI.10.3), whichever is less; above, 1.3 g to low speed buffet (or
+-- the maneuver capability maintenance preset: step 12c1, the margin). At
+-- a flap position (the detents' units), a pressure altitude (ft), a weight
+-- (kg), VREF30 (kt) and the margin (g); (2026-12-17) also the FMC's at a
+-- hold's altitude (B747.68.xt.fms.lua's B747_fms_vmin_at: ATA34_2 p.610,
+-- the speed envelope function "for any altitude, weight and
+-- configuration")
+function M.vmin_man(flap_pos, alt_ft, weight_kg, vref30, margin)
+    local d = M.delta(alt_ft)
+    local flaps_up = flap_pos < 0.5
+    local high = flaps_up and alt_ft >= 20200
+    local vmm = M.mach_to_cas(low_mach((high and margin or 1.3) * weight_kg / d, flap_pos), d)
+    if flaps_up and alt_ft < 20200 then vmm = math.min(vmm, vref30 + 80) end
+    return vmm
+end
+
 function M.update(s, inp, dt)
     local out = s.out
     local d = M.delta(inp.alt_ft)
@@ -261,15 +279,9 @@ function M.update(s, inp, dt)
     -- the minimum speed: the stick shaker or low speed buffet for the load
     -- factor (FCOM p.973); the SWMC computes the shaker speed (ATA27 p.702)
     out.vss = M.mach_to_cas(low_mach(s.nz_disp * w / d, inp.flap_pos), d)
-    -- the minimum maneuvering speed (FCOM p.973): 1.3 g to the stick shaker
-    -- with flaps down; flaps up below 20,200 ft that or VREF+80 (VREF30:
-    -- FCOM PI.10.3), whichever is less; above, 1.3 g to low speed buffet
-    -- (or the maneuver capability maintenance preset: step 12c1, the
-    -- margin)
+    -- the minimum maneuvering speed (FCOM p.973: M.vmin_man)
     local flaps_up = inp.flap_pos < 0.5
-    local high = flaps_up and inp.alt_ft >= 20200
-    local vmm = M.mach_to_cas(low_mach((high and inp.margin or 1.3) * w / d, inp.flap_pos), d)
-    if flaps_up and inp.alt_ft < 20200 then vmm = math.min(vmm, inp.vref30 + 80) end
+    local vmm = M.vmin_man(inp.flap_pos, inp.alt_ft, w, inp.vref30, inp.margin)
     out.vmin_man = vmm
     -- the maximum maneuvering speed: 1.3 g (the preset) to high speed
     -- buffet, shown when below the maximum speed (FCOM p.969)

@@ -186,4 +186,19 @@ end
 T.check(vmm(10, 20000) < 202.7 + 3, string.format("flaps 10, 20,000 ft, 394.6 t: the band's top %.1f within 3 kt of the bug 202.7 (before +9.8)", vmm(10, 20000)))
 T.check(vmm(20, 20000) < 192.7 + 3, string.format("flaps 20, 20,000 ft, 394.6 t: %.1f within 3 kt of the bug 192.7 (before +7.4)", vmm(20, 20000)))
 
+-- (2026-12-17) M.vmin_man: the same speed as update's at a flap position,
+-- altitude, weight, VREF30 and margin (the FMC's at a hold's altitude:
+-- B747.68.xt.fms.lua's B747_fms_vmin_at)
+for _, c in ipairs({{0, 15000, 241000, 1.3}, {0, 21154, 241000, 1.3}, {0, 35500, 241000, 1.3},
+        {0, 37000, 300000, 1.25}, {0, 5000, 350000, 1.3}, {10, 12000, 280000, 1.3}}) do
+    local out = run({flap_pos = c[1], alt_ft = c[2], weight_kg = c[3], margin = c[4]})
+    T.near(M.vmin_man(c[1], c[2], c[3], 157, c[4]), out.vmin_man, 1e-9,
+        string.format("vmin_man: flaps %d, %d ft, %d kg, %.2f g as update's (%.1f kt)", c[1], c[2], c[3], c[4], out.vmin_man))
+end
+-- flaps up below 20,200 ft VREF30 + 80 at most; above it rising with the
+-- altitude (s527 of 12-17: 217.1 kt at 21,154 ft, 241 t, in X-Plane)
+T.near(M.vmin_man(0, 5000, 350000, 157, 1.3), 237, 1e-9, "vmin_man: 350 t at 5,000 ft VREF30 + 80")
+T.near(M.vmin_man(0, 21154, 241000, 157, 1.3), 217.1, 0.3, string.format("vmin_man: 241 t at 21,154 ft as X-Plane's 217.1 (%.1f kt)", M.vmin_man(0, 21154, 241000, 157, 1.3)))
+T.check(M.vmin_man(0, 35500, 241000, 157, 1.3) > M.vmin_man(0, 25000, 241000, 157, 1.3) + 8, "vmin_man: higher at FL355 than at FL250")
+
 T.done()

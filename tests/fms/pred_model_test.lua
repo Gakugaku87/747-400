@@ -929,4 +929,157 @@ do
     end
 end
 
+
+-- (2026-12-17, §210) a holding pattern with an altitude constraint in the
+-- descent (FMSPG p.225 (4-14)): the deceleration to its holding command
+-- speed (the glue's hold_spd, FMSPG p.224) before its fix, ending there
+-- (the ND's deceleration point at its start, the fix's predicted speed
+-- the hold's); the schedule's again after the fix (the predictions'
+-- immediate exit, FMSPG p.161: estimate), not in force as a waypoint's
+-- speed constraint would be (FMC-08). On the idle path (B without a
+-- constraint: along a constraint's line too steep to slow at idle the
+-- deceleration is longer, as for a waypoint's speed)
+do
+    local function star(holdSpd)
+        local legs = {{name = "CRZ", dist = 250},
+            {name = "B", dist = 60},
+            {name = "C", dist = 50, con = {kind = "W", a = 13000, b = 12000}},
+            {name = "C", dist = 0, con = {kind = "B", a = 13000}, hold_spd = holdSpd},
+            {name = "D", dist = 15, con = {kind = "A", a = 9000}},
+            {name = "E", dist = 20, con = {kind = "AT", a = 6000}},
+            {name = "RW", dist = 18, con = {kind = "AT", a = 150}}}
+        return PM.predict{P = P, t = pw, gw = 250000, fuel = 40000, alt = 37000, phase = "crz", crz = 37000,
+            clb = clb, des = des, crzspd = {mach = 0.85}, legs = legs, ed = #legs}
+    end
+    local r0, r = star(nil), star(230)
+    local function at(rr, x)
+        local dp = rr.dp
+        for i = 2, #dp.x do
+            if dp.x[i] <= x + 1e-9 then
+                local f = (x - dp.x[i]) / math.max(dp.x[i - 1] - dp.x[i], 1e-9)
+                return dp.s[i] + (dp.s[i - 1] - dp.s[i]) * f, dp.h[i] + (dp.h[i - 1] - dp.h[i]) * f
+            end
+        end
+    end
+    local xC = r.pts[3].x
+    T.near(r.pts[4].x, xC, 1e-9, "the hold's leg at its fix (0 NM)")
+    T.near(r.pts[4].cas, 230, 0.5, string.format("the hold's predicted speed: its command speed (%.1f kt)", r.pts[4].cas))
+    T.near(r.pts[3].cas, 230, 0.5, "the fix's too (the deceleration ends there)")
+    T.near(r0.pts[4].cas, 290, 0.5, string.format("without it the schedule's 290 there (%.1f kt)", r0.pts[4].cas))
+    local d = nil
+    for i = 2, #r.dp.x do
+        if r.dp.k[i] == "decel" and math.abs(r.dp.x[i - 1] - xC) < 1e-6 then d = r.dp.c[i] end
+    end
+    T.equal(d, 230, "a deceleration to 230 kt going back from the fix")
+    local x0 = nil
+    for i = 2, #r.dp.x do
+        if r.dp.k[i] == "decel" and r.dp.c[i] == 230 then x0 = r.dp.x[i] end
+    end
+    T.check(x0 and xC - x0 > 1 and xC - x0 < 25, string.format("it starts %.1f NM before the fix", x0 and xC - x0 or -1))
+    local nd = false
+    for _, x in ipairs(r.decel) do if x0 and math.abs(x - x0) < 0.05 then nd = true end end
+    T.check(nd, "its start an ND deceleration point")
+    T.equal(#r.decel, #r0.decel + 1, "one more than without it")
+    local c3 = at(r, xC + 3)
+    T.check(c3 > 289.5, string.format("3 NM past the fix the schedule's 290 again (%.1f kt)", c3))
+    T.near(r.pts[5].cas, r0.pts[5].cas, 0.5, string.format("D after it as without it (%.1f kt): not in force on", r.pts[5].cas))
+    local hC = select(2, at(r, xC))
+    T.near(hC, select(2, at(r0, xC)), 300, string.format("the fix's altitude much as without it (%.0f ft)", hC))
+    T.check(r.pts[7].t > r0.pts[7].t + 5, string.format("the E/D %.0f s later", r.pts[7].t - r0.pts[7].t))
+    -- a hold speed over the schedule's (a slow descent speed): no
+    -- deceleration (the schedule's slower)
+    local r2 = star(300)
+    T.equal(#r2.decel, #r0.decel, "a command speed over the schedule's: no deceleration")
+end
+-- (2026-12-17, §210) a holding pattern in the cruise: its predicted speed
+-- its holding command speed (FMSPG p.224; the deceleration to it before
+-- the hold always in the cruise, FMSPG p.225: its distance and time left
+-- out, estimate), the cruise's again after it; in the descent without an
+-- altitude constraint the descent's (no deceleration: p.225)
+do
+    local function rte(holdSpd, holdCon)
+        local legs = {{name = "A", dist = 100},
+            {name = "H", dist = 60},
+            {name = "H", dist = 0, hold_spd = holdSpd, con = holdCon},
+            {name = "B", dist = 80},
+            {name = "C", dist = 200, con = {kind = "W", a = 13000, b = 12000}},
+            {name = "H2", dist = 0, hold_spd = holdSpd},
+            {name = "E", dist = 40, con = {kind = "AT", a = 6000}},
+            {name = "RW", dist = 18, con = {kind = "AT", a = 150}}}
+        return PM.predict{P = P, t = pw, gw = 250000, fuel = 40000, alt = 37000, phase = "crz", crz = 37000,
+            clb = clb, des = des, crzspd = {mach = 0.85}, legs = legs, ed = #legs}
+    end
+    local r0, r = rte(nil), rte(235)
+    T.near(r.pts[3].h, 37000, 1, "the hold in the cruise (FL370)")
+    T.near(r.pts[3].cas, 235, 0.5, string.format("its predicted speed the command speed (%.1f kt)", r.pts[3].cas))
+    T.check(r.pts[3].machMode == false, "in knots")
+    T.near(r.pts[2].cas, r0.pts[2].cas, 0.1, string.format("the fix's point before it the cruise's (%.1f kt)", r.pts[2].cas))
+    T.near(r.pts[4].cas, r0.pts[4].cas, 0.1, string.format("B after it the cruise's again (%.1f kt, M%.3f)", r.pts[4].cas, r.pts[4].mach))
+    T.check(r0.pts[3].machMode == true, "without it the cruise's Mach there")
+    T.check(r.pts[6].h < 13500, string.format("H2 in the descent (%.0f ft)", r.pts[6].h))
+    T.near(r.pts[6].cas, r0.pts[6].cas, 0.5, string.format("H2 without an altitude constraint: the descent's (%.1f kt; no deceleration)", r.pts[6].cas))
+    T.equal(#r.decel, #r0.decel, "no deceleration point for either")
+    T.near(r.pts[8].t, r0.pts[8].t, 1, "the E/D's time as without them")
+end
+-- (2026-12-17, §210) the deceleration to a hold's command speed through
+-- windows: s527's IRNMN2 (the BURGL transition, the E/D at GADDO as
+-- s271's) with a hold at IRNMN, AT 15,000 (TGT ALT) and 231 kt, from 110.5
+-- NM to go at 36,490 ft. A deceleration segment (FMSPG p.224-225) at
+-- DECEL_VS (FCOM p.1264), the windows kept within their bounds (estimate).
+-- Before, along the idle line through the windows (300 ft/NM, about the
+-- idle path's angle at 231 kt) the speed was kept: 231 kt from 60.1 NM
+-- before IRNMN, VNAV's target 231 kt from near CROWY in X-Plane
+do
+    local W = {
+        {"CROWY", 84.92, {kind = "W", a = 29000, b = 26000}},
+        {"MUPTT", 72.64, {kind = "W", a = 27000, b = 23000}, 280},
+        {"MDOTS", 65.38, {kind = "W", a = 24000, b = 20000}},
+        {"GRIPR", 58.92, {kind = "W", a = 23000, b = 19000}},
+        {"BIKNG", 49.90, {kind = "W", a = 20000, b = 16000}},
+        {"RUNNN", 42.54, {kind = "W", a = 17000, b = 14000}},
+        {"IRNMN", 36.00, {kind = "W", a = 16000, b = 12000}},
+        {"SYMON", 29.16, {kind = "W", a = 13000, b = 12000}, 250},
+        {"BAYST", 18.40, {kind = "A", a = 9000}, 240},
+        {"JUUSE", 12.86, {kind = "W", a = 9000, b = 8000}},
+        {"CLIFY", 8.02, {kind = "W", a = 8000, b = 7000}, 210},
+        {"DAHJR", 3.00, {kind = "AT", a = 6000}, 210},
+        {"GADDO", 0.00, {kind = "AT", a = 6000}},
+    }
+    local desK = {cas = 305, mach = 0.85, trans_cas = 250, trans_alt = 10000}
+    local function star(holdSpd)
+        local legs, prev = {{name = "PPOS", dist = 0}}, 110.5
+        for _, w in ipairs(W) do
+            legs[#legs + 1] = {name = w[1], dist = prev - w[2], con = w[3], spd = w[4]}
+            prev = w[2]
+            if holdSpd and w[1] == "IRNMN" then
+                legs[#legs + 1] = {name = "HOLD", dist = 0, con = {kind = "AT", a = 15000}, hold_spd = holdSpd}
+            end
+        end
+        return PM.predict{P = P, t = pw, gw = 237000, fuel = 13000, alt = 36490, phase = "des", crz = 37000,
+            clb = clb, des = desK, crzspd = {mach = 0.858}, legs = legs, ed = #legs, clb_last = 0}, legs
+    end
+    local r, legs = star(231)
+    local r0 = star(nil)
+    local xI = r.pts[8].x
+    T.near(r.pts[9].x, xI, 1e-9, "IRNMN2: the hold's leg at IRNMN")
+    T.near(r.pts[8].cas, 231, 0.5, string.format("IRNMN2: IRNMN at the hold's 231 kt (%.1f kt)", r.pts[8].cas))
+    T.near(r.pts[8].h, 15000, 30, string.format("IRNMN2: IRNMN at the hold's AT 15,000 (%.0f ft)", r.pts[8].h))
+    local x0 = nil
+    for i = 2, #r.dp.x do
+        if r.dp.k[i] == "decel" and r.dp.c[i] == 231 then x0 = r.dp.x[i] end
+    end
+    T.check(x0 and xI - x0 > 3 and xI - x0 < 15, string.format("IRNMN2: the deceleration to 231 kt starts %.1f NM before IRNMN (before: 60.1)", x0 and xI - x0 or -1))
+    for i = 2, 8 do
+        local c, h = legs[i].con, r.pts[i].h
+        T.check(h >= c.b - 1 and h <= c.a + 1, string.format("IRNMN2 with the hold: %s at %.0f ft in its window %d-%d", legs[i].name, h, c.b, c.a))
+    end
+    T.check(r.pts[7].cas > 270, string.format("IRNMN2 with the hold: RUNNN still fast (%.1f kt; before 232.5)", r.pts[7].cas))
+    T.near(r.pts[3].cas, 280, 0.5, string.format("IRNMN2 with the hold: MUPTT at its 280 kt (%.1f kt; before 233.4)", r.pts[3].cas))
+    for i = 10, #r.pts do
+        T.near(r.pts[i].cas, r0.pts[i - 1].cas, 0.5, string.format("IRNMN2: %s after the hold at its speed as without it (%.1f kt)", legs[i].name, r.pts[i].cas))
+    end
+    local nd = false
+    for _, x in ipairs(r.decel) do if x0 and math.abs(x - x0) < 0.05 then nd = true end end
+    T.check(nd, "IRNMN2: its start an ND deceleration point")
+end
 T.done()
