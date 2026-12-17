@@ -458,7 +458,8 @@ end
 -- s271's) with every waypoint passed in the descent kept behind
 -- (behind_list): the path the cruise made at each waypoint after each
 -- sequencing, each constraint kept (with a window at every waypoint the
--- last passed alone kept it too)
+-- last passed alone kept it too until 2026-12-17: the path every constraint
+-- behind bends (FMC-2) moves with it alone)
 do
     -- {name, NM to go to GADDO (s271's record), constraint, speed}
     local W = {
@@ -515,7 +516,7 @@ do
         end
     end
     T.check(worstL < 1, string.format("IRNMN2: every one passed kept behind, the path the cruise made at each waypoint after each sequencing (at most %.1f ft off)", worstL))
-    T.check(worstB < 1, string.format("(the last passed only: %.1f ft off; a window at every waypoint)", worstB))
+    T.check(worstB > 100, string.format("(the last passed only: %.1f ft off, the path bent by the constraints behind; before 2026-12-17 none with a window at every waypoint)", worstB))
     for i = 1, #W - 1 do
         local h, c = h_at(r0, 90, W[i][2]), W[i][3]
         local ok = (c.kind == "AT" and math.abs(h - c.a) < 5) or (c.kind == "A" and h > c.a - 5)
@@ -618,6 +619,218 @@ do
     T.check(moved.last > 0, string.format("(with the last passed only %d moved it over 100 ft)", moved.last))
 end
 
+-- (2026-12-17) the speed constraints passed in the descent at their places
+-- behind the airplane (spd_behind_list): VNAV's path, rounded over
+-- PATH_BLEND_S about the airplane (B747.68.vnav_model.lua's path_blend),
+-- the same just before and just after each sequencing on IRNMN2 (s271's
+-- route, the 240/10000 transition). With them as the base (in force
+-- behind the airplane too: the glue's before) the corner of the
+-- deceleration ending at MUPTT, SYMON or CLIFY went from the path behind
+-- the airplane at its sequencing (s273 of 2026-12-17: 96 ft at once past
+-- MUPTT)
+do
+    local VM = dofile("plugins/xtlua_keysystems/scripts/B747.68.xt.fms/B747.68.vnav_model.lua")
+    local W = {
+        {"CROWY", 84.92, {kind = "W", a = 29000, b = 26000}},
+        {"MUPTT", 72.64, {kind = "W", a = 27000, b = 23000}, 280},
+        {"MDOTS", 65.38, {kind = "W", a = 24000, b = 20000}},
+        {"GRIPR", 58.92, {kind = "W", a = 23000, b = 19000}},
+        {"BIKNG", 49.90, {kind = "W", a = 20000, b = 16000}},
+        {"RUNNN", 42.54, {kind = "W", a = 17000, b = 14000}},
+        {"IRNMN", 36.00, {kind = "W", a = 16000, b = 12000}},
+        {"SYMON", 29.16, {kind = "W", a = 13000, b = 12000}, 250},
+        {"BAYST", 18.40, {kind = "A", a = 9000}, 240},
+        {"JUUSE", 12.86, {kind = "W", a = 9000, b = 8000}},
+        {"CLIFY", 8.02, {kind = "W", a = 8000, b = 7000}, 210},
+        {"DAHJR", 3.00, {kind = "AT", a = 6000}, 210},
+        {"GADDO", 0.00, {kind = "AT", a = 6000}},
+    }
+    local desK = {cas = 305, mach = 0.85, trans_cas = 240, trans_alt = 10000}
+    -- the airplane e NM to go, waypoints 1..last passed; VNAV's path (NM to
+    -- go to the E/D)
+    local function path(e, last, alt, placed)
+        local legs, prev, base, list = {{name = "PPOS", dist = 0}}, e, nil, nil
+        for i, w in ipairs(W) do
+            if i > last then
+                legs[#legs + 1] = {name = w[1], dist = prev - w[2], con = w[3], spd = w[4]}
+                prev = w[2]
+            end
+        end
+        local bl = {}
+        for j = last, 1, -1 do
+            bl[#bl + 1] = {x = -(W[j][2] - e), con = W[j][3]}
+            if W[j][4] then
+                if placed then
+                    list = list or {}
+                    list[#list + 1] = {x = -(W[j][2] - e), spd = W[j][4]}
+                else
+                    base = math.min(base or 999, W[j][4])
+                end
+            end
+        end
+        local r = PM.predict{P = P, t = pw, gw = 235000, fuel = 9000, alt = alt, phase = last > 0 and "des" or "crz",
+            crz = 37000, clb = clb, des = desK, crzspd = {mach = 0.858}, legs = legs, ed = #legs, clb_last = 0,
+            behind = bl[1], behind_list = #bl > 0 and bl or nil, spd_behind = base, spd_behind_list = list}
+        local g = {e = {}, h = r.dp.h, k = r.dp.k}
+        for i = 1, #r.dp.x do g.e[i] = r.ed - r.dp.x[i] end
+        return g
+    end
+    local r0 = path(90, 0, 37000, true)
+    local worstL, worstB, whereB = 0, 0, ""
+    for k = 1, #W - 1 do
+        local e = W[k][2]
+        local hA = VM.path_at(r0, e)
+        local gs = 280 * (1 + hA / 1000 * 0.017)    -- about the TAS (kt)
+        local l, lead = gs * VM.PATH_BLEND_S / 3600, gs * VM.PATH_LEAD_S / 3600
+        local function jump(placed)
+            return math.abs(VM.path_blend(path(e - 0.001, k, hA, placed), e, l, lead)
+                - VM.path_blend(path(e + 0.001, k - 1, hA, placed), e, l, lead))
+        end
+        worstL = math.max(worstL, jump(true))
+        local db = jump(false)
+        if db > worstB then worstB, whereB = db, W[k][1] end
+    end
+    T.check(worstL < 1, string.format("IRNMN2: VNAV's rounded path the same at each sequencing, the speeds passed at their places (at most %.1f ft)", worstL))
+    T.check(worstB > 50, string.format("(as the base: %.0f ft at %s)", worstB, whereB))
+end
+
+-- (2026-12-17, FMC-2 of the 2026-11-11 review) the descent path bent at the
+-- bounds of every constraint behind it (going back from the E/D the slopes
+-- to each, nearest first, narrowed: FCOM p.1258, the path meets the
+-- constraints, point to point after the first). Before, the nearest one
+-- alone: past an AT OR ABOVE the idle path kept, the step past it already
+-- over the AT or AT OR BELOW behind it, which was lost
+do
+    local d2 = {cas = 300, mach = 0.84, trans_cas = 240, trans_alt = 10000}
+    local function pred(legs)
+        return PM.predict{P = P, t = pw, gw = 280000, fuel = 60000, alt = 37000, phase = "crz", crz = 37000,
+            clb = clb, des = d2, crzspd = {mach = 0.85}, legs = legs, ed = #legs, clb_last = 0}
+    end
+    -- the height at NM to go g on the path to the E/D (e NM from the start)
+    local function h_at(r, e, g)
+        local dp = r.dp
+        for i = 2, #dp.x do
+            local g0, g1 = e - dp.x[i - 1], e - dp.x[i]
+            if g1 >= g - 1e-9 then return dp.h[i - 1] + (dp.h[i] - dp.h[i - 1]) * (g - g0) / math.max(g1 - g0, 1e-9), dp.k[i] end
+        end
+    end
+    local function togo(legs)
+        local total, t, acc = 0, {}, 0
+        for _, l in ipairs(legs) do total = total + l.dist end
+        for i, l in ipairs(legs) do acc = acc + l.dist; t[i] = total - acc end
+        return total, t
+    end
+    -- the review's: A AT 11,000, B AT OR ABOVE 6,000 15 NM on, the IAF AT
+    -- 4,000 30 NM on, the FAF AT 2,000 10 NM on, the runway 6 NM on
+    -- (before: A at 16,590 ft, its T/D 17 NM late, the review's numbers)
+    local legs = {{name = "CRZ", dist = 200},
+        {name = "A", dist = 60, con = {kind = "AT", a = 11000}},
+        {name = "B", dist = 15, con = {kind = "A", a = 6000}},
+        {name = "IAF", dist = 30, con = {kind = "AT", a = 4000}},
+        {name = "FAF", dist = 10, con = {kind = "AT", a = 2000}},
+        {name = "RW", dist = 6, con = {kind = "AT", a = 50}}}
+    local r = pred(legs)
+    local total, tg = togo(legs)
+    T.near(h_at(r, total, tg[2]), 11000, 5, string.format("FMC-2: A's AT 11,000 behind B's AT OR ABOVE 6,000 kept (%.0f ft)", h_at(r, total, tg[2])))
+    T.check(h_at(r, total, tg[3]) >= 6000 - 5, string.format("FMC-2: B at or above 6,000 (%.0f ft)", h_at(r, total, tg[3])))
+    T.near(h_at(r, total, tg[4]), 4000, 5, string.format("FMC-2: the IAF at 4,000 (%.0f ft)", h_at(r, total, tg[4])))
+    local tdA = r.td and (total - r.td) - tg[2] or -1
+    -- the idle path from FL370 to 11,000 ft (about 300 ft/NM): 80-95 NM
+    T.check(tdA > 75 and tdA < 100, string.format("FMC-2: the T/D %.1f NM before A (the idle path down to its 11,000)", tdA))
+    -- the review's second: the IAF AT 7,000, the IF AT OR ABOVE 3,000 5 NM
+    -- on, the FAF 16 NM on (AT 2,000 here), the runway (before: the IAF at
+    -- 8,512 ft, 8,720 with a 210 kt constraint there)
+    for _, spd in ipairs({false, 210}) do
+        local l2 = {{name = "CRZ", dist = 200},
+            {name = "IAF", dist = 70, con = {kind = "AT", a = 7000}, spd = spd or nil},
+            {name = "IF", dist = 5, con = {kind = "A", a = 3000}},
+            {name = "FAF", dist = 16, con = {kind = "AT", a = 2000}},
+            {name = "RW", dist = 6, con = {kind = "AT", a = 50}}}
+        local r2 = pred(l2)
+        local t2, g2 = togo(l2)
+        T.near(h_at(r2, t2, g2[2]), 7000, 5, string.format("FMC-2: the IAF's AT 7,000 behind the IF's AT OR ABOVE 3,000 kept%s (%.0f ft)",
+            spd and " with its 210 kt" or "", h_at(r2, t2, g2[2])))
+    end
+    -- random STARs (the block above's generator, feasible ones: going back
+    -- from the runway the path only rises, so no lower bound nearer the
+    -- runway over an upper bound farther back), with and without speed
+    -- constraints falling toward the runway on about a third of the
+    -- waypoints: every constraint past the T/D met at its waypoint within 5
+    -- ft (before: 337 of 1,576 missed on 155 of 281 STARs, offline)
+    local function gen(R)
+        local pts, h = {{name = "RW", con = {kind = "AT", a = 50}}}, 50
+        local n = R(3, 9)
+        for i = 1, n do
+            local d = 3 + R() * 25
+            local dh = R() * 250 * d
+            if R() < 0.15 then dh = 0 end
+            h = math.min(h + dh, 34000)
+            local a = math.floor(h / 100) * 100
+            local l = {name = "W" .. (n - i + 1), dnext = d}
+            local q = R()
+            if q < 0.3 then l.con = {kind = "AT", a = a}
+            elseif q < 0.45 then l.con = {kind = "A", a = math.max(a - math.floor(R() * 20) * 100, 100)}
+            elseif q < 0.6 then l.con = {kind = "B", a = a + math.floor(R() * 20) * 100}
+            elseif q < 0.75 then
+                local lo = math.max(a - math.floor(R() * 10) * 100, 100)
+                l.con = {kind = "W", a = lo + 1000 + math.floor(R() * 20) * 100, b = lo}
+            end
+            pts[#pts + 1] = l
+        end
+        local out, prevD = {}, 120 + R() * 100
+        for i = #pts, 1, -1 do
+            out[#out + 1] = {name = pts[i].name, dist = prevD, con = pts[i].con}
+            prevD = pts[i].dnext
+        end
+        return out
+    end
+    local function bounds(c)
+        local lo = (c.kind == "AT" or c.kind == "A") and c.a or (c.kind == "W" and c.b or -1e9)
+        local hi = (c.kind == "AT" or c.kind == "B") and c.a or (c.kind == "W" and c.a or 1e9)
+        return lo, hi
+    end
+    for _, withSpd in ipairs({false, true}) do
+        local stars, cnt, miss, worst, what = 0, 0, 0, 0, ""
+        for trial = 1, 300 do
+            math.randomseed(20261111 + trial)
+            local sl = gen(math.random)
+            local ok, maxLo = true, -1e9
+            for i = #sl, 1, -1 do
+                if sl[i].con then
+                    local lo, hi = bounds(sl[i].con)
+                    if hi < maxLo then ok = false end
+                    if lo > maxLo then maxLo = lo end
+                end
+            end
+            if ok and withSpd then
+                local cap = 290
+                for i = 1, #sl - 1 do
+                    if math.random() < 0.35 then cap = math.max(cap - 10 - math.floor(math.random() * 4) * 10, 200); sl[i].spd = cap end
+                end
+            end
+            local rr = ok and pred(sl)
+            if rr and rr.td then
+                stars = stars + 1
+                local tot, g = togo(sl)
+                for i, l in ipairs(sl) do
+                    if l.con and g[i] < tot - rr.td - 0.5 then
+                        local h = h_at(rr, tot, g[i])
+                        if h then
+                            cnt = cnt + 1
+                            local lo, hi = bounds(l.con)
+                            local off = math.max(lo - h, h - hi, 0)
+                            if off > 5 then miss = miss + 1 end
+                            if off > worst then worst, what = off, string.format(" (trial %d, %s %s %d at %.0f ft)", trial, l.name, l.con.kind, l.con.a, h) end
+                        end
+                    end
+                end
+            end
+        end
+        T.check(stars > 250 and miss == 0, string.format("FMC-2: random STARs%s: %d of %d constraints on %d missed by over 5 ft, worst %.0f ft%s",
+            withSpd and " with speed constraints" or "", miss, cnt, stars, worst, what))
+    end
+end
+
 -- (2026-11-09) two AT constraints at one altitude (KLAX's DAHJR and GADDO
 -- at 6,000 ft): the path level between them (before: DAHJR at 6,963 ft on
 -- the idle path back from GADDO); an AT OR ABOVE there not levelled
@@ -707,15 +920,30 @@ do
         end
         return cas
     end
+    -- the x where the path (going back from the E/D) reaches hq
+    local function x_at_h(rr, hq)
+        local dp = rr.dp
+        for i = 2, #dp.x do
+            if dp.h[i] >= hq then
+                return dp.x[i - 1] + (dp.x[i] - dp.x[i - 1]) * (hq - dp.h[i - 1]) / math.max(dp.h[i] - dp.h[i - 1], 1e-9)
+            end
+        end
+    end
     for _, w in ipairs({{2, 280}, {4, 250}, {5, 240}, {7, 210}}) do
         local p = r.pts[w[1]]
         local cas = at(r, p.x)
         T.near(cas, w[2], 0.5, string.format("the path at its waypoint (%.0f NM, %.0f ft): %.1f kt (%d)", p.x, p.h, cas, w[2]))
         T.near(p.cas, w[2], 0.5, string.format("its predicted speed %.0f", p.cas))
+        -- (2026-12-17) D (240) under 10,000 ft on the path that keeps every
+        -- constraint behind (FMC-2): the transition's 240 kt the
+        -- deceleration, ending at 10,000 ft before D (FCOM p.1264). Before,
+        -- D at 11,499 ft on the idle path back from D2's window
+        local xe, where = p.x, "there"
+        if w[2] == 240 and p.h < 10000 then xe, where = x_at_h(r, 10000), "at 10,000 ft before it (the transition's)" end
         local d = nil
-        for _, e in ipairs(decels(r)) do if math.abs(e.x1 - p.x) < 0.05 then d = e end end
+        for _, e in ipairs(decels(r)) do if xe and math.abs(e.x1 - xe) < 0.05 then d = e end end
         T.check(d ~= nil and d.c == w[2] and d.x1 - d.x0 > 0.5 and d.x1 - d.x0 < 15,
-            string.format("a deceleration to %d ending there: from %.1f NM before, %.0f ft above", w[2],
+            string.format("a deceleration to %d ending %s: from %.1f NM before, %.0f ft above", w[2], where,
             d and d.x1 - d.x0 or -1, d and d.h0 - d.h1 or -1))
         if d then
             local cf = fwd(r, d, 250000 - 40000 + r.pts[2].fuel)
@@ -725,7 +953,7 @@ do
         for _, x in ipairs(r.decel) do if d and math.abs(x - d.x0) < 0.05 then nd = true end end
         T.check(nd, "its start an ND deceleration point")
     end
-    T.equal(#r.decel, 4, "four deceleration points (none for the transition's 240 kt: BAYST's before it)")
+    T.equal(#r.decel, 4, "four deceleration points (2026-12-17: D's 240 the transition's, ending at 10,000 ft before it; before, none for the transition's, D's before it)")
     T.check(#r0.decel == 1, "without the constraints the transition's one")
     T.near(r.pts[3].cas, 280, 0.5, "B2 after B: 280 kt (B's in force)")
     T.near(r.pts[6].cas, 240, 0.5, "D2 after D: 240 kt")
@@ -744,7 +972,11 @@ do
     -- IRNMN2: about 300 ft/NM, 1,650 fpm, MUPTT's 280 kt to SYMON's 250
     -- kt): the deceleration the model's drag gives at idle there, far
     -- longer; the earlier waypoint passed slower than its constraint (at or
-    -- below it). Before, 15.4 NM planned where the drag took it to 266 kt
+    -- below it). Before, 15.4 NM planned where the drag took it to 266 kt.
+    -- (2026-12-17, §211) a deceleration segment at DECEL_VS instead (FCOM
+    -- p.1264: about 500 fpm), the windows kept within their bounds: a few
+    -- NM before S, M and R at M's 280 kt. Before, along the line: 49.6 NM
+    -- from 26,458 ft, M passed at 258.1 kt, R at 255.5
     do
         local steep = {{name = "CRZ", dist = 250},
             {name = "M", dist = 60, con = {kind = "W", a = 27000, b = 23000}, spd = 280},
@@ -763,14 +995,21 @@ do
         for _, e in ipairs(decels(rs)) do if math.abs(e.x1 - pS.x) < 0.05 then d = e end end
         T.check(d ~= nil and d.c == 250, "steep: a deceleration to 250 ending at S")
         if d then
-            local grad = (pR.h - pS.h) / (pS.x - pR.x)
-            T.check(grad > 250 and grad < 350, string.format("steep: the line R to S %.0f ft/NM", grad))
-            T.check(d.x1 - d.x0 > 20, string.format("steep: the deceleration %.1f NM long (from %.0f ft)", d.x1 - d.x0, d.h0))
+            T.check(d.x1 - d.x0 > 2 and d.x1 - d.x0 < 8, string.format("steep: the deceleration %.1f NM long (from %.0f ft; before 49.6 from 26,458)", d.x1 - d.x0, d.h0))
+            local grad = (d.h0 - pS.h) / (d.x1 - d.x0)
+            T.check(grad > 60 and grad < 200, string.format("steep: down it at %.0f ft/NM (DECEL_VS at the ground speed)", grad))
             local cf = fwd(rs, d, 250000 - 40000 + pM.fuel)
             T.near(cf, 250, 1.5, string.format("steep: the model's drag slows it to %.1f kt at S (from %.1f kt)", cf, at(rs, d.x0)))
         end
+        for i, p in ipairs(rs.pts) do
+            local c = steep[i].con
+            if c and c.kind == "W" then
+                T.check(p.h >= c.b - 1 and p.h <= c.a + 1, string.format("steep: %s at %.0f ft in its window %d-%d", steep[i].name, p.h, c.b, c.a))
+            end
+        end
         local cM = at(rs, pM.x)
-        T.check(cM <= 280.5, string.format("steep: M passed at %.1f kt (at or below 280)", cM))
+        T.near(cM, 280, 0.5, string.format("steep: M passed at its 280 kt (%.1f kt; before 258.1)", cM))
+        T.near(at(rs, pR.x), 280, 0.5, string.format("steep: R at M's 280 kt still (%.1f kt; before 255.5)", at(rs, pR.x)))
         -- (LEGS) the waypoints' predicted speeds inside it the path's
         T.near(pM.cas, cM, 0.5, string.format("steep: M's predicted speed %.1f kt, the path's", pM.cas))
         T.near(pR.cas, at(rs, pR.x), 0.5, string.format("steep: R's %.1f kt", pR.cas))
@@ -1075,8 +1314,14 @@ do
     end
     T.check(r.pts[7].cas > 270, string.format("IRNMN2 with the hold: RUNNN still fast (%.1f kt; before 232.5)", r.pts[7].cas))
     T.near(r.pts[3].cas, 280, 0.5, string.format("IRNMN2 with the hold: MUPTT at its 280 kt (%.1f kt; before 233.4)", r.pts[3].cas))
+    -- (2026-12-17) within 1 kt: the hold's AT 15,000 bends the path behind
+    -- it (FMC-2), the line from JUUSE up to it at about the idle path's
+    -- angle, the deceleration to BAYST's 240 along it from before SYMON
+    -- (249.5 kt; 250 without the hold)
     for i = 10, #r.pts do
-        T.near(r.pts[i].cas, r0.pts[i - 1].cas, 0.5, string.format("IRNMN2: %s after the hold at its speed as without it (%.1f kt)", legs[i].name, r.pts[i].cas))
+        local lim = legs[i].spd
+        T.near(r.pts[i].cas, r0.pts[i - 1].cas, 1, string.format("IRNMN2: %s after the hold at its speed as without it (%.1f kt, %.1f)", legs[i].name, r.pts[i].cas, r0.pts[i - 1].cas))
+        T.check(not lim or r.pts[i].cas <= lim + 0.5, string.format("IRNMN2: %s at or below its %s kt", legs[i].name, tostring(lim)))
     end
     local nd = false
     for _, x in ipairs(r.decel) do if x0 and math.abs(x - x0) < 0.05 then nd = true end end

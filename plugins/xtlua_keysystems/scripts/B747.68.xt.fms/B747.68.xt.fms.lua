@@ -303,8 +303,19 @@ simDR_EFIS_map_mode                 = find_dataref("sim/cockpit2/EFIS/map_mode")
 
 simDR_groundspeed			= find_dataref("sim/flightmodel2/position/groundspeed")
 simDR_ias_pilot				= find_dataref("laminar/B747/gauges/indicators/airspeed_kts_pilot")
-simDR_wind_degrees			= find_dataref("sim/cockpit2/gauges/indicators/wind_heading_deg_mag")
-simDR_wind_speed			= find_dataref("sim/cockpit2/gauges/indicators/wind_speed_kts")
+-- (2026-12-18, notes/ATA-34-61-FMC.md §212) the FMC's measured wind, the
+-- IRUs' (ATA34_2 p.280: an IRU output; p.504: the ND's wind the selected
+-- FMC's, the IRU's without it): X-Plane's wind at the airplane (the air's
+-- motion in OpenGL coordinates, m/s, as the A/T's IRU acceleration's), an
+-- IRU without its errors (estimate). Before, X-Plane's indicated wind
+-- (sim/cockpit2/gauges/indicators/wind_*), which in X-Plane's turns reads
+-- a wind from the turn's inside without any: s526 (2026-12-17) 7 to 15 kt
+-- in its hold's banks of 17 to 30 degrees (X-Plane's ground track
+-- indicator 1.5 to 3.1 degrees behind the heading, its sideslip 0.2 to
+-- 0.4), in the predictions' winds and turns the hold's level at IRNMN
+-- 13,853 to 14,308 ft, 14,070 ft without it
+simDR_fms_wind_x			= find_dataref("sim/weather/aircraft/wind_now_x_msc")
+simDR_fms_wind_z			= find_dataref("sim/weather/aircraft/wind_now_z_msc")
 simDR_mach_pilot			= find_dataref("sim/cockpit2/gauges/indicators/mach_pilot")
 simDR_mach_copilot			= find_dataref("sim/cockpit2/gauges/indicators/mach_copilot")
 simDR_total_air_temp		= find_dataref("sim/cockpit2/temperature/outside_air_LE_temp_degc")
@@ -1321,9 +1332,14 @@ do
     return toDefaults
   end
 end
--- the measured wind's direction (true; X-Plane's indicated one magnetic)
+-- the measured wind (the IRUs': §212): the direction it blows from (true:
+-- X-Plane's heading frame, simDR_fms_true_psi's) and its speed (kt)
 function B747_fms_wind_true()
-  return (simDR_wind_degrees - ((simDR_fms_mag_psi - simDR_fms_true_psi + 180) % 360 - 180)) % 360
+  return math.deg(math.atan2(-simDR_fms_wind_x, simDR_fms_wind_z)) % 360
+end
+function B747_fms_wind_kt()
+  local x, z = simDR_fms_wind_x, simDR_fms_wind_z
+  return math.sqrt(x * x + z * z) * 1.94384
 end
 -- the headwind (kt) of the cruise for ECON (step 8e3): the predictions'
 -- winds (the last ones') at CRZ ALT here, the measured wind mixed with the
@@ -1334,7 +1350,7 @@ function B747_fms_crz_headwind()
   if crz == nil or crz <= 0 then return 0 end
   if predField then return predField.wind(0, crz, "crz") end
   if simDR_onGround == 1 or math.abs(simDR_pressureAlt1 - crz) >= 2000 then return 0 end
-  return simDR_wind_speed * math.cos(math.rad(simDR_wind_degrees - simDR_fms_mag_psi))
+  return B747_fms_wind_kt() * math.cos(math.rad(B747_fms_wind_true() - simDR_fms_true_psi))
 end
 -- the step climb (6-1/6-2 step 8b2; notes/ATA-34-61-FMC.md §46): ICAO's
 -- STEP TO goes by the direction of the cruise altitude entered before
@@ -1803,6 +1819,19 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- windows at every waypoint kept it). A discontinuity passed: across it,
   -- as the predictions' direct; a leg without an end point ends the list
   local behind, behindList = nil, nil
+  -- (FMC-08) the descent's speed constraints passed (B747_fms_des_spd's):
+  -- (2026-12-17) in the descent those on this walk back at their places
+  -- (spdList: B747.68.pred_model.lua's spd_behind_list), the lowest of the
+  -- others in force from the airplane back as before (spdBase: one passed
+  -- in the cruise before the T/D, its place not known here). Before, all
+  -- of them in force behind the airplane too: a deceleration ending at the
+  -- waypoint went from the path behind it at its sequencing, and VNAV's
+  -- path, rounded over PATH_BLEND_S about the airplane, rose at once
+  -- (s273 of 2026-12-17: 96 ft past MUPTT; IRNMN2 offline 94 ft, 69 past
+  -- SYMON, 46 past CLIFY)
+  local spdBase, spdCnt = nil, nil
+  if phase == "des" or phase == "crz" then spdBase, spdCnt = B747_fms_des_spd() end
+  local spdList, spdPlaced = nil, nil
   if phase == "des" then
     local lat, lon, dacc = start.lat, start.lon, 0
     for k = #r.passed, 1, -1 do
@@ -1822,6 +1851,19 @@ function B747_fms_pred_input(crz, rt, rtPts)
             if k == #r.passed then behind = behindList[1] end
           end
         end
+        local v = spdCnt and spdCnt[pl]
+        if v then
+          spdList = spdList or {}
+          spdList[#spdList + 1] = {x = -dacc, spd = v}
+          spdPlaced = spdPlaced or {}
+          spdPlaced[pl] = true
+        end
+      end
+    end
+    if spdPlaced then
+      spdBase = nil
+      for l, v in pairs(spdCnt) do
+        if not spdPlaced[l] and (not spdBase or v < spdBase) then spdBase = v end
       end
     end
     -- (2026-12-17) in a holding pattern flown, its own constraint at its
@@ -1901,7 +1943,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- with the measured wind (true) and temperature
   local fc = B747_fms_des_forecast and B747_fms_des_forecast()
   local field = B747_wind_model.field{legs = legs, route = r, course = R.course,
-    measured = {dir = B747_fms_wind_true(), kt = simDR_wind_speed, isa = isa, h = simDR_pressureAlt1, phase = phase},
+    measured = {dir = B747_fms_wind_true(), kt = B747_fms_wind_kt(), isa = isa, h = simDR_pressureAlt1, phase = phase},
     orig_elev = r.origin and r.origin.elev or 0, dest_elev = r.dest and r.dest.elev or 0, crz = crz,
     des = fc and fc.slots or nil}
   -- (FMC-08) the descent's speed constraint passed (B747_fms_des_spd), the
@@ -1912,7 +1954,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
     alt = math.max(0, simDR_pressureAlt1), cas = (simDR_onGround ~= 1 and simDR_ias_pilot > 100) and simDR_ias_pilot or nil,
     phase = phase, crz = crz, clb = clb, des = des, crzspd = crzspd, legs = legs, ed = ed, clb_last = clbLast,
     steps = steps, wind = {clb = 0, crz = 0, des = 0}, field = field, eo = eo, crz_des = crzDes, behind = behind, behind_list = behindList,
-    spd_behind = (phase == "des" or phase == "crz") and B747_fms_des_spd() or nil, clb_floor = floor, lead = lead}
+    spd_behind = spdBase, spd_behind_list = spdList, clb_floor = floor, lead = lead}
 end
 -- the ND's altitude profile points (6-1/6-2 step 8d3; notes/
 -- ATA-34-61-FMC.md §50; FCOM p.1149): the predictions' T/C, the next S/C
@@ -2536,13 +2578,27 @@ end
 -- only, on to the E/D: an estimate). Nil without one. (One local table:
 -- the main chunk is 2 locals short of LuaJIT's 200 at the company
 -- uplink's block, 2026-11-09)
-local desSpdS = {spd = nil, rwy = false, seen = setmetatable({}, {__mode = "k"})}
-function B747_fms_des_spd() return desSpdS.spd end
+-- (2026-12-17) cnt: the legs counted, each with its speed, for the
+-- predictions' places behind the airplane (B747_fms_pred_input's
+-- spd_behind_list)
+local desSpdS = {spd = nil, rwy = false, seen = setmetatable({}, {__mode = "k"}), cnt = setmetatable({}, {__mode = "k"})}
+-- (2026-12-17) brought up to date first: in each frame the predictions run
+-- before VNAV, which updated it, and LNAV's sequencing after both
+-- (after_physics), so the predictions a sequencing makes at once
+-- (B747_fmc_route_changed) read the speed in force before the waypoint's
+-- own. s273 of 2026-12-17: past SYMON's 250 kt VNAV's path 387 ft lower
+-- for the 10 s to the next predictions (MUPTT's 280 in force), past
+-- CLIFY's 210 kt 321 ft (BAYST's 240). The second value: the legs counted
+-- and their speeds
+function B747_fms_des_spd() desSpdS.update() return desSpdS.spd, desSpdS.cnt end
 function desSpdS.update()
   local S, st = desSpdS, B747_fmc_route
   local ph = vnavState.phase
   local inDes = st.active and simDR_onGround ~= 1 and (ph == "DES" or ph == "CRZ")
-  if not inDes then S.spd, S.rwy = nil, false end
+  if not inDes then
+    S.spd, S.rwy = nil, false
+    if next(S.cnt) then S.cnt = setmetatable({}, {__mode = "k"}) end
+  end
   local p = st.rte and st.rte.passed
   if not (p and #p > 0) or S.seen[p[#p]] then return end
   -- the legs passed since the last look, in the order passed
@@ -2554,8 +2610,9 @@ function desSpdS.update()
     if inDes and not S.rwy then
       if l.fix and l.fix.kind == "RWY" and l.proc ~= "SID" and not missed_leg(l) then
         S.rwy = true
-      elseif l.spd and l.proc ~= "SID" and not missed_leg(l) and (not S.spd or l.spd < S.spd) then
-        S.spd = l.spd
+      elseif l.spd and l.proc ~= "SID" and not missed_leg(l) then
+        S.cnt[l] = l.spd
+        if not S.spd or l.spd < S.spd then S.spd = l.spd end
       end
     end
   end
@@ -3268,6 +3325,7 @@ do
     local pts = predResult and predResult.pts
     if mpath then pts = mpts end
     local isa = B747_fms_isa_dev()
+    local windKt = B747_fms_wind_kt()
     if not mpath then gen = gen + 1 end
     for i = 2, #legs do
       local e1, e2 = byLeg[i - 1], byLeg[i]
@@ -3278,7 +3336,7 @@ do
           local m = p.machMode and p.mach or (p.cas and B747_perf_db.cas_to_mach(p.cas, p.h)) or p.mach
           if m then vt = B747_perf_db.tas(m, p.h, isa) end
         end
-        vt = math.max(vt or simDR_groundspeed * 1.94384, 150) + simDR_wind_speed
+        vt = math.max(vt or simDR_groundspeed * 1.94384, 150) + windKt
         local a2, b2 = e2.a or e1.b, e2.b or e1.b
         local key = string.format("%.5f %.5f %.1f %.1f %.5f %.5f %.5f %.5f %d", e1.b.lat, e1.b.lon, e1.crs or e1.hdg or -1,
           e2.crs or e2.hdg or -1, a2.lat, a2.lon, b2.lat, b2.lon, math.floor(vt / 10 + 0.5))
@@ -3418,7 +3476,7 @@ end
 -- B747_fmc_lnav_build), false for none
 function B747_fmc_turn_kt(i,pts)
   local air=lnavAir
-  local now=air and ((air.tas or air.gs)+(air.wind or 0)) or (simDR_groundspeed*1.94384+simDR_wind_speed)
+  local now=air and ((air.tas or air.gs)+(air.wind or 0)) or (simDR_groundspeed*1.94384+B747_fms_wind_kt())
   if i<=1 then return now end
   if pts==nil then pts=predResult and predResult.pts end
   local p=pts and pts[i]
@@ -3428,7 +3486,7 @@ function B747_fmc_turn_kt(i,pts)
     if m then vt=B747_perf_db.tas(m,p.h,B747_fms_isa_dev()) end
   end
   if not vt then return now end
-  return math.max(vt,150)+simDR_wind_speed
+  return math.max(vt,150)+B747_fms_wind_kt()
 end
 -- (step 6d3; notes/ATA-34-61-FMC.md §133) the speed of the turn into leg i
 -- flown over the point before it (the path model's turn_in): at the fix
@@ -4015,7 +4073,7 @@ function B747_fmc_lnav_update()
   end
   -- X-Plane's variation: west positive (magnetic = true + it)
   local air={lat=B747_fmc_lat(),lon=B747_fmc_lon(),trk=trk,hdg=simDR_fms_true_psi,
-    gs=gs,tas=simDR_lnav_tas*1.94384,wind=simDR_wind_speed,
+    gs=gs,tas=simDR_lnav_tas*1.94384,wind=B747_fms_wind_kt(),
     alt=simDR_pressureAlt1,var=-simDR_variation,ground=simDR_onGround==1,bank=simDR_lnav_bank,
     -- (2026-11-24, AFDS-6) the flaps' handle out of up: the fly-by turns'
     -- shorter roll lag (B747.68.lnav_model.lua's ROLL_LAG_FLAPS)
@@ -5830,7 +5888,7 @@ do
       d.spd = string.format("%d", math.floor(simDR_autopilot_airspeed_kts + 0.5))
     end
     d.temp_c = math.floor(simDR_air_temp + 0.5)
-    d.wind_dir, d.wind_kt = math.floor(B747_fms_wind_true() + 0.5) % 360, math.floor(simDR_wind_speed + 0.5)
+    d.wind_dir, d.wind_kt = math.floor(B747_fms_wind_true() + 0.5) % 360, math.floor(B747_fms_wind_kt() + 0.5)
     local fs = B747_fms_fuel()
     local calc = fs and fs.out and fs.out.calc
     local kg = calc and math.min(calc, simDR_fms_fuel_total) or simDR_fms_fuel_total
@@ -7178,15 +7236,15 @@ function nd_speed_wind_display()
 	
 	local groundspeed = simDR_groundspeed * meters_per_second_to_kts
 	-- the wind's direction in the heading reference (5-2 step 5d: FCOM
-	-- p.1142), true with TRU
-	local wind_dir = simDR_wind_degrees
-	if B747DR_fms_hdg_ref_true > 0.5 then
-		wind_dir = (wind_dir - ((simDR_fms_mag_psi - simDR_fms_true_psi + 180) % 360 - 180)) % 360
+	-- p.1142), true with TRU; (§212) the IRUs' (ATA34_2 p.504)
+	local wind_dir = B747_fms_wind_true()
+	if B747DR_fms_hdg_ref_true < 0.5 then
+		wind_dir = (wind_dir + ((simDR_fms_mag_psi - simDR_fms_true_psi + 180) % 360 - 180)) % 360
 	end
 	local wind_hdg = round(wind_dir)
 	local wind_hdg_deviation = 360 - wind_hdg + simDR_aircraft_hdg
 	local wind_bearing = 360 - wind_hdg_deviation
-	local wind_spd = tostring(round(simDR_wind_speed))
+	local wind_spd = tostring(round(B747_fms_wind_kt()))
 	local wind_line_tmp = string.format("%03.0f`/%s", wind_hdg, wind_spd)
 	
 	if simDR_ias_pilot < 100 then

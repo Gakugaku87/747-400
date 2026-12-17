@@ -130,6 +130,16 @@ local function con_alt(c, h)
     return nil
 end
 
+-- (2026-12-17, FMC-2) a constraint's bounds (ft): an AT's both, a window's,
+-- an AT OR ABOVE's lower, an AT OR BELOW's upper
+local function con_bounds(c)
+    if c.kind == "AT" then return c.a, c.a end
+    if c.kind == "W" then return c.b, c.a end
+    if c.kind == "A" then return c.a, math.huge end
+    if c.kind == "B" then return -math.huge, c.a end
+    return -math.huge, math.huge
+end
+
 -- (6-1/6-2 step 9h4b) the drag (N) at a weight (kg), altitude (ft) and
 -- Mach, and the operating engines: with s.eo (the engines inoperative)
 -- the engine-out drag (the windmilling and trim drag) and 4 - s.eo of
@@ -201,9 +211,6 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
         return nil
     end
     local steps = 0
-    -- (2026-12-17) going back over the deceleration to a hold's command
-    -- speed (below)
-    local hdec = false
     while h < CEIL and steps < 20000 do
         steps = steps + 1
         -- (2026-12-17) at a hold's fix (sp's hold entries: the descent's
@@ -215,7 +222,7 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
         -- step after the fix, its time and fuel at the schedule's: estimate)
         for _, c in ipairs(sp or {}) do
             if c.hold and math.abs(c.x - x) < 1e-6 and cas > c.spd + 0.5 then
-                cas, hdec = c.spd, true
+                cas = c.spd
                 if #xs > 1 and math.abs(xs[#xs] - x) < 1e-6 then ss[#ss] = cas end
                 -- a deceleration of its own before the fix, its target the
                 -- hold's (VNAV's decelCas), not one going on past the fix
@@ -224,22 +231,50 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
         end
         -- the next anchor going back: a constraint the idle path would miss
         while ci >= 1 and cons[ci].x >= x do ci = ci - 1 end
+        -- (2026-12-17, FMC-2) every constraint behind kept: the slope of the
+        -- line back from here (ft/NM, rising going back) narrowed by each
+        -- one's bounds, the nearest first; where one falls outside the band
+        -- the line bends at the one that set the side it falls past, at
+        -- that bound; else the idle path when its 300 ft/NM is in the band,
+        -- or a line to the bound it would leave (FCOM p.1258: the path keeps
+        -- the constraints, point to point from the first one). A line to the
+        -- bound where the band's top is here: level back to it (2026-11-09:
+        -- KLAX's DAHJR AT 6,000 crossed at 6,963 ft on the idle path back
+        -- from GADDO AT 6,000; not for an AT OR ABOVE). A constraint under
+        -- the path already is not kept (as before). Before, the nearest one
+        -- alone (con_alt at 300 ft/NM): with an AT OR ABOVE kept by the
+        -- idle path, the next AT or AT OR BELOW was passed too high (the
+        -- 2026-11-11 review's AT 11,000 at 16,590 ft, the T/D 17 NM late;
+        -- random STARs offline: 337 of 1,576 constraints past the T/D missed
+        -- by over 5 ft on 281). Estimate (the sources give no construction)
         local anchor, level = nil, nil
-        if ci >= 1 then
-            -- where the idle path from here reaches the constraint's x: a
-            -- straight line to the constraint when it must keep to it;
-            -- (2026-11-09) one that keeps it at this altitude (an AT, an AT
-            -- OR BELOW, a window's top here: not an AT OR ABOVE) level back
-            -- to it. Before, no anchor at the same altitude: KLAX's DAHJR
-            -- AT 6,000 crossed at 6,963 ft on the idle path back from
-            -- GADDO AT 6,000 (offline; FCOM p.1258: the path keeps the
-            -- constraints)
-            local c = cons[ci]
-            local a = con_alt(c.c, h + (x - c.x) * 300)
-            if a and a > h + 1 then
-                anchor = {x = c.x, h = a}
-            elseif a and a > h - 1 and c.c.kind ~= "A" and x - c.x > 1e-6 then
-                level = {x = c.x}
+        local slo, shi, jlo, jhi = 0, math.huge, nil, nil
+        local bj, bh = nil, nil
+        for j = ci, 1, -1 do
+            local c = cons[j]
+            local d = x - c.x
+            if d > 1e-6 then
+                local lo, hi = con_bounds(c.c)
+                local l, u = (lo - h) / d, (hi - h) / d
+                if u < slo then
+                    if jlo then bj = jlo; bh = (con_bounds(cons[jlo].c)); break end
+                elseif l > shi then
+                    bj = jhi; local _, b = con_bounds(cons[jhi].c); bh = b; break
+                else
+                    if l > slo then slo, jlo = l, j end
+                    if u < shi then shi, jhi = u, j end
+                end
+            end
+        end
+        if not bj then
+            if 300 > shi then bj = jhi; local _, b = con_bounds(cons[jhi].c); bh = b
+            elseif 300 < slo then bj = jlo; bh = (con_bounds(cons[jlo].c)) end
+        end
+        if bj then
+            if bh > h + 1 then
+                anchor = {x = cons[bj].x, h = bh}
+            elseif bh > h - 1 and cons[bj].c.kind ~= "A" then
+                level = {x = cons[bj].x}
             end
         end
         local tgt, m, machMode = des_tgt(h, x)
@@ -301,20 +336,70 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
             local v0 = P.tas(mm, h, isa) * KT          -- m/s
             local vs = M.DECEL_VS
             local xl = nil
-            -- (2026-12-17) the deceleration to a hold's command speed: a
-            -- deceleration segment (FMSPG p.224-225) at DECEL_VS (FCOM
-            -- p.1264), a window on the way kept within its bounds at its
-            -- waypoint, not along the idle line through it (con_alt's 300
-            -- ft/NM): at about the idle path's angle at the hold's speed,
-            -- that line kept the speed (on IRNMN2, 231 kt from 60 NM before
-            -- IRNMN's AT 15,000: s527 of 12-17). Estimate; the other
-            -- decelerations as before
+            -- (2026-12-17) a deceleration segment at DECEL_VS (FCOM p.1264
+            -- (11.31.30): before the speed restriction altitude VNAV PTH,
+            -- the descent rate about 500 fpm; FMSPG p.201 (3.5-17), figure
+            -- 3.5-9: the DECEL SEGMENT before 10,000 ft and the E/D's 170
+            -- kt, shallower than the path around it; FMSPG p.224-225 (4-13,
+            -- 4-14): before a hold) where the constraints allow it: every
+            -- upper bound kept at DECEL_VS (the next waypoint's: a line to
+            -- it where DECEL_VS would pass over it, level at it here; (FMC-2)
+            -- every farther one's: the path only rises going back, past one
+            -- it is lost), every lower bound within the idle's 300 ft/NM of
+            -- the lines after this step (a deceleration is a few NM; else
+            -- the line the constraints give, else one to it); an AT's line
+            -- as before (point to point: FCOM p.1258). Before, along the
+            -- idle line's anchor (con_alt at 300 ft/NM): through windows and
+            -- AT OR BELOWs at about the idle path's angle the airplane
+            -- slowed little and the deceleration ran far back (IRNMN2:
+            -- SYMON's 250 kt from before CROWY, 61 NM, MUPTT passed at 262
+            -- kt for its 280; a hold's 231 kt at IRNMN from 60 NM before
+            -- it, s527 of 12-17), with the idle line over an AT OR ABOVE at
+            -- DECEL_VS under it (random STARs offline). Estimate (the
+            -- sources give the rate, not the constraints)
             local wl = nil
-            if hdec and anchor and not level and ci >= 1 and cons[ci].c.kind == "W" then
-                local c = cons[ci]
-                local hd = h + vs * ((x - c.x) * NM / gs) / 60
-                local w = con_alt(c.c, hd)
-                if math.abs(w - hd) <= 1 then anchor, wl = nil, c.x else anchor = {x = c.x, h = w} end
+            if not level and ci >= 1 then
+                local xn = cons[ci].x
+                local d = x - xn
+                local ddn = math.min(gs * dt / NM, d)
+                local h1 = h + vs * (ddn * NM / gs) / 60
+                local loN, hiN, atN, cap = -math.huge, math.huge, false, math.huge
+                local need, needJ = nil, nil
+                for j = ci, 1, -1 do
+                    local c = cons[j]
+                    local lo, hi = con_bounds(c.c)
+                    if math.abs(c.x - xn) < 1e-6 then
+                        if lo > loN then loN = lo end
+                        if hi < hiN then hiN = hi end
+                        if c.c.kind == "AT" then atN = true end
+                    elseif hi >= h - 1 and hi < cap then
+                        cap = hi
+                    end
+                    local dj = x - c.x
+                    if lo > -math.huge and h1 + 300 * math.max(dj - ddn, 0) < lo - 1 then
+                        local sl = (lo - h) / math.max(dj, 1e-6)
+                        if not need or sl > need then need, needJ = sl, j end
+                    end
+                end
+                if hiN > cap then hiN = cap end
+                if atN then
+                    -- the AT's line (the anchor's) as before
+                elseif needJ then
+                    -- a lower bound past the idle's reach after this step:
+                    -- the constraints' line, else one to it
+                    if not anchor then anchor = {x = cons[needJ].x, h = (con_bounds(cons[needJ].c))} end
+                else
+                    local hd = h + vs * (d * NM / gs) / 60
+                    if hd > hiN + 1 and hiN > h + 1 then
+                        anchor = {x = xn, h = hiN}
+                    elseif hd > hiN + 1 and hiN > h - 1 then
+                        anchor, level = nil, {x = xn}
+                    else
+                        -- kept (or an AT OR BELOW under the path: not
+                        -- kept, as before)
+                        anchor, wl = nil, xn
+                    end
+                end
             end
             if level then
                 vs, xl = 0, level.x
@@ -333,6 +418,17 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
                 dx = x - xl
             end
             local dv = ae * dt / KT                    -- kt TAS
+            -- (2026-12-17) the last step ends where the CAS reaches the
+            -- target, a part of the step. Before, the whole 5 s step: more
+            -- deceleration planned than the drag gives (250 to 240 kt in
+            -- four steps, the last one's 0.6 kt where the drag gives 3.1:
+            -- forward the drag's 237.3 kt at its end)
+            local h2 = h + vs * dt / 60
+            local c2 = P.mach_to_cas((P.tas(mm, h, isa) + dv) / P.tas(1, h2, isa), h2)
+            if c2 > tgt and c2 > cas + 1e-6 then
+                local f = (tgt - cas) / (c2 - cas)
+                if f > 0 and f < 1 then dt, dx, dv = dt * f, dx * f, dv * f end
+            end
             local tas = P.tas(mm, h, isa) + dv
             x = x - dx
             h = h + vs * dt / 60
@@ -353,7 +449,7 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
             -- than the CAS after it: where the line is too steep for the CAS
             -- to fall at idle, the CAS kept on it (as before; an estimate)
             cas = math.min(tgt, math.max(cas, P.mach_to_cas(tas / P.tas(1, h, isa), h)))
-            if cas >= tgt - 0.5 then decel[#decel + 1] = {x = x, h = h}; hdec = false end
+            if cas >= tgt - 0.5 then decel[#decel + 1] = {x = x, h = h} end
             kind = "decel"
         elseif level then
             -- (2026-11-09) level back to the constraint at this altitude:
@@ -413,7 +509,6 @@ local function descent_path(s, kg, cons, xed, hed, gps, sp)
                 ci = ci - 1
             end
         end
-        if kind ~= "decel" then hdec = false end
         push()
     end
     return {x = xs, h = hs, t = ts, f = fs, k = ks, c = cs, s = ss, decel = decel}
@@ -604,10 +699,25 @@ function M.predict(s)
     end
     -- (FMC-08) the descent's waypoint speed constraints (spd_in_force):
     -- the one passed in the descent (s.spd_behind, the glue's), those after
-    -- the climb's legs and the T/C (or now) to the E/D (its own too)
+    -- the climb's legs and the T/C (or now) to the E/D (its own too).
+    -- (2026-12-17) Those passed in the descent at their places behind the
+    -- airplane (s.spd_behind_list, the glue's: x <= 0), in force from there
+    -- on as before their sequencing: the path behind the airplane, a
+    -- deceleration ending at one, as the cruise made it. VNAV flies the
+    -- path rounded over PATH_BLEND_S about the airplane (B747.68.vnav_
+    -- model.lua's path_blend); with them in force behind the airplane too
+    -- (the base, as before) that deceleration's corner went at the
+    -- sequencing, the rounded path 94 ft higher at once past MUPTT, 69 ft
+    -- past SYMON, 46 ft past CLIFY (IRNMN2 offline; s273 of 2026-12-17:
+    -- 96 ft at MUPTT)
     local function des_spds(xfrom)
         local sp = {base = s.spd_behind}
         if not xed then return sp end
+        if s.spd_behind_list then
+            for _, e in ipairs(s.spd_behind_list) do
+                if e.spd and e.x and e.x <= 0 then sp[#sp + 1] = {x = e.x, spd = e.spd} end
+            end
+        end
         for i, l in ipairs(legs) do
             if l.spd and i > clbLast and lx[i] > xfrom and lx[i] <= xed + 0.01 then sp[#sp + 1] = {x = lx[i], spd = l.spd} end
             -- (2026-12-17) a hold's command speed at its fix (the glue's

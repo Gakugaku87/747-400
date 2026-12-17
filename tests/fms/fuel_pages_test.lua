@@ -66,8 +66,13 @@ for i = 0, 3 do rt:set(TOT, i, 2500) end
 rt:set(TOT, 4, 10000)
 rt:set("sim/flightmodel/weight/m_fuel_total", 140000)
 -- the wind from 080 at 57 kt, heading 340: a tailwind 10, from the right 56
-rt:set("sim/cockpit2/gauges/indicators/wind_heading_deg_mag", 80)
-rt:set("sim/cockpit2/gauges/indicators/wind_speed_kts", 57)
+-- ((2026-12-18, §212) the IRUs': X-Plane's wind at the airplane, the air's
+-- motion in OpenGL coordinates; X-Plane's indicated wind, 15 kt from 200
+-- here, not read)
+rt:set("sim/weather/aircraft/wind_now_x_msc", 57 * math.sin(math.rad(260)) / 1.94384)
+rt:set("sim/weather/aircraft/wind_now_z_msc", -57 * math.cos(math.rad(260)) / 1.94384)
+rt:set("sim/cockpit2/gauges/indicators/wind_heading_deg_mag", 200)
+rt:set("sim/cockpit2/gauges/indicators/wind_speed_kts", 15)
 rt:set("sim/flightmodel/position/psi", 340)
 rt:set("sim/flightmodel/position/mag_psi", 340)
 rt:set("sim/cockpit2/temperature/outside_air_temp_degc", -25)

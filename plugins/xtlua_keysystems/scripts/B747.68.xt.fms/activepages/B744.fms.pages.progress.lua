@@ -180,9 +180,10 @@ function prog2(mult)
   for i = 1, 13 do L[i], S[i] = string.rep(" ", 24), string.rep(" ", 24) end
   L[1] = progress_title()
   S[1] = string.format("                    2/%d ", prog_pages())
-  -- the wind, relative to the heading; its direction true
-  local spd = simDR_wind_speed
-  local wTrue = (simDR_wind_degrees - ((simDR_fms_mag_psi - simDR_fms_true_psi + 180) % 360 - 180)) % 360
+  -- the wind, relative to the heading; its direction true; (2026-12-18,
+  -- §212) the IRUs' (B747_fms_wind_kt's)
+  local spd = B747_fms_wind_kt()
+  local wTrue = B747_fms_wind_true()
   local rel = math.rad(wTrue - simDR_fms_true_psi)
   local head, cross = spd * math.cos(rel), spd * math.sin(rel)
   S[2] = (head < 0 and " T/WIND" or " H/WIND") .. "   WIND    X/WIND"

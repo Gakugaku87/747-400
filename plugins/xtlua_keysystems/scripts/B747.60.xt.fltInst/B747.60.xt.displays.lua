@@ -339,7 +339,13 @@ simDR_dsp_hdg_pilot             = find_dataref("sim/cockpit2/gauges/indicators/h
 simDR_dsp_hdg_copilot           = find_dataref("sim/cockpit2/gauges/indicators/heading_AHARS_deg_mag_copilot")
 simDR_dsp_trk_pilot             = find_dataref("sim/cockpit2/gauges/indicators/ground_track_mag_pilot")
 simDR_dsp_trk_copilot           = find_dataref("sim/cockpit2/gauges/indicators/ground_track_mag_copilot")
-simDR_dsp_wind_from             = find_dataref("sim/cockpit2/gauges/indicators/wind_heading_deg_mag")
+-- (2026-12-18, notes/ATA-34-61-FMC.md §212) the wind arrow's: the IRUs'
+-- wind (ATA34_2 p.504: the ND's wind the selected FMC's, the IRU's without
+-- it; p.280), X-Plane's wind at the airplane (the air's motion in OpenGL
+-- coordinates, m/s), as the FMS's; before, X-Plane's indicated wind, which
+-- reads a wind from a turn's inside in its turns without any
+simDR_dsp_wind_x                = find_dataref("sim/weather/aircraft/wind_now_x_msc")
+simDR_dsp_wind_z                = find_dataref("sim/weather/aircraft/wind_now_z_msc")
 simDR_dsp_map_mode              = find_dataref("sim/cockpit2/EFIS/map_mode")
 simDR_dsp_map_mode_copilot      = find_dataref("sim/cockpit2/EFIS/map_mode_copilot")
 simDR_dsp_map_range             = find_dataref("sim/cockpit2/EFIS/map_range")
@@ -760,7 +766,10 @@ local function nd_sources(c, f, nav_valid)
     local ff = knob(B747DR_flt_inst_nav_src_fo_dial_pos, NAV_FO)
     inp.side[NM.CAPT].fmc_ok = fc == 0 or B747DR_dsp_fmc_ok[fc - 1] > 0.5
     inp.side[NM.FO].fmc_ok = ff == 0 or B747DR_dsp_fmc_ok[ff - 1] > 0.5
-    inp.wind_from = HR.heading(simDR_dsp_wind_from, hr_mag_diff, hr_ref)
+    -- (§212) the IRUs' wind: the direction it blows from, true (X-Plane's
+    -- heading frame, simDR_dsp_true_psi's), magnetic into the reference
+    local windTrue = math.deg(math.atan2(-simDR_dsp_wind_x, simDR_dsp_wind_z)) % 360
+    inp.wind_from = HR.heading(windTrue + hr_mag_diff, hr_mag_diff, hr_ref)
     inp.hdg_sel = B747DR_dsp_hdg_sel
     inp.roll_mode = B747DR_dsp_fma_roll
     -- the trend vector (step 5e): the ground speed and each side's bank
