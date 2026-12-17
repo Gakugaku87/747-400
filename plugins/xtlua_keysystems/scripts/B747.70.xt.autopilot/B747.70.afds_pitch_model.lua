@@ -13,7 +13,8 @@
 --    capture's 0.05 g, ATA22 p.286), the altitude taken ANTICIPATE_S
 --    ahead; closing on it,
 --    never more than when the law started until the level-off asks for
---    less. The capture starts (`capture`, the AFDS model's input: before,
+--    less; on the level-off its change of vertical speed fed forward (as
+--    FLARE's: 2026-12-18). The capture starts (`capture`, the AFDS model's input: before,
 --    the old window) when the airplane, closing on the MCP altitude, is no
 --    farther than that level-off and CAPTURE_LAG_S of its vertical speed.
 --  - FLCH SPD, the old VNAV's speed (step 3b; ATA22 p.344): the speed
@@ -206,6 +207,16 @@ M.PITCH_MAX = 20
 M.LEAD_S = 3.5
 M.ACCEL_S = 1
 M.ANTICIPATE_S = 8
+-- (2026-12-18) X-Plane's altimeters, the ADCs' altitude here
+-- (B747.34.xt.airdata.lua), lag the airplane ADC_LAG_S (X-Plane's static
+-- systems: in s313's record of 2026-12-04 over the sea the altimeter less
+-- the radio altitude +11 ft level, -70 ft at 80 to 90 ft/s), while the
+-- law's V/S is the IRU's inertial (no lag): the capture took the altitude
+-- 82 ft low at 4,900 fpm. The glue's FCC altitude (B747_afds_alt) takes it
+-- out with the inertial V/S: 補正 of X-Plane's lag (ATA22 p.212: the IRUs
+-- give the FCCs an inertial altitude; the real ADC's lag is not in the
+-- sources: estimate it small)
+M.ADC_LAG_S = 1.0
 -- the speed laws (step 3b, estimates): the speed error closed over
 -- SPD_TAU_S, at most SPD_ACCEL kt a second; FLCH's and VNAV's normal
 -- acceleration within SPD_G; the speed protection's margin (FCOM p.675:
@@ -764,6 +775,23 @@ function M.update(s, inp, dt)
             want = M.alt_vs(target, inp.alt + inp.vs / 60 * M.ANTICIPATE_S)
             if s.cap_vs then
                 if math.abs(want) < s.cap_vs then s.cap_vs = nil else want = want > 0 and s.cap_vs or -s.cap_vs end
+            end
+            -- (2026-12-18) on the level-off (want CAPTURE_G's parabola, not
+            -- K_ALT's line) its change of vertical speed fed forward, as
+            -- FLARE's: CAPTURE_G times the closing vertical speed over the
+            -- parabola's, at most twice (estimate). Before, the command
+            -- followed the parabola on K_PATH's error alone, behind it
+            -- by about 1 degree of path at 4,900 fpm: with XTLua's ticks
+            -- (0.02 s of the law's time each 21.1 ms: 94.6 %) and the speed
+            -- coming back in the level-off (the angle of attack down) the
+            -- airplane went past the altitude (s313 68 to 129 ft in X-Plane)
+            if not s.cap_vs then
+                local d = math.abs(target - (inp.alt + inp.vs / 60 * M.ANTICIPATE_S))
+                if M.K_ALT * d * 60 > M.level_off_vs(d) then
+                    local close = (want > 0 and inp.vs or -inp.vs) / 60
+                    local w = math.max(math.abs(want) / 60, 1)
+                    ff = -(want > 0 and 1 or -1) * math.deg(cap_ft() * FT / v) * clamp(close / w, 0, 2)
+                end
             end
         elseif law == "FLARE" then
             -- the sink rate where FLARE began, held until a steady
