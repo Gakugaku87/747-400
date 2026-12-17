@@ -218,11 +218,13 @@ T.near(d4, toA + (d0 - 20 - geo - lD.turn), 0.3, string.format("after the blend 
 local LM = fms.ns.B747_lnav_model
 local transition, made = LM.transition, 0
 LM.transition = function(...) made = made + 1 return transition(...) end
-local WIND = "sim/cockpit2/gauges/indicators/wind_speed_kts"
-for k = 1, 2 do rt:set(WIND, (k - 1) * 10) fms.ns.B747_fms_pred_input(10000) end
+-- ((2026-12-18, §212) the IRUs' wind, X-Plane's at the airplane: from the
+-- west, m/s)
+local WIND = "sim/weather/aircraft/wind_now_x_msc"
+for k = 1, 2 do rt:set(WIND, (k - 1) * 10 / 1.94384) fms.ns.B747_fms_pred_input(10000) end
 local warm = made
 made = 0
-for k = 1, 4 do rt:set(WIND, (k % 2) * 10) fms.ns.B747_fms_pred_input(10000) end
+for k = 1, 4 do rt:set(WIND, (k % 2) * 10 / 1.94384) fms.ns.B747_fms_pred_input(10000) end
 T.check(warm > 0 and made == 0, string.format("the wind 0 and 10 kt in turn: no turn made again (%d made; %d in the first two)", made, warm))
 LM.transition = transition
 rt:set(WIND, 0)

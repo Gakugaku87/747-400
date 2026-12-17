@@ -442,7 +442,17 @@ rt:set(NDP .. "mode/capt/sel_dial_pos", 2)                         -- MAP
 rt:set(NDP .. "mode/fo/sel_dial_pos", 1)                           -- VOR
 rt:set("sim/cockpit2/EFIS/map_mode_copilot", 2)                   -- the stock's VOR (X-Plane's MAP)
 rt:set("laminar/B747/gauges/indicators/airspeed_kts_pilot", 250)
-rt:set("sim/cockpit2/gauges/indicators/wind_heading_deg_mag", 350)
+-- (2026-12-18, §212) the IRUs' wind (the FMC's: ATA34_2 p.504): X-Plane's
+-- wind at the airplane (the air's motion in OpenGL coordinates, m/s), 20 kt
+-- from 350 magnetic (true by X-Plane's mag_psi and psi here); X-Plane's
+-- indicated wind (from 200) not read
+do
+    local diff = (rt:get("sim/flightmodel/position/mag_psi") - rt:get("sim/flightmodel/position/psi") + 180) % 360 - 180
+    local to = math.rad(350 - diff + 180)
+    rt:set("sim/weather/aircraft/wind_now_x_msc", 20 * math.sin(to) / 1.94384)
+    rt:set("sim/weather/aircraft/wind_now_z_msc", -20 * math.cos(to) / 1.94384)
+end
+rt:set("sim/cockpit2/gauges/indicators/wind_heading_deg_mag", 200)
 frames(0.1)
 T.equal(rt:get("sim/cockpit2/EFIS/map_mode"), 2, "the Captain's MAP: X-Plane's map mode 2 (track up)")
 T.equal(rt:get("sim/cockpit2/EFIS/map_mode_copilot"), 0, "the F/O's VOR: X-Plane's heading-up mode 0")

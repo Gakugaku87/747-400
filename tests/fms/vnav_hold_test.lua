@@ -389,4 +389,58 @@ do
         "(§210) in it its command speed at the altitude")
 end
 
+-- 4. (2026-12-18, §212) ALPHA without a constraint, the hold without a TGT
+-- ALT: its level the path's at ALPHA, which moves with the wind (s526's
+-- IRNMN in its window: about 30 ft a knot since section 211; here the
+-- STAR's window at ALPHA holds the path at its 11,000). X-Plane's indicated wind in X-Plane's turns (s526, 2026-12-17:
+-- from the turn's inside, 7.4 kt at 17 degrees of bank, 14.5 at 30) stays
+-- out of the predictions: the FMC's measured wind is the IRUs' (X-Plane's
+-- wind at the airplane, calm here). Before, the predictions took it in
+-- their winds and their turns' speeds: s526's hold level at IRNMN 13,853
+-- to 14,308 ft in two loops, VNAV PTH down to its lowest (FMSPG p.227: no
+-- climb)
+do
+    local f = flight({akind = ""}, nil)
+    local st, R, a, rt, P = f.st, f.R, f.a, f.rt, f.P
+    local GW = "sim/cockpit2/gauges/indicators/"
+    local kMax = 0
+    -- X-Plane's indicated wind: from the turn's inside, 0.48 kt a degree of
+    -- bank (s526's); the magnetic heading the true one here
+    local function gauge()
+        local kt = 0.48 * math.abs(a.bank)
+        kMax = math.max(kMax, kt)
+        rt:set("sim/flightmodel/position/mag_psi", a.hdg)
+        rt:set(GW .. "wind_heading_deg_mag", (a.hdg + (a.bank >= 0 and 90 or -90)) % 360)
+        rt:set(GW .. "wind_speed_kts", kt)
+    end
+    T.check(R.is_hold(st.rte.legs[2]), "HOLD AT ALPHA")
+    T.check(not st.rte.legs[1].alt, "ALPHA without a constraint")
+    f.fly(900, function()
+        gauge()
+        local h = f.hold()
+        return h and h.phase ~= "to"
+    end)
+    T.check(f.hold() ~= nil and R.is_hold(st.rte.legs[1]), "the hold entered over ALPHA")
+    f.fly(60, function() gauge() end)
+    local lo, hi, alo, ahi, plo, phi = 1e9, -1e9, 1e9, -1e9, 1e9, -1e9
+    f.fly(800, function()
+        gauge()
+        local v = rt:get("laminar/B747/fms/vnav/alt")
+        lo, hi = math.min(lo, v), math.max(hi, v)
+        alo, ahi = math.min(alo, a.alt), math.max(ahi, a.alt)
+        local p = a.alt - f.dev()
+        plo, phi = math.min(plo, p), math.max(phi, p)
+    end)
+    local h = f.hold()
+    T.check(h and h.loops >= 2, "two loops flown: " .. (h and h.loops or -1))
+    T.check(kMax > 8, string.format("X-Plane's indicated wind up to %.1f kt in the turns", kMax))
+    T.check(lo > 3000 and hi < 16000, string.format("the FMC altitude the path's at ALPHA: %s to %s", ft(lo), ft(hi)))
+    T.check(hi - lo < 1, string.format("the FMC altitude the same all round: %s to %s (s526 before: 13,853 to 14,308)", ft(lo), ft(hi)))
+    T.check(phi - plo < 1, string.format("VNAV's path the same all round: %s to %s", ft(plo), ft(phi)))
+    T.check(ahi - alo < 40, string.format("the airplane level: %s to %s", ft(alo), ft(ahi)))
+    local s = P.B747_fms_pred_input_last()
+    local u, v = s.field.vec(0, a.alt, "des")
+    T.check(math.abs(u) < 1e-6 and math.abs(v) < 1e-6, string.format("the predictions' wind at the airplane the IRUs' calm (%.2f, %.2f)", u, v))
+end
+
 T.done()

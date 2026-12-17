@@ -272,6 +272,24 @@ Wm.delete_alt(st.rte, 10000)
 fms.ns.B747_fms_preds_now()
 frames(1)
 
+-- (2026-12-18, §212) the measured wind the IRUs' (ATA34_2 p.280, p.504):
+-- X-Plane's wind at the airplane (the air's motion in OpenGL coordinates,
+-- m/s), not X-Plane's indicated wind (s526: up to 15 kt from a turn's
+-- inside without any); at the airplane's altitude all measured (FMSPG
+-- p.233)
+rt:set("sim/weather/aircraft/wind_now_x_msc", 20 / 1.94384)      -- 20 kt from 270
+rt:set("sim/weather/aircraft/wind_now_z_msc", 0)
+rt:set("sim/cockpit2/gauges/indicators/wind_heading_deg_mag", 90)
+rt:set("sim/cockpit2/gauges/indicators/wind_speed_kts", 40)
+T.near(fms.ns.B747_fms_wind_true(), 270, 1e-6, "(§212) the measured wind from 270 (X-Plane's at the airplane)")
+T.near(fms.ns.B747_fms_wind_kt(), 20, 1e-6, "at 20 kt (the indicated 40 from 090 not read)")
+local s3 = fms.ns.B747_fms_pred_input(10000)
+local wu, wv = s3.field.vec(0, rt:get("sim/cockpit2/gauges/indicators/altitude_ft_pilot"), "clb")
+T.check(math.abs(wu - 20) < 1e-6 and math.abs(wv) < 1e-6,
+    string.format("the predictions' winds at the airplane the IRUs': the air 20 kt east (%.2f, %.2f)", wu, wv))
+rt:set("sim/weather/aircraft/wind_now_x_msc", 0)
+rt:set("sim/cockpit2/gauges/indicators/wind_speed_kts", 0)
+
 
 -- PROGRESS page 1 from the predictions (step 8d; FCOM p.1371-1373): TO
 -- the first leg with a point, NEXT the one after, DEST; TO T/C on the

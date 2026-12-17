@@ -1,6 +1,6 @@
 {
   "name": "s61_nd_orientation",
-  "description": "ND の向き・方位・航跡・旗（5-2 段 5a、パネルの変更。2026-10-27 の利用者の決定で、P&W は 109、GE は 570：どちらも MAP は航跡が上）の X-Plane での確認、空中。銚子沖の海上 10,000 ft・指示 250 kt（真 290 kt）で開始（機体を読み直す。前の 200 kt（真）は指示 約 170 kt で、270 t のクリーンでは失速の手前になり、A/P の ALT HOLD で失速したことがある）。西風 50 kt を入れて、方位 007 のまま航跡を右へずらす（偏流）。機長の ND（P&W：109）：MAP（航跡が上、TRK の枠、▽ は方位 007 の位置で目盛の縁に触れる、予測線は真上）、VOR（方位が上、HDG）、APP、PLN（北が上、109 は距離の円と北の矢印で枠と方位の印なし：2026-11-05 の a21be9ef から、FCOM p.1027–1028・p.1142。選択方位なし）、MAP CTR（航跡が上、TRK）、VOR CTR。副操縦士の ND の VOR（副操縦士の方位で上）。GE（570）も同じ。X-Plane の地図の層の向き（map_mode：方位が上は 0、MAP 2、PLN 4）。最後に IRU L・C・R を ATT にして、MAP の MAP・VTK・TRK の旗、VOR の HDG の旗。ND を撮る（撮る間は操縦輪を隠す）。",
+  "description": "ND の向き・方位・航跡・旗（5-2 段 5a、パネルの変更。2026-10-27 の利用者の決定で、P&W は 109、GE は 570：どちらも MAP は航跡が上）の X-Plane での確認、空中。銚子沖の海上 10,000 ft・指示 250 kt（真 290 kt）で開始（機体を読み直す。前の 200 kt（真）は指示 約 170 kt で、270 t のクリーンでは失速の手前になり、A/P の ALT HOLD で失速したことがある）。西風 50 kt を入れて、方位 007 のまま航跡を右へずらす（偏流）。機長の ND（P&W：109）：MAP（航跡が上、TRK の枠、▽ は方位 007 の位置で目盛の縁に触れる、予測線は真上）、VOR（方位が上、HDG）、APP、PLN（北が上、109 は距離の円と北の矢印で枠と方位の印なし：2026-11-05 の a21be9ef から、FCOM p.1027–1028・p.1142。選択方位なし）、MAP CTR（航跡が上、TRK）、VOR CTR。副操縦士の ND の VOR（副操縦士の方位で上）。GE（570）も同じ。X-Plane の地図の層の向き（map_mode：方位が上は 0、MAP 2、PLN 4）。最後に IRU L・C・R を ATT にして、MAP の MAP・VTK・TRK の旗、VOR の HDG の旗。ND を撮る（撮る間は操縦輪を隠す）。(2026-12-18 §212) MAP で、ND の風（FMC の測った風＝IRU の風：X-Plane の機体位置の風、ATA34_2 p.280・p.504）の行が 270（真方位）50 kt の磁方位（27x〜28x`/49〜51）、矢印が風の行く先（航跡が上で右へ 55〜105°）。",
   "reload": true,
   "flight": {
     "lle_air_start": { "latitude": 35.40, "longitude": 141.30, "elevation_in_meters": 3048.0, "heading_true": 0, "speed_in_meters_per_second": 149.0 },
@@ -46,6 +46,8 @@
     { "do": "sleep", "seconds": 10 },
     { "do": "snapshot", "note": "MAP", "drefs": [ "sim/cockpit2/gauges/indicators/heading_AHARS_deg_mag_pilot", "sim/cockpit2/gauges/indicators/ground_track_mag_pilot", "laminar/B747/nd/up/capt", "laminar/B747/nd/up/fo", "sim/cockpit2/EFIS/map_mode", "sim/cockpit2/EFIS/map_mode_copilot", "laminar/B747/nd/capt/hdg_ptr", "laminar/B747/nd/capt/box", "laminar/B747/nd/capt/tv_rot[0]", "laminar/B747/nd/capt/wind_deg", "sim/cockpit2/gauges/indicators/wind_heading_deg_mag" ] },
     { "do": "check", "note": "MAP：航跡が上（方位 007 から右）", "dref": "laminar/B747/nd/up/capt", "op": "between", "value": [12, 40] },
+    { "do": "check", "note": "(2026-12-18 §212) ND の風（FMC の測った風＝IRU の風：X-Plane の機体位置の風、ATA34_2 p.280・p.504）：270（真方位）の 50 kt は、磁方位で 27x〜28x（ここの偏差は西 7〜8°）", "dref": "laminar/B747/nd/wind_line", "op": "matches", "value": "^2[78][0-9]`/(4[89]|5[01])$" },
+    { "do": "check", "note": "(§212) 風の矢印は風の行く先を指す：航跡が上の ND で右へ約 80°（風の向きの取り違えなら約 -100°）", "dref": "laminar/B747/nd/capt/wind_deg", "op": "between", "value": [55, 105] },
     { "do": "check", "note": "X-Plane の地図は MAP（2）", "dref": "sim/cockpit2/EFIS/map_mode", "op": "==", "value": 2 },
     { "do": "check", "note": "枠は TRK（109：FCOM p.1141）", "dref": "laminar/B747/nd/capt/box", "op": "==", "value": 2 },
     { "do": "check", "note": "方位の印", "dref": "laminar/B747/nd/capt/hdg_ptr", "op": "==", "value": 1 },
