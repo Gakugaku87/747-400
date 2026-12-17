@@ -287,9 +287,15 @@ B747DR_afds_alt_fo = find_dataref("laminar/B747/airdata/alt_fo")
 function B747_afds_fo()
 	return B747DR_ap_cmd_R_mode > 0.5 and B747DR_ap_cmd_L_mode < 0.5 and B747DR_ap_cmd_C_mode < 0.5
 end
+-- (2026-12-18) X-Plane's altimeters lag the airplane about 1 s (their
+-- static systems) while the V/S is the IRU's inertial: the FCC's altitude
+-- the ADC's with that lag taken out with the inertial V/S (the pitch
+-- model's ADC_LAG_S: 補正 of X-Plane's lag; ATA22 p.212, the IRUs give the
+-- FCCs an inertial altitude). Before, the capture took the altitude 82 ft
+-- low at 4,900 fpm (s313)
 function B747_afds_alt()
-	if B747_afds_fo() then return B747DR_afds_alt_fo end
-	return B747DR_afds_alt_capt
+	local a = B747_afds_fo() and B747DR_afds_alt_fo or B747DR_afds_alt_capt
+	return a + B747_afds_ivs() / 60 * B747_afds_pitch_model.ADC_LAG_S
 end
 -- (2026-11-13) and its TAS (kt): that ADC's Mach (laminar/B747/airdata/
 -- mach_capt, _fo) at the static air temperature (X-Plane's outside air

@@ -317,7 +317,10 @@ rt:set("sim/cockpit2/autopilot/vvi_dial_fpm", 1800)
 rt:command(CMD .. "alt_hold_mode")
 frames()
 T.equal(rt:get(ALT_STATUS), 2, "ALT HOLD")
-T.near(rt:get("laminar/B747/autopilot/altitude_hold_ft"), 12000, 0.5, "at the altitude then")
+-- (2026-12-18) the FCC's altitude: the ADC's with X-Plane's altimeter lag
+-- taken out with the inertial V/S (the pitch model's ADC_LAG_S, 1 s: here
+-- the ADC's 12,000 ft and 1,840 fpm up, 30.7 ft more)
+T.near(rt:get("laminar/B747/autopilot/altitude_hold_ft"), 12000 + 1840 / 60, 0.5, "at the altitude then (the FCC's: the ADC's 12,000 and 1 s of the inertial 1,840 fpm)")
 T.equal(rt:get(PITCH), 9, "the FMA's ALT")
 T.equal(rt:get(PITCH_LAW), 1, "ALT: the pitch law")
 -- the capture by the level-off at CAPTURE_G and 10 s (step 3a; before,
