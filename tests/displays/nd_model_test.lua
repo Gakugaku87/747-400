@@ -169,23 +169,39 @@ T.check(not oc.hdg_bug, "VOR: 55 degrees right not")
 inp.hdg_sel = 90
 
 -- the wind arrow, with respect to the display orientation (FCOM p.1142)
-inp.wind_from = 350
-c.mode, c.hdg, c.trk, c.ias = M.MAP, 90, 100, 250
+inp.wind_from, inp.wind_kt = 350, 20
+c.mode, c.hdg, c.trk, c.tas = M.MAP, 90, 100, 250
 run()
 T.near(oc.wind_deg, 70, 1e-9, "from 350 on a track-up display (100): blowing to 170, 70 right of the top")
-T.check(oc.wind, "shown at 250 kt")
+T.check(oc.wind, "shown at 250 kt TAS and a 20 kt wind")
 c.mode = M.VOR
 run()
 T.near(oc.wind_deg, 80, 1e-9, "heading up (90): 80 right")
 c.mode = M.PLN
 run()
 T.near(oc.wind_deg, 170, 1e-9, "PLN (north up): blowing to 170")
-c.ias = 80
+-- (2026-12-18) the wind data with a TAS over 100 kt and a wind over 5 kt
+-- (ATA34_2 p.504); before, from 100 kt IAS at any wind (the stock's)
+c.mode = M.MAP
+c.tas = 100
 run()
-T.check(not oc.wind, "below 100 kt: no arrow")
+T.check(not oc.wind, "a TAS of 100 kt: no arrow (over 100 only)")
+c.tas = 100.5
+run()
+T.check(oc.wind, "a TAS just over 100 kt: the arrow")
+inp.wind_kt = 5
+run()
+T.check(not oc.wind, "a wind of 5 kt: no arrow (over 5 only)")
+inp.wind_kt = 5.5
+run()
+T.check(oc.wind, "a wind just over 5 kt: the arrow")
+c.tas = 80
+run()
+T.check(not oc.wind, "below 100 kt TAS: no arrow")
+inp.wind_kt = 20
 
 -- the expanded track line (FCOM p.1143, 109)
-c.mode, c.ias, c.center = M.MAP, 250, false
+c.mode, c.tas, c.center = M.MAP, 250, false
 run()
 T.check(oc.trk_line, "MAP expanded: the track line")
 c.mode = M.VOR
@@ -415,8 +431,8 @@ T.equal(oc.box, 1, "VOR: HDG")
 -- top portion (track up, TRK box, heading pointer, wind arrow) expanded
 s, inp = M.new(), M.inputs()
 c = inp.side[M.CAPT]
-c.hdg, c.trk, c.mode, c.ias = 100, 106, M.PLN, 250
-inp.hdg_sel = 110
+c.hdg, c.trk, c.mode, c.tas = 100, 106, M.PLN, 250
+inp.hdg_sel, inp.wind_kt = 110, 20
 run()
 oc = out[M.CAPT]
 T.check(oc.pln_style == 1 and oc.centred, "the 109's PLAN: the circles, centred (CTR off)")

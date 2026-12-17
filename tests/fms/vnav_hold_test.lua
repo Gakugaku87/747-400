@@ -33,11 +33,24 @@ B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("vnav_hold")
 local xtlua = dofile("tests/lib/xtlua.lua")
 local AP = dofile("plugins/xtlua_keysystems/scripts/B747.70.xt.autopilot/B747.70.afds_pitch_model.lua")
+-- (2026-12-18, §213) opts.mode: VNAV's law from the VNAV mode model as the
+-- autopilot's afds_vnav_mode makes it (its captures of the FMC altitude:
+-- a hold's level, hold_lvl)
+local VM = dofile("plugins/xtlua_keysystems/scripts/B747.70.xt.autopilot/B747.70.vnav_mode_model.lua")
 local RAD = math.pi / 180
 -- the angle of attack wings level (degrees: s526's at 250 kt and 15,000 ft,
 -- 0.6 degrees of pitch at 1,560 fpm down)
 local ALPHA = 3.5
 local function clamp(v, lo, hi) return v < lo and lo or (v > hi and hi or v) end
+-- (2026-12-18, §213) opts.spd: the airplane's speed moved (estimates from
+-- s526 of 2026-12-18): the drag less the idle thrust IDLE_D of the weight
+-- at 225 kt, IDLE_DK more a knot (level at idle 0.75 kt/s slower at 225
+-- kt, s526's 242 to 216 kt in 35 s; the idle path about 300 ft/NM at 280
+-- kt); the A/T on speed (VNAV's A/T mode not IDLE or HOLD) closing the
+-- error over SPD_TAU s, at most THR_MAX kt/s over idle; the TAS TAS_K of
+-- the IAS (the loop's 300 kt at 250); the angle of attack ALPHA at 250
+-- kt, as the inverse square of the IAS (the lift's coefficient)
+local IDLE_D, IDLE_DK, SPD_TAU, THR_MAX, TAS_K = 0.039, 0.00018, 8, 2.5, 1.2
 
 -- a flight: PERF INIT (COST INDEX 100, STEP SIZE 0, CRZ ALT FL350, 250 t),
 -- the route ZZAA to ZZAA, ZULU1 from 34L by ALPHA, ALPHA1 by DELTA to the
@@ -122,7 +135,8 @@ local function flight(fixCon, holdCon, opts)
         if l.fix and l.fix.ident == "ALPHA" and l.proc == "STAR" and not R.is_hold(l) then alpha = i break end
     end
     -- the airplane
-    local a = {lat = 36.2, lon = 140.5, hdg = 180, tas = 300, alt = opts.alt or 16000, bank = 0, vs = 0}
+    local a = {lat = 36.2, lon = 140.5, hdg = 180, ias = opts.ias or 250, alt = opts.alt or 16000, bank = 0, vs = 0}
+    a.tas = a.ias * TAS_K
     local function put()
         rt:set("sim/flightmodel/position/latitude", a.lat)
         rt:set("sim/flightmodel/position/longitude", a.lon)
@@ -133,7 +147,7 @@ local function flight(fixCon, holdCon, opts)
         rt:set("sim/flightmodel2/position/groundspeed", a.tas / 1.94384)
         rt:set("sim/cockpit2/gauges/indicators/altitude_ft_pilot", a.alt)
         rt:set("sim/cockpit2/gauges/indicators/vvi_fpm_pilot", a.vs)
-        rt:set("laminar/B747/gauges/indicators/airspeed_kts_pilot", 250)
+        rt:set("laminar/B747/gauges/indicators/airspeed_kts_pilot", a.ias)
     end
     rt:set("sim/flightmodel/failures/onground_any", 0)
     rt:set("laminar/B747/gear/air_ground/pri_gnd", 0)
@@ -142,6 +156,16 @@ local function flight(fixCon, holdCon, opts)
     if fixCon then
         local l = st.rte.legs[1]
         l.alt, l.alt2, l.akind = fixCon.alt, nil, fixCon.akind
+    end
+    -- (2026-12-18, §213) opts.free: the STAR past ALPHA without its
+    -- constraints (ZZV at or below FL100, 250 kt: the speed transition
+    -- and ZZV's deceleration reach back past ALPHA); the descent into ALPHA
+    -- on idle at the descent speed, as s526 into IRNMN at 280 kt
+    if opts.free then
+        for i = 2, #st.rte.legs do
+            local l = st.rte.legs[i]
+            if l.proc == "STAR" then l.alt, l.alt2, l.akind, l.spd = nil, nil, nil, nil end
+        end
     end
     P.B747_fmc_route_changed()
     rt:set("laminar/B747/autopilot/heading/altitude_dial_ft", opts.mcp or 3000)
@@ -155,7 +179,8 @@ local function flight(fixCon, holdCon, opts)
     a.vs = math.min(rt:get("laminar/B747/fms/vnav/vs"), 0)
     a.gam = math.deg(math.asin(a.vs / 60 * 0.3048 / (a.tas * 1852 / 3600)))
     a.ap, a.ai = AP.new(), AP.inputs()
-    a.ai.active, a.ai.mode, a.ai.pitch = true, "VNAV", a.gam + ALPHA
+    a.vm, a.vi = VM.new(), {}
+    a.ai.active, a.ai.mode, a.ai.pitch = true, "VNAV", a.gam + ALPHA * (opts.spd and (250 / a.ias) ^ 2 or 1)
     put()
     frames(0.1)
     if not opts.nohold then
@@ -180,14 +205,49 @@ local function flight(fixCon, holdCon, opts)
             -- VNAV PTH's V/S through the AFDS's V/S law on the lagged
             -- airplane (above), the MCP's 3,000 ft captured
             local ai = a.ai
-            ai.alt, ai.vs, ai.tas = a.alt, a.vs, a.tas
-            ai.vnav_law, ai.vnav_vs = "VS", rt:get("laminar/B747/fms/vnav/mode") == 2 and rt:get("laminar/B747/fms/vnav/vs") or 0
+            local mcp = opts.mcp or 3000
+            ai.alt, ai.vs, ai.tas, ai.ias = a.alt, a.vs, a.tas, a.ias
+            local V = "laminar/B747/fms/vnav/"
+            if opts.mode then
+                -- (2026-12-18, §213) the VNAV mode model's law (the
+                -- autopilot's afds_vnav_mode): the FMC altitude captured
+                -- where the FMC holds it (hold_lvl), the ALT law there
+                local vi = a.vi
+                -- (the FMC's data valid as in X-Plane: this flight's FMC has no
+                -- ZFW, which the VNAV model's valid wants)
+                vi.engaged, vi.valid = true, true
+                vi.phase, vi.mode = rt:get(V .. "phase"), rt:get(V .. "mode")
+                vi.fmc_alt, vi.vs, vi.at = rt:get(V .. "alt"), rt:get(V .. "vs"), rt:get(V .. "at")
+                vi.path_dev = rt:get(V .. "path_dev")
+                vi.td_hold = rt:get(V .. "td_hold") == 1
+                vi.hold_lvl = (rt:get(V .. "hold_lvl") or 0) == 1
+                vi.on_app = rt:get(V .. "on_app") == 1
+                vi.mcp, vi.alt, vi.settled, vi.pushes = mcp, a.alt, true, 0
+                vi.cap_mcp = AP.capture(ai, mcp)
+                vi.cap_fmc = AP.capture(ai, vi.fmc_alt)
+                local vo = VM.update(a.vm, vi)
+                ai.vnav_law, ai.vnav_vs, ai.vnav_alt = vo.law or nil, vo.law_vs, vo.law_alt
+                a.at = vo.at
+            else
+                ai.vnav_law, ai.vnav_vs = "VS", rt:get(V .. "mode") == 2 and rt:get(V .. "vs") or 0
+                a.at = rt:get(V .. "at")
+            end
             local c = AP.update(a.ap, ai, dt)
             if c then ai.pitch = ai.pitch + (c - ai.pitch) * dt / 2 end
-            a.gam = a.gam + ((ai.pitch - ALPHA / math.cos(a.bank * RAD)) - a.gam) * dt / 3
+            local alpha = ALPHA
+            if opts.spd then
+                -- (2026-12-18, §213) the speed: idle's along the path, or
+                -- the A/T on VNAV's speed
+                local idle = 9.80665 * (-(IDLE_D + IDLE_DK * (a.ias - 225)) - math.sin(a.gam * RAD)) / 0.514444
+                local acc = idle
+                if a.at ~= 1 and a.at ~= 2 then acc = clamp((rt:get(V .. "cas") - a.ias) / SPD_TAU, idle, idle + THR_MAX) end
+                a.ias = a.ias + acc * dt
+                a.tas = a.ias * TAS_K
+                alpha = ALPHA * (250 / a.ias) ^ 2
+            end
+            a.gam = a.gam + ((ai.pitch - alpha / math.cos(a.bank * RAD)) - a.gam) * dt / 3
             local vs = a.tas * 1852 / 3600 * math.sin(a.gam * RAD) / 0.3048 * 60
             local alt = a.alt + vs / 60 * dt
-            local mcp = opts.mcp or 3000
             if alt < mcp and a.alt >= mcp then alt, vs, a.gam = mcp, 0, 0 end
             a.alt, a.vs = alt, vs
             put()
@@ -441,6 +501,86 @@ do
     local s = P.B747_fms_pred_input_last()
     local u, v = s.field.vec(0, a.alt, "des")
     T.check(math.abs(u) < 1e-6 and math.abs(v) < 1e-6, string.format("the predictions' wind at the airplane the IRUs' calm (%.2f, %.2f)", u, v))
+end
+
+-- 5. (2026-12-18, §213) s526's entry: the hold at ALPHA without a
+-- constraint, the STAR past it free (its level the idle path's at ALPHA,
+-- about 10,650 ft), come down at 295 kt and about 2,100 fpm, the hold's
+-- command speed taken on entry (224.5 kt: §210), the airplane's speed and
+-- angle of attack moved (opts.spd) and VNAV's law from the VNAV mode model
+-- (opts.mode). The hold's level the FMC altitude ahead of it (hold_lvl),
+-- the AFDS capturing it on the way down (VNAV PTH, the ALT law) and
+-- keeping it through the entry's turn and the deceleration (FCOM p.665:
+-- the AFDS maintains the FMC altitude or the descent path; FMSPG p.227
+-- (4-16): the FMC descends until reaching the hold's level). Before, flown
+-- on the FMC's V/S alone (never up): the entry at about 1,000 fpm,
+-- levelled in its turn about 60 ft under the level, then sinking at about
+-- 45 fpm in the deceleration to 126 ft under it (s526 of 2026-12-18, at
+-- 280 kt and 1,940 fpm: 228 ft)
+do
+    local f = flight({akind = ""}, nil, {spd = true, ias = 295, alt = 27000, free = true, mode = true})
+    local st, R, a, rt, P = f.st, f.R, f.a, f.rt, f.P
+    local V = "laminar/B747/fms/vnav/"
+    T.check(R.is_hold(st.rte.legs[2]) and not st.rte.legs[1].alt, "HOLD AT ALPHA, ALPHA without a constraint")
+    local function to_fix()
+        local fx = st.rte.legs[1].fix
+        local _, d = R.course(P.B747_fmc_lat(), P.B747_fmc_lon(), fx.lat, fx.lon)
+        return d
+    end
+    local lvl20, hl20, capD, capAlt, vsIn = nil, nil, nil, nil, 0
+    f.fly(900, function()
+        local h = f.hold()
+        if h and h.phase ~= "to" then return true end
+        local d = to_fix()
+        if not lvl20 and d < 20 then lvl20, hl20 = rt:get(V .. "alt"), rt:get(V .. "hold_lvl") end
+        if not capD and a.vm.out.kind == "fmc" then capD, capAlt = d, a.alt end
+        vsIn = math.min(vsIn, rt:get(V .. "vs"))
+    end)
+    T.check(f.hold() ~= nil and R.is_hold(st.rte.legs[1]), "the hold entered over ALPHA")
+    T.check(vsIn < -1900, string.format("the descent into it at %.0f fpm (s526: 1,940)", vsIn))
+    T.check(capD and capD > 1, string.format("(§213) its level captured before the fix: %.2f NM before it at %s ft", capD or -1, ft(capAlt or 0)))
+    T.equal(a.vm.out.fma, 6, "(§213) VNAV PTH")
+    T.equal(a.ai.vnav_law, "ALT", "(§213) on the ALT law")
+    -- at the entry on the corner's rounding (path_blend's 30 s about the
+    -- fix: about the V/S times 3.75 s over the level), the capture begun
+    -- before the fix ending past it (at CAPTURE_G from 2,100 fpm about 29
+    -- s); s526 of 2026-12-18 05:19: 119 ft over it at 727 fpm
+    local eOver, eVs = a.alt - rt:get(V .. "alt"), a.vs
+    T.check(eOver > -40 and eOver < 200, string.format("(§213) at the entry %.0f ft over its level (the corner's rounding)", eOver))
+    T.check(eVs > -1000 and eVs < 300, string.format("(§213) at the entry %.0f fpm (the capture begun before the fix)", eVs))
+    -- the entry's turn and the deceleration to the hold's command speed;
+    -- its level the FMC altitude 5 s in (the old FMS's the next
+    -- constraint's at the entry)
+    local t0, lo, lo90, hi90, lvl = f.t, 1e9, 1e9, -1e9, nil
+    f.fly(600, function()
+        lo = math.min(lo, a.alt)
+        if not lvl and f.t - t0 >= 5 then lvl = rt:get(V .. "alt") end
+        if f.t - t0 > 90 then lo90, hi90 = math.min(lo90, a.alt), math.max(hi90, a.alt) end
+    end)
+    T.check(lvl > 9000 and lvl < 12000, "its level the path's at ALPHA: " .. ft(lvl))
+    T.equal(hl20, 1, "(§213) 20 NM before the fix: hold_lvl")
+    T.near(lvl20 or 0, lvl, 30, "(§213) the FMC altitude there its level: " .. ft(lvl20 or 0) .. " (before: the approach's 4,000)")
+    T.check(lo > lvl - 30, string.format("(§213) the lowest after the entry %s ft, %.0f under its level (before: 126 under; s526 228)", ft(lo), lvl - lo))
+    T.check(lo90 > lvl - 25 and hi90 < lvl + 25, string.format("(§213) from 90 s on within 25 ft of it: %s to %s", ft(lo90), ft(hi90)))
+    T.near(a.ias, 224.5, 2, string.format("slowed to the hold's command speed: %.1f kt", a.ias))
+    T.equal(a.vm.out.kind, "fmc", "(§213) the level held")
+    -- EXIT HOLD: hold_lvl gone where the corner begins before the fix (the
+    -- windows' half and the lead: about 1.6 NM at 270 kt), the descent on
+    -- the path after it
+    T.equal(R.hold_exit(st, 1), nil, "EXIT HOLD")
+    f.key("key/execute")
+    local goneD, out, tOut, dLo, dHi, lawAt = nil, false, nil, 1e9, -1e9, nil
+    f.fly(1200, function()
+        if not goneD and rt:get(V .. "hold_lvl") ~= 1 then goneD = to_fix() end
+        if goneD and not lawAt and a.ai.vnav_law ~= "ALT" then lawAt = to_fix() end
+        if goneD then dLo, dHi = math.min(dLo, f.dev()), math.max(dHi, f.dev()) end
+        if not out and not R.is_hold(st.rte.legs[1]) then out, tOut = true, f.t end
+        return out and f.t - tOut > 90
+    end)
+    T.check(goneD and goneD > 1.3 and goneD < 1.9, string.format("(§213) hold_lvl gone %.2f NM before the fix", goneD or -1))
+    T.check(lawAt and goneD and math.abs(lawAt - goneD) < 0.1, "(§213) the level left there: the V/S law")
+    T.check(out, "the hold left over ALPHA")
+    T.check(dLo > -50 and dHi < 50, string.format("on the path from there to 90 s past the fix: %.0f to %+.0f ft", dLo, dHi))
 end
 
 T.done()

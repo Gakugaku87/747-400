@@ -1820,3 +1820,11 @@ GAP ID の接頭辞：`AFDS`。2026-10-23 作成。コードは `overhaul` ブ�
   - `s483` 34/0（12-04 は 25 件）。700 ft の上は LAND 3。690 ft で PFD が NO AUTOLAND、>NO AUTOLAND の caution（12-04 は出なかった）。relay C を直すと、PFD は LAND 2、>NO LAND 3 は caution（残る故障は LAND 3 の後）。
   - `s113` 32/0（LAND 3、電波高度計の故障で LAND 2 と >NO LAND 3 の caution、直すと LAND 3）、`s248` 15/0（ILS のアンテナの STATUS と caution の ILS ANTENNA：nav モジュールに足した書き込みの回帰）。
   - Lua のエラーは無い。s113 は 1 回目に空きのコミットが足りず（3.6 GB）断られたので、X-Plane を再起動して回した。
+
+## 79. 降下中のホールドの高さを AFDS が手前で捕まえる（2026-12-18）
+
+- 本体の記述は notes/ATA-34-61-FMC.md §213。ここは AFDS の側だけ。
+- 前の状態：降下の VNAV PTH は、FMC の高度を捕まえず、FMC の V/S（経路の傾き。上向きにならない）だけで飛んだ。ホールドに入ってから水平に移り、ホールドの速度への減速の間に沈んで、ホールドの高さの下で回った（s526、12-18 1:21：228 ft 下）。
+- 資料：FCOM p.665 (4.20.7)（VNAV PTH では、AFDS が FMC の高度か降下の経路を保つ）、FMSPG p.227 (4-16)（降下中のホールドでは上昇しない）。捕まえ方（上昇の FMC の高度と同じ形）は推定。
+- 直したこと（`B747.70.vnav_mode_model.lua`、`B747.70.xt.autopilot.lua`）：FMS の新しい dataref `laminar/B747/fms/vnav/hold_lvl` が 1 の間、降下の VNAV PTH は FMC の高度（ホールドの高さ）を、上昇の FMC の高度と同じく手前で捕まえ、ALT の則で保つ。100 ft（`FAR_FT`）より下にいれば、そこで水平にする（上らない）。hold_lvl が 0 に落ちたら、V/S の則で経路を下りる。A/T は SPD。
+- 試験：`vnav_mode_model_test` 111（+15。古いモデルで 8 件落ちる）、`vnav_mode_glue_test` 53（+5。古い autopilot で 1 件落ちる）。

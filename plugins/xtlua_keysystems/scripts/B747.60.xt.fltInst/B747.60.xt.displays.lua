@@ -350,8 +350,10 @@ simDR_dsp_map_mode              = find_dataref("sim/cockpit2/EFIS/map_mode")
 simDR_dsp_map_mode_copilot      = find_dataref("sim/cockpit2/EFIS/map_mode_copilot")
 simDR_dsp_map_range             = find_dataref("sim/cockpit2/EFIS/map_range")
 simDR_dsp_map_range_copilot     = find_dataref("sim/cockpit2/EFIS/map_range_copilot")
-B747DR_dsp_ias_capt             = find_dataref("laminar/B747/gauges/indicators/airspeed_kts_pilot")
-B747DR_dsp_ias_fo               = find_dataref("laminar/B747/gauges/indicators/airspeed_kts_copilot")
+-- each side's true airspeed (X-Plane's indications) for the ND's wind data
+-- (ATA34_2 p.504: a TAS over 100 kt); before (2026-12-18), the 747's IAS
+simDR_dsp_tas_pilot             = find_dataref("sim/cockpit2/gauges/indicators/true_airspeed_kts_pilot")
+simDR_dsp_tas_copilot           = find_dataref("sim/cockpit2/gauges/indicators/true_airspeed_kts_copilot")
 B747DR_dsp_hdg_sel              = find_dataref("laminar/B747/autopilot/heading/degrees")
 B747DR_dsp_nd_rose_capt         = find_dataref("laminar/B747/nd/capt/rose")
 B747DR_dsp_nd_box_capt          = find_dataref("laminar/B747/nd/capt/box")
@@ -707,9 +709,9 @@ local function hdg_ref()
     B747DR_dsp_hdg_deg_capt, B747DR_dsp_trk_deg_capt = hr_hdg[1], hr_trk[1]
     B747DR_dsp_hdg_deg_fo, B747DR_dsp_trk_deg_fo = hr_hdg[2], hr_trk[2]
 end
-local function nd_side(i, mode, hdg, trk, hdg_valid, trk_valid, ias, center, wxr, tfc, vor, modes)
+local function nd_side(i, mode, hdg, trk, hdg_valid, trk_valid, tas, center, wxr, tfc, vor, modes)
     i.mode = math.floor(mode + 0.5)
-    i.hdg, i.trk, i.hdg_valid, i.trk_valid, i.ias = hdg, trk, hdg_valid, trk_valid, ias
+    i.hdg, i.trk, i.hdg_valid, i.trk_valid, i.tas = hdg, trk, hdg_valid, trk_valid, tas
     i.center, i.wxr, i.tfc = center > 0.5, wxr > 0.5, tfc > 0.5
     local x = VOR_IDX[vor]
     i.vor_fail = (vor == 1 and B747DR_dsp_bus_stby_main or B747DR_dsp_bus_ac[1]) < 0.5
@@ -725,9 +727,9 @@ local function nd_sources(c, f, nav_valid)
     local modes = B747DR_dsp_radio_modes
     -- the heading and track in the heading reference (step 5d)
     nd_side(inp.side[NM.CAPT], B747DR_dsp_nd_mode_capt, hr_hdg[1], hr_trk[1], c.hdg, c.trk,
-        B747DR_dsp_ias_capt, B747DR_dsp_nd_center_capt, simDR_dsp_wxr_on, B747DR_dsp_nd_tfc_capt, 1, modes)
+        simDR_dsp_tas_pilot, B747DR_dsp_nd_center_capt, simDR_dsp_wxr_on, B747DR_dsp_nd_tfc_capt, 1, modes)
     nd_side(inp.side[NM.FO], B747DR_dsp_nd_mode_fo, hr_hdg[2], hr_trk[2], f.hdg, f.trk,
-        B747DR_dsp_ias_fo, B747DR_dsp_nd_center_fo, simDR_dsp_wxr_on_copilot, B747DR_dsp_nd_tfc_fo, 2, modes)
+        simDR_dsp_tas_copilot, B747DR_dsp_nd_center_fo, simDR_dsp_wxr_on_copilot, B747DR_dsp_nd_tfc_fo, 2, modes)
     -- the bearing pointers (step 5b): each side's VOR/ADF switches; VOR L
     -- and R (NAV3 and NAV4: the AC standby bus, AC bus 2), ADF L and R (the
     -- ADFs 1 and 2: AC bus 3, AC bus 2, notes/ATA-34.md §2.1); an ADF's
@@ -770,6 +772,7 @@ local function nd_sources(c, f, nav_valid)
     -- heading frame, simDR_dsp_true_psi's), magnetic into the reference
     local windTrue = math.deg(math.atan2(-simDR_dsp_wind_x, simDR_dsp_wind_z)) % 360
     inp.wind_from = HR.heading(windTrue + hr_mag_diff, hr_mag_diff, hr_ref)
+    inp.wind_kt = math.sqrt(simDR_dsp_wind_x * simDR_dsp_wind_x + simDR_dsp_wind_z * simDR_dsp_wind_z) * 1.94384
     inp.hdg_sel = B747DR_dsp_hdg_sel
     inp.roll_mode = B747DR_dsp_fma_roll
     -- the trend vector (step 5e): the ground speed and each side's bank

@@ -710,6 +710,8 @@ B747DR_ap_fvn_dd = find_dataref("laminar/B747/fms/vnav/dd")
 dofile("B747.70.vnav_mode_model.lua")
 B747DR_ap_fvn_on_app = find_dataref("laminar/B747/fms/vnav/on_app")
 B747DR_ap_fvn_td_hold = find_dataref("laminar/B747/fms/vnav/td_hold")
+-- (2026-12-18) the FMC altitude a holding pattern's level in the descent
+B747DR_ap_fvn_hold_lvl = find_dataref("laminar/B747/fms/vnav/hold_lvl")
 local vnavMode = B747_vnav_mode_model.new()
 local vnavModeIn = {}
 -- (step 9d1) the MCP altitude selector's pushes, counted
@@ -1788,6 +1790,7 @@ local function afds_vnav_mode()
 	i.fmc_alt, i.vs, i.at = B747DR_ap_fvn_alt, B747DR_ap_fvn_vs, B747DR_ap_fvn_at
 	i.path_dev = B747DR_ap_fvn_path_dev
 	i.td_hold = B747DR_ap_fvn_td_hold == 1
+	i.hold_lvl = B747DR_ap_fvn_hold_lvl == 1
 	i.on_app = B747DR_ap_fvn_on_app == 1
 	i.mcp, i.alt = B747DR_autopilot_altitude_ft, B747_afds_alt()
 	i.settled = afds_vnav_mcp_settled()

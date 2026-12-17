@@ -134,6 +134,9 @@ M.CRZ_CHG = 500
 M.MAX_ADD_KT, M.DRAG_LOW_KT, M.MAX_LOW_KT, M.TRANS_ADD_KT = 5, 10, 15, 15
 M.DRAG_OFF_KT = 2
 M.PATH_TOL, M.SPD_VS = 150, 100
+-- (2026-12-18) a hold's level and the descent's FMC altitude the same
+-- within HOLD_SAME_FT (an AT at the hold's fix; rounding)
+M.HOLD_SAME_FT = 1
 M.REV_SLOW_ADD = 5
 -- (6-1/6-2 step 11c2b) CHECK ALT TGT: "between" the MCP and FMC altitudes
 -- with both this far away (estimate)
@@ -596,7 +599,9 @@ M.HOLD_DECEL_LEAD_S = 10
 --   above the path), at (the A/T mode), msg ("DRAG" for DRAG REQUIRED,
 --   "THRUST" for THRUST REQUIRED, else nil: step 9e1), end_des (END OF DES:
 --   step 9e2), title ("LIM SPD", "VREF + 100" or nil: step 9h3b), dd (the
---   driftdown: step 9h4b), check_alt (CHECK ALT TGT: step 11c2b), td_hold
+--   driftdown: step 9h4b), check_alt (CHECK ALT TGT: step 11c2b), hold_lvl
+--   (2026-12-18: the FMC altitude a holding pattern's level in the
+--   descent, which the AFDS captures and keeps), td_hold
 --   (step 9i: past the T/D, the cruise kept by the MCP altitude), spd_kt
 --   (FMC-08: the target's CAS where a waypoint's speed constraint or the
 --   descent's deceleration into a speed segment sets it, for the titles'
@@ -794,9 +799,14 @@ function M.update(s, inp)
     -- (PATH_BLEND_S, PATH_LEAD_S), for its law and its deviation; the
     -- phases above on the path's own
     local fh, fg = path_h, g
+    -- (2026-12-18) where EXIT ARMED's corner past the fix begins on the way
+    -- back to it (NM before it: the rounding's half and its lead), the
+    -- hold's level the AFDS's no longer from there (out.hold_lvl, below)
+    local exitLead = nil
     if path_h and ph == "DES" then
         local gsk = math.max(inp.gs or 0, 0)
         local l, lead = gsk * M.PATH_BLEND_S / 3600, gsk * M.PATH_LEAD_S / 3600
+        exitLead = l / 2 + lead
         -- (2026-11-09) wider (ltd) about the T/D's corner, narrowing back
         -- to l over ltd / 2 once the corner is out of the windows
         if ec and ltd and ltd > l then
@@ -855,6 +865,27 @@ function M.update(s, inp)
     -- (2026-12-16) in a holding pattern flown its level (FMSPG p.227: the
     -- FMC descends until reaching it)
     if inp.hold and path_h and ph == "DES" then desAlt = path_h end
+    -- (2026-12-18) a holding pattern's level the FMC's next in the descent
+    -- (VNAV PTH's; not the early descent): the hold flown, until EXIT
+    -- ARMED's corner begins before its fix (exitLead), or the next hold
+    -- ahead with its level at or over the descent's FMC altitude (reached
+    -- first; at it, an AT at its fix: the same level), that level the FMC
+    -- altitude then (HOLD_SAME_FT; FMSPG p.227 (4-16): the FMC
+    -- descends until reaching it); out.hold_lvl for the AFDS, which
+    -- captures and keeps it as it does an FMC altitude in the climb (FCOM
+    -- p.665: VNAV PTH, the AFDS maintains the FMC altitude or the descent
+    -- path; B747.70.vnav_mode_model.lua). Before, the level flown on the path's
+    -- V/S alone (never up): s526 of 2026-12-18 came down at 1,940 fpm and
+    -- levelled 228 ft under it in the entry's turn, kept there
+    local holdLvl = false
+    if ph == "DES" and not s.early then
+        if inp.hold and path_h then
+            holdLvl = not (inp.hold.exit_d and exitLead and inp.hold.exit_d <= exitLead)
+        elseif holdNext and not (desAlt and desAlt > holdNext + M.HOLD_SAME_FT) then
+            desAlt, holdLvl = holdNext, true
+        end
+    end
+    out.hold_lvl = holdLvl
     -- (step 9e2) on approach speed intervention keeps the path; END OF DES
     local int = inp.spd_int and not inp.on_app
     out.end_des = (ph == "DES" and inp.end_des) and true or nil

@@ -247,6 +247,10 @@ B747DR_fms_vnav_dd						= deferred_dataref("laminar/B747/fms/vnav/dd", "number")
 -- (step 9i) past the T/D, the cruise kept by the MCP altitude (1): the
 -- AFDS's VNAV ALT (B747.70.vnav_mode_model.lua; FMSPG p.34 (2-22))
 B747DR_fms_vnav_td_hold					= deferred_dataref("laminar/B747/fms/vnav/td_hold", "number")
+-- (2026-12-18) the FMC altitude a holding pattern's level in the descent
+-- (1): the AFDS captures and keeps it (B747.70.vnav_mode_model.lua; FCOM
+-- p.665, FMSPG p.227)
+B747DR_fms_vnav_hold_lvl					= deferred_dataref("laminar/B747/fms/vnav/hold_lvl", "number")
 -- (step 9g3) the thrust limit's assumed temperature (°C, -99 none) and the
 -- takeoff derate (%) for the EEC's reference (B747.42.ref_thrust_model.lua)
 B747DR_fms_thrlim_sel					= deferred_dataref("laminar/B747/fms/thrlim/sel", "number")

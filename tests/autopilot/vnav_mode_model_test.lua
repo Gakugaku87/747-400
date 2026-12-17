@@ -388,4 +388,59 @@ o = V.update(w, inp({alt = 20000, pushes = 1, mcp = 24000}))
 o = V.update(w, inp({alt = 20000, pushes = 2, mcp = 24000}))
 T.check(o.fma == V.FMA.SPD and o.way == 1, "VNAV SPD again: up again")
 
+-- (2026-12-18; notes/ATA-34-61-FMC.md §213) the FMC altitude a holding
+-- pattern's level in the descent (hold_lvl: B747.68.vnav_model.lua):
+-- captured on the way down as the climb's FMC altitude (VNAV PTH: FCOM
+-- p.665, the AFDS maintains the FMC altitude), kept in the hold (the FMC's
+-- V/S level there; an airplane sunk under it brought back by ALT's law),
+-- over once the FMC no longer holds it (EXIT ARMED's corner); FAR_FT under
+-- it levelled where it is (FMSPG p.227: no climb in the descent); the MCP
+-- altitude over it captured first, at it the FMC's (FCOM p.1256). Before,
+-- the level flown on the FMC's V/S alone (never up): s526 of 2026-12-18
+-- levelled 228 ft under it and kept there
+local function hl(t)
+    local i = inp({phase = 3, mode = 2, fmc_alt = 14076, vs = -1900, at = 2, path_dev = 0,
+        mcp = 4000, alt = 15000, hold_lvl = true, cap_fmc = false, cap_mcp = false})
+    for k, v in pairs(t or {}) do i[k] = v end
+    return i
+end
+local h1 = V.new()
+o = V.update(h1, hl())
+T.check(o.fma == V.FMA.PTH and o.law == "VS" and o.law_vs == -1900 and not o.level,
+    "the hold's level ahead, not yet captured: the FMC's V/S (" .. tostring(o.law) .. ")")
+o = V.update(h1, hl({alt = 14600, vs = -1200, cap_fmc = true}))
+T.check(o.fma == V.FMA.PTH and o.law == "ALT" and o.law_alt == 14076 and o.kind == "fmc",
+    "its capture: VNAV PTH on ALT's law at 14,076 ft (" .. tostring(o.law) .. " " .. tostring(o.kind) .. ")")
+T.check(o.at == V.AT_SPD and o.level, "levelled: the A/T on speed")
+o = V.update(h1, hl({alt = 14040, vs = 0}))
+T.check(o.law == "ALT" and o.law_alt == 14076, "in the hold (the FMC's V/S level) 36 ft under it: ALT at 14,076 still (back up)")
+o = V.update(h1, hl({alt = 14070, vs = 0, fmc_alt = 14090}))
+T.check(o.law == "ALT" and o.law_alt == 14076, "the FMC altitude 14 ft off (new predictions): kept")
+o = V.update(h1, hl({alt = 14070, vs = -300, hold_lvl = false}))
+T.check(o.law == "VS" and o.law_vs == -300 and not o.level, "EXIT ARMED's corner begun (hold_lvl gone): the FMC's V/S again")
+local h2 = V.new()
+o = V.update(h2, hl({hold_lvl = false, alt = 14040, vs = 0}))
+T.check(o.law == "VS" and o.law_vs == 0 and not o.level, "without hold_lvl: the FMC's V/S (0) 36 ft under its altitude, as before")
+local h3 = V.new()
+o = V.update(h3, hl({alt = 13900, vs = 0}))
+T.check(o.law == "ALT" and o.law_alt == 13900 and o.kind == "far" and o.fma == V.FMA.PTH,
+    "176 ft under the hold's level: ALT where it is, VNAV PTH (FMSPG p.227: no climb)")
+o = V.update(h3, hl({alt = 13895, vs = -100}))
+T.check(o.law == "ALT" and o.law_alt == 13900, "kept as the FMC's V/S changes")
+o = V.update(h3, hl({alt = 13900, vs = -500, hold_lvl = false}))
+T.check(o.law == "VS", "over with hold_lvl gone")
+o = V.update(V.new(), hl({alt = 14026, vs = 0}))
+T.check(o.law == "VS" and o.law_vs == 0 and not o.level, "50 ft under it, not captured: the FMC's V/S (no climb)")
+o = V.update(V.new(), hl({mcp = 15000, alt = 15200, vs = -1500, cap_mcp = true, cap_fmc = true}))
+T.check(o.fma == V.FMA.ALT and o.kind == "mcp" and o.law_alt == 15000, "the MCP's 15,000 over the hold's level: captured first (VNAV ALT)")
+o = V.update(V.new(), hl({mcp = 14076, alt = 14200, vs = -800, cap_mcp = true, cap_fmc = true}))
+T.check(o.fma == V.FMA.PTH and o.kind == "fmc" and o.law_alt == 14076, "the MCP at the hold's level: the FMC's (VNAV PTH: FCOM p.1256)")
+local h7 = V.new()
+V.update(h7, hl({alt = 14600, vs = -1200, cap_fmc = true}))
+o = V.update(h7, hl({alt = 14076, vs = 0, mcp = 16000, cap_mcp = false}))
+T.check(o.fma == V.FMA.PTH and o.law == "ALT" and o.law_alt == 14076, "the MCP set over the airplane in the hold: the hold's level kept (VNAV PTH)")
+-- the climb and the cruise as before (hold_lvl is the descent's)
+o = V.update(V.new(), inp({hold_lvl = true}))
+T.check(o.fma == V.FMA.SPD and o.law == "FLCH", "the climb with hold_lvl set: VNAV SPD as before")
+
 T.done()
