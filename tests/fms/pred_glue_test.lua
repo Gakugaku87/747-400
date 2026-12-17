@@ -808,6 +808,18 @@ do
     T.equal(fms.ns.B747_fms_des_spd(), nil, "not in force in the descent: no descent speed constraint passed yet")
     st.rte.legs[iS].spd = 250
     RM.sequence(st, iS)
+    -- (2026-12-17) LNAV's sequencing ends a frame (after_physics) and makes
+    -- the predictions at once (B747_fmc_route_changed): those of the next
+    -- frame, made before VNAV's, with its 250 in force. Before, the speed
+    -- in force before it (here none) until the next predictions 10 s on
+    -- (s273 of 2026-12-17: VNAV's path 387 ft lower past SYMON, 321 past
+    -- CLIFY)
+    fms.ns.B747_fmc_route_changed()
+    rt:frame(1 / 30)
+    local pin = fms.ns.B747_fms_pred_input_last()
+    local p1 = pin and pin.spd_behind_list and pin.spd_behind_list[1]
+    local eff = (p1 and p1.spd) or (pin and pin.spd_behind)
+    T.check(eff == 250, "the predictions the frame after the sequencing: its 250 in force (" .. tostring(eff) .. ")")
     frames(0.5)
     T.equal(fms.ns.B747_fms_des_spd(), 250, "its 250 passed in the descent: in force")
     T.near(rt:get(VN .. "cas"), 250, 0.5, "VNAV's target 250 (ECON DES's faster)")
@@ -842,7 +854,13 @@ do
     T.check(line(7):find("^240/10000") and line(9):find("^%-%-%-/%-%-%-%-%-") and line(5):find("^250 "),
         "back above: 3L shown, 4L dashes (none entered), 2L 250: " .. line(5) .. "|" .. line(7) .. "|" .. line(9))
     local sS = fms.ns.B747_fms_pred_input(35000)
-    T.equal(sS.spd_behind, 250, "the predictions' spd_behind 250")
+    -- (2026-12-17) in the descent at its place behind the airplane
+    -- (spd_behind_list), none as the base: the path behind the airplane as
+    -- before its sequencing (B747.68.pred_model.lua's des_spds)
+    local b1 = sS.spd_behind_list and sS.spd_behind_list[1]
+    T.check(sS.spd_behind == nil and b1 ~= nil and b1.spd == 250 and b1.x <= 0,
+        string.format("the predictions: its 250 at its place behind the airplane (%s NM), no base (%s)",
+            tostring(b1 and b1.x), tostring(sS.spd_behind)))
     local rS = fms.ns.B747_pred_model.predict(sS)
     local hi, n = 0, 0
     for _, p in pairs(rS.pts) do

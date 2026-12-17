@@ -1803,6 +1803,19 @@ function B747_fms_pred_input(crz, rt, rtPts)
   -- windows at every waypoint kept it). A discontinuity passed: across it,
   -- as the predictions' direct; a leg without an end point ends the list
   local behind, behindList = nil, nil
+  -- (FMC-08) the descent's speed constraints passed (B747_fms_des_spd's):
+  -- (2026-12-17) in the descent those on this walk back at their places
+  -- (spdList: B747.68.pred_model.lua's spd_behind_list), the lowest of the
+  -- others in force from the airplane back as before (spdBase: one passed
+  -- in the cruise before the T/D, its place not known here). Before, all
+  -- of them in force behind the airplane too: a deceleration ending at the
+  -- waypoint went from the path behind it at its sequencing, and VNAV's
+  -- path, rounded over PATH_BLEND_S about the airplane, rose at once
+  -- (s273 of 2026-12-17: 96 ft past MUPTT; IRNMN2 offline 94 ft, 69 past
+  -- SYMON, 46 past CLIFY)
+  local spdBase, spdCnt = nil, nil
+  if phase == "des" or phase == "crz" then spdBase, spdCnt = B747_fms_des_spd() end
+  local spdList, spdPlaced = nil, nil
   if phase == "des" then
     local lat, lon, dacc = start.lat, start.lon, 0
     for k = #r.passed, 1, -1 do
@@ -1822,6 +1835,19 @@ function B747_fms_pred_input(crz, rt, rtPts)
             if k == #r.passed then behind = behindList[1] end
           end
         end
+        local v = spdCnt and spdCnt[pl]
+        if v then
+          spdList = spdList or {}
+          spdList[#spdList + 1] = {x = -dacc, spd = v}
+          spdPlaced = spdPlaced or {}
+          spdPlaced[pl] = true
+        end
+      end
+    end
+    if spdPlaced then
+      spdBase = nil
+      for l, v in pairs(spdCnt) do
+        if not spdPlaced[l] and (not spdBase or v < spdBase) then spdBase = v end
       end
     end
     -- (2026-12-17) in a holding pattern flown, its own constraint at its
@@ -1912,7 +1938,7 @@ function B747_fms_pred_input(crz, rt, rtPts)
     alt = math.max(0, simDR_pressureAlt1), cas = (simDR_onGround ~= 1 and simDR_ias_pilot > 100) and simDR_ias_pilot or nil,
     phase = phase, crz = crz, clb = clb, des = des, crzspd = crzspd, legs = legs, ed = ed, clb_last = clbLast,
     steps = steps, wind = {clb = 0, crz = 0, des = 0}, field = field, eo = eo, crz_des = crzDes, behind = behind, behind_list = behindList,
-    spd_behind = (phase == "des" or phase == "crz") and B747_fms_des_spd() or nil, clb_floor = floor, lead = lead}
+    spd_behind = spdBase, spd_behind_list = spdList, clb_floor = floor, lead = lead}
 end
 -- the ND's altitude profile points (6-1/6-2 step 8d3; notes/
 -- ATA-34-61-FMC.md §50; FCOM p.1149): the predictions' T/C, the next S/C
@@ -2536,13 +2562,27 @@ end
 -- only, on to the E/D: an estimate). Nil without one. (One local table:
 -- the main chunk is 2 locals short of LuaJIT's 200 at the company
 -- uplink's block, 2026-11-09)
-local desSpdS = {spd = nil, rwy = false, seen = setmetatable({}, {__mode = "k"})}
-function B747_fms_des_spd() return desSpdS.spd end
+-- (2026-12-17) cnt: the legs counted, each with its speed, for the
+-- predictions' places behind the airplane (B747_fms_pred_input's
+-- spd_behind_list)
+local desSpdS = {spd = nil, rwy = false, seen = setmetatable({}, {__mode = "k"}), cnt = setmetatable({}, {__mode = "k"})}
+-- (2026-12-17) brought up to date first: in each frame the predictions run
+-- before VNAV, which updated it, and LNAV's sequencing after both
+-- (after_physics), so the predictions a sequencing makes at once
+-- (B747_fmc_route_changed) read the speed in force before the waypoint's
+-- own. s273 of 2026-12-17: past SYMON's 250 kt VNAV's path 387 ft lower
+-- for the 10 s to the next predictions (MUPTT's 280 in force), past
+-- CLIFY's 210 kt 321 ft (BAYST's 240). The second value: the legs counted
+-- and their speeds
+function B747_fms_des_spd() desSpdS.update() return desSpdS.spd, desSpdS.cnt end
 function desSpdS.update()
   local S, st = desSpdS, B747_fmc_route
   local ph = vnavState.phase
   local inDes = st.active and simDR_onGround ~= 1 and (ph == "DES" or ph == "CRZ")
-  if not inDes then S.spd, S.rwy = nil, false end
+  if not inDes then
+    S.spd, S.rwy = nil, false
+    if next(S.cnt) then S.cnt = setmetatable({}, {__mode = "k"}) end
+  end
   local p = st.rte and st.rte.passed
   if not (p and #p > 0) or S.seen[p[#p]] then return end
   -- the legs passed since the last look, in the order passed
@@ -2554,8 +2594,9 @@ function desSpdS.update()
     if inDes and not S.rwy then
       if l.fix and l.fix.kind == "RWY" and l.proc ~= "SID" and not missed_leg(l) then
         S.rwy = true
-      elseif l.spd and l.proc ~= "SID" and not missed_leg(l) and (not S.spd or l.spd < S.spd) then
-        S.spd = l.spd
+      elseif l.spd and l.proc ~= "SID" and not missed_leg(l) then
+        S.cnt[l] = l.spd
+        if not S.spd or l.spd < S.spd then S.spd = l.spd end
       end
     end
   end

@@ -25,6 +25,10 @@
 -- ft under the level at the entry: the path levelled only over the fix,
 -- from 1,560 fpm. Now the level is the path's floor past the fix ahead,
 -- that corner rounded (B747.68.vnav_model.lua).
+-- (2026-12-17, §211) the glue's marks on the legs passed (des_seq: in the
+-- descent, past the T/D in the cruise, cleared by a missed approach) for
+-- the predictions' constraints behind the airplane, which the descent path
+-- bent by every constraint behind needs (blocks 1 and 3).
 B747_NAVDB_FOLDER = "tests/fms/data/navdb/"
 local T = dofile("tests/lib/check.lua")("vnav_hold")
 local xtlua = dofile("tests/lib/xtlua.lua")
@@ -40,8 +44,11 @@ local function clamp(v, lo, hi) return v < lo and lo or (v > hi and hi or v) end
 -- ILS 16R (crz_alt_delete_test's); in the air at 16,000 ft on the STAR 42
 -- NM before ALPHA, its earlier legs passed, LNAV and VNAV engaged, the
 -- MCP altitude 3,000 ft; fixCon the STAR's ALPHA's constraint in place of
--- its window (nil: kept), then HOLD AT ALPHA (holdCon its TGT ALT) and EXEC
-local function flight(fixCon, holdCon)
+-- its window (nil: kept), then HOLD AT ALPHA (holdCon its TGT ALT) and EXEC;
+-- opts (2026-12-17): alt the airplane's altitude, mcp the MCP's, keep_alt
+-- not put on the path, nohold no hold
+local function flight(fixCon, holdCon, opts)
+    opts = opts or {}
     local types = {["xtlua/loadtoFMS"] = "string"}
     for _, cdu in ipairs({"cdu1", "cdu2"}) do
         for n = 0, 15 do types["sim/cockpit2/radios/indicators/fms_" .. cdu .. "_text_line" .. n] = "string" end
@@ -115,7 +122,7 @@ local function flight(fixCon, holdCon)
         if l.fix and l.fix.ident == "ALPHA" and l.proc == "STAR" and not R.is_hold(l) then alpha = i break end
     end
     -- the airplane
-    local a = {lat = 36.2, lon = 140.5, hdg = 180, tas = 300, alt = 16000, bank = 0, vs = 0}
+    local a = {lat = 36.2, lon = 140.5, hdg = 180, tas = 300, alt = opts.alt or 16000, bank = 0, vs = 0}
     local function put()
         rt:set("sim/flightmodel/position/latitude", a.lat)
         rt:set("sim/flightmodel/position/longitude", a.lon)
@@ -137,23 +144,25 @@ local function flight(fixCon, holdCon)
         l.alt, l.alt2, l.akind = fixCon.alt, nil, fixCon.akind
     end
     P.B747_fmc_route_changed()
-    rt:set("laminar/B747/autopilot/heading/altitude_dial_ft", 3000)
+    rt:set("laminar/B747/autopilot/heading/altitude_dial_ft", opts.mcp or 3000)
     rt:set("laminar/B747/autopilot/vnav_state", 2)
     rt:set("laminar/B747/autopilot/lnav_state", 2)
     frames(3)
     P.B747_fms_preds_now()
     frames(3)
     -- on the path, on its vertical speed
-    a.alt = a.alt - rt:get("laminar/B747/fms/vnav/path_dev")
+    if not opts.keep_alt then a.alt = a.alt - rt:get("laminar/B747/fms/vnav/path_dev") end
     a.vs = math.min(rt:get("laminar/B747/fms/vnav/vs"), 0)
     a.gam = math.deg(math.asin(a.vs / 60 * 0.3048 / (a.tas * 1852 / 3600)))
     a.ap, a.ai = AP.new(), AP.inputs()
     a.ai.active, a.ai.mode, a.ai.pitch = true, "VNAV", a.gam + ALPHA
     put()
     frames(0.1)
-    local ih = R.hold_at(st, 1, 35000)
-    if holdCon then R.set_constraint(st, ih, holdCon, 35000) end
-    key("key/execute")
+    if not opts.nohold then
+        local ih = R.hold_at(st, 1, 35000)
+        if holdCon then R.set_constraint(st, ih, holdCon, 35000) end
+        key("key/execute")
+    end
     local f = {rt = rt, P = P, st = st, R = R, a = a, t = 0, key = key}
     -- fly `secs` (0.1 s steps); each(f) after each step (true: stop)
     function f.fly(secs, each)
@@ -178,7 +187,8 @@ local function flight(fixCon, holdCon)
             a.gam = a.gam + ((ai.pitch - ALPHA / math.cos(a.bank * RAD)) - a.gam) * dt / 3
             local vs = a.tas * 1852 / 3600 * math.sin(a.gam * RAD) / 0.3048 * 60
             local alt = a.alt + vs / 60 * dt
-            if alt < 3000 then alt, vs, a.gam = 3000, 0, 0 end
+            local mcp = opts.mcp or 3000
+            if alt < mcp and a.alt >= mcp then alt, vs, a.gam = mcp, 0, 0 end
             a.alt, a.vs = alt, vs
             put()
             if each and each(f) then return true end
@@ -297,6 +307,52 @@ do
         string.format("the minute after it on the path: %s to %s ft off it (before: 280 ft over it 21 s on, the path down from the fix at once)", ft(w.devLo), ft(w.devHi)))
     T.check(a.alt < 12000 - 1000 and math.abs(f.dev()) < 100,
         string.format("a minute on: down the path (%s ft, %s ft off it)", ft(a.alt), ft(f.dev())))
+    -- (2026-12-17) the legs passed in the descent marked by the glue's
+    -- sequencing (des_seq: the predictions' behind_list, section 165's
+    -- FMC-2b; the path bent by every constraint behind since section 211
+    -- moves without them), ALPHA's AT 12,000 behind the airplane; a missed
+    -- approach (the AFDS's G/A in the descent: FCOM p.1261-1262) clears
+    -- them (the review's F1: before, a second descent's path took the first
+    -- one's constraints behind it, 1,200 to 1,500 ft low)
+    local marked, aLeg = 0, nil
+    for _, l in ipairs(st.rte.passed) do
+        if l.des_seq then marked = marked + 1 end
+        if l.fix and l.fix.ident == "ALPHA" and l.proc == "STAR" and not R.is_hold(l) then aLeg = l end
+    end
+    T.check(aLeg and aLeg.des_seq and marked == 2, string.format("ALPHA and its hold passed in the descent marked by the glue (%d)", marked))
+    local s = P.B747_fms_pred_input_last()
+    local bl = s and s.behind_list
+    T.check(bl and bl[1] and bl[1].con.kind == "AT" and bl[1].con.a == 12000 and bl[1].x < 0,
+        string.format("the predictions: ALPHA's AT 12,000 behind (%s)", bl and bl[1] and string.format("%.1f NM", bl[1].x) or "none"))
+    f.rt:set("laminar/B747/autopilot/FMA/active_pitch_mode", 1)
+    f.fly(1)
+    marked = 0
+    for _, l in ipairs(st.rte.passed) do if l.des_seq then marked = marked + 1 end end
+    T.equal(f.rt:get("laminar/B747/fms/vnav/phase"), 2, "G/A in the descent: the missed approach, its CRZ ALT 4,000 under the airplane (the cruise)")
+    T.equal(marked, 0, "the descent's marks cleared")
+end
+
+-- 3. (2026-12-17) at the cruise altitude FL350 past the T/D with the MCP
+-- not set down (VNAV ALT: the late descent), no hold: ALPHA passed marked
+-- (the glue's sequencing past the T/D in the cruise, the review's F2: before,
+-- not marked and dropped from behind the airplane at the next sequencing)
+do
+    local f = flight({alt = 12000, akind = ""}, nil, {alt = 35000, mcp = 35000, keep_alt = true, nohold = true})
+    local P, st, R, a = f.P, f.st, f.R, f.a
+    T.equal(f.rt:get("laminar/B747/fms/vnav/phase"), 2, "at FL350, the MCP there: the cruise")
+    local td = P.B747_fms_vnav_td()
+    T.check(td and td <= 0, "the T/D behind: " .. tostring(td))
+    f.fly(900, function()
+        return not (st.rte.legs[1].fix and st.rte.legs[1].fix.ident == "ALPHA")
+    end)
+    local aLeg = nil
+    for _, l in ipairs(st.rte.passed) do
+        if l.fix and l.fix.ident == "ALPHA" and l.proc == "STAR" then aLeg = l end
+    end
+    T.check(aLeg ~= nil and st.rte.legs[1].fix and st.rte.legs[1].fix.ident == "ZZV", "ALPHA passed: ZZV next")
+    T.check(aLeg and aLeg.des_seq, "ALPHA passed past the T/D in the cruise: marked")
+    T.near(a.alt, 35000, 50, "still at FL350: " .. ft(a.alt))
+    T.equal(f.rt:get("laminar/B747/fms/vnav/phase"), 2, "still the cruise phase")
 end
 
 -- 2. the hold's TGT ALT 11000B (AT OR BELOW under the path's 11,859 at
