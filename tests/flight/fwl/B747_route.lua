@@ -9,6 +9,20 @@
 --   FlyWithLua/B747_route/clear   empty the flight plan
 --   FlyWithLua/B747_route/dump    write every entry of the flight plan to
 --                                 Output/B747_flighttest/route_dump.txt
+--   FlyWithLua/B747_route/time    (v4, 2026-12-19; notes/ATA-34-61-FMC.md
+--                                 section 219) the X-Plane FMS calls the FMS
+--                                 bridge makes at a route change, timed one
+--                                 a frame: the entries cleared one by one,
+--                                 XPLMLoadFMSFlightPlan of a few plans
+--                                 (airports not loaded yet and loaded, with
+--                                 and without DEPRWY/DESRWY, 3 and 28 rows,
+--                                 one over another without a clear), the
+--                                 entries counted at once and the next
+--                                 frame; appended to
+--                                 Output/B747_flighttest/route_time.txt.
+--                                 For a 747 with no route in its FMC (its
+--                                 bridge loads nothing then); leaves the
+--                                 flight plan empty
 -- route.txt: one entry per line, "#" starts a comment:
 --   IDENT LAT LON ALT [ACTIVE]
 -- IDENT is looked up among the airports, VORs, NDBs and fixes nearest to
@@ -23,7 +37,7 @@
 -- navaid type, 1 airport, 2 NDB, 4 VOR, 512 fix, 2048 position), then the
 -- entry being flown to and the one displayed.
 
-local VERSION = "3"
+local VERSION = "4"
 
 if not string.find(AIRCRAFT_PATH or "", "747-400", 1, true) then
     logMsg("B747 route: not the 747-400, inactive")
@@ -59,6 +73,7 @@ ffi.cdef [[
                              float *outLat, float *outLon);
     int  XPLMGetDestinationFMSEntry(void);
     int  XPLMGetDisplayedFMSEntry(void);
+    void XPLMLoadFMSFlightPlan(int inDevice, const char *inBuffer, unsigned int inBufferLen);
 ]]
 
 local OUT_DIR = SYSTEM_DIRECTORY .. "Output/B747_flighttest/"
@@ -143,7 +158,109 @@ function B747RT_dump()
     logMsg(string.format("B747 route: %d entries written", n))
 end
 
+-- (v4) the timed loads: one step a frame (the bridge loads once a frame);
+-- os.clock is the wall clock in ms on Windows
+local function fms_plan(head, rows)
+    local t = {"I", "1100 Version", "CYCLE 2611"}
+    for _, h in ipairs(head) do t[#t + 1] = h end
+    t[#t + 1] = "NUMENR " .. #rows
+    for _, r in ipairs(rows) do t[#t + 1] = r end
+    return table.concat(t, "\n") .. "\n"
+end
+local function fms_row(typ, id, via, alt, lat, lon)
+    return string.format("%d %s %s %.6f %.6f %.6f", typ, id, via, alt, lat, lon)
+end
+local EGLL = fms_row(1, "EGLL", "ADEP", 83, 51.477500, -0.461389)
+local RW27R = fms_row(28, "RW27R", "DRCT", 77, 51.477700, -0.433000)
+local LFPG = fms_row(1, "LFPG", "ADES", 392, 49.009722, 2.547778)
+local EDDF = fms_row(1, "EDDF", "ADEP", 364, 50.033333, 8.570556)
+local RW25C = fms_row(28, "RW25C", "DRCT", 364, 50.045000, 8.586944)
+local LOWW = fms_row(1, "LOWW", "ADES", 600, 48.110278, 16.569722)
+local KSEA = fms_row(1, "KSEA", "ADEP", 433, 47.449000, -122.309306)
+local RW16L = fms_row(28, "RW16L", "DRCT", 429, 47.463800, -122.307900)
+local KLAX = fms_row(1, "KLAX", "ADES", 128, 33.942500, -118.408056)
+local PLAN_E = fms_plan({"ADEP EGLL", "DEPRWY RW27R", "ADES LFPG", "DESRWY RW26L"}, {EGLL, RW27R, LFPG})
+local PLAN_F = fms_plan({"ADEP EDDF", "ADES LOWW"}, {EDDF, RW25C, LOWW})
+local PLAN_F2 = fms_plan({"ADEP EDDF", "DEPRWY RW25C", "ADES LOWW", "DESRWY RW29"}, {EDDF, RW25C, LOWW})
+local rows_d = {KSEA, RW16L}
+for i = 1, 25 do
+    local f = i / 26
+    rows_d[#rows_d + 1] = fms_row(28, string.format("P%02d", i), "DRCT", 35000,
+        47.4638 + (33.9425 - 47.4638) * f, -122.3079 + (-118.408056 + 122.3079) * f)
+end
+rows_d[#rows_d + 1] = KLAX
+local PLAN_D = fms_plan({"ADEP KSEA", "DEPRWY RW16L", "ADES KLAX", "DESRWY RW24R"}, rows_d)
+local TIME_STEPS = {
+    {"clear", "what is there"},
+    {"load", "E EGLL-LFPG, DEPRWY/DESRWY, 3 rows, airports cold", PLAN_E},
+    {"load", "E again, no clear", PLAN_E},
+    {"clear", "E"},
+    {"load", "F EDDF-LOWW, no DEPRWY/DESRWY, 3 rows, cold", PLAN_F},
+    {"clear", "F"},
+    {"load", "F2 EDDF-LOWW, DEPRWY/DESRWY, 3 rows, warm", PLAN_F2},
+    {"clear", "F2"},
+    {"load", "D KSEA-KLAX, DEPRWY/DESRWY, 28 rows, cold", PLAN_D},
+    {"load", "E over D, no clear", PLAN_E},
+    {"clear", "after E over D"},
+    {"load", "D again, warm", PLAN_D},
+    {"clear", "D, 28 rows one by one"},
+    {"load", "E again, warm", PLAN_E},
+    {"clear", "E, left empty"},
+}
+local time_step, time_out = nil, nil
+local function fms_count_ids()
+    local n = XPLM.XPLMCountFMSEntries()
+    local typ, id, ref, alt = ffi.new("int[1]"), ffi.new("char[256]"), ffi.new("int[1]"), ffi.new("int[1]")
+    local lat, lon = ffi.new("float[1]"), ffi.new("float[1]")
+    local s = {}
+    for i = 0, math.min(n, 6) - 1 do
+        XPLM.XPLMGetFMSEntryInfo(i, typ, id, ref, alt, lat, lon)
+        s[#s + 1] = ffi.string(id)
+    end
+    if n > 6 then s[#s + 1] = "..." end
+    return n, table.concat(s, " ")
+end
+function B747RT_time()
+    if time_step then return end
+    time_out = {"B747 route v" .. VERSION .. " timed X-Plane FMS calls " .. os.date("%Y-%m-%d %H:%M:%S")
+        .. " (one a frame; s, entries before, at once after, the next frame)"}
+    time_step = 1
+end
+function B747RT_time_frame()
+    if not time_step then return end
+    if time_step > 1 then
+        local n, ids = fms_count_ids()
+        time_out[#time_out] = time_out[#time_out] .. string.format("; next frame %d: %s", n, ids)
+    end
+    local st = TIME_STEPS[time_step]
+    if not st then
+        local f = io.open(OUT_DIR .. "route_time.txt", "a")
+        if f then
+            f:write(table.concat(time_out, "\n"), "\n\n")
+            f:close()
+        end
+        logMsg("B747 route: the timed loads written")
+        time_step, time_out = nil, nil
+        return
+    end
+    local before = XPLM.XPLMCountFMSEntries()
+    local t0 = os.clock()
+    if st[1] == "clear" then
+        for i = before - 1, 0, -1 do XPLM.XPLMClearFMSEntry(i) end
+    else
+        XPLM.XPLMLoadFMSFlightPlan(0, st[3], #st[3])
+    end
+    local dt = os.clock() - t0
+    local n, ids = fms_count_ids()
+    time_out[#time_out + 1] = string.format("%2d %-5s %-52s %6.3f s  %d before, %d after: %s", time_step, st[1], st[2],
+        dt, before, n, ids)
+    time_step = time_step + 1
+end
+do_every_frame("B747RT_time_frame()")
+
 create_command("FlyWithLua/B747_route/load", "B747 test route: load route.txt into the FMS", "B747RT_load()", "", "")
 create_command("FlyWithLua/B747_route/clear", "B747 test route: empty the FMS", "B747RT_clear()", "", "")
 create_command("FlyWithLua/B747_route/dump", "B747 test route: write the FMS entries", "B747RT_dump()", "", "")
+create_command("FlyWithLua/B747_route/time", "B747 test route: time X-Plane's FMS calls (notes section 219)",
+    "B747RT_time()", "", "")
 logMsg("B747 route v" .. VERSION .. ": ready")
