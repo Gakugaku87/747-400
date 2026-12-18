@@ -15,9 +15,15 @@ Until then, and without the bridge, the nearest VOR's as before. The NDs
 the airplane.
 
 XTLua gives a read the value fetched at the read before it (the first
-none): the grid read at one check fits at a later one (vmodel_ok refuses a
-read of zeros). After MAGVAR_TRIES reads that do not fit, the nearest VOR's
-for the flight.
+none), and every element's read costs as much as the whole array's length
+(2026-12-18, notes/ATA-34-61-FMC.md §215: XTLua 2.4.6's xpmtdatarefs.cpp,
+XTGetDatavf, copies the array's list of elements twice a read, under the
+lock X-Plane's frame takes too; the 16,380 reads in one frame took the FMS
+module's frame 0.3 to 1.6 s at every load, Output/B747_hitches.txt's part
+"magvar" 0.58, 0.60 and 0.58 s). So the grid is read MV_CHUNK elements a frame,
+twice: the first pass asks XTLua for every element, the second keeps the
+values fetched since (vmodel_ok still refuses a read of zeros). After
+MAGVAR_TRIES reads that do not fit, the nearest VOR's for the flight.
 
   laminar/B747/fms/magvar/state  0 waiting for the bridge's grid, 1 in use,
       -1 given up (its reads did not fit)
@@ -33,25 +39,48 @@ B747DR_fms_magvar_here = deferred_dataref("laminar/B747/fms/magvar/here", "numbe
 
 local MAGVAR_S, MAGVAR_TRIES = 2, 10
 local MV_STEP, MV_NLAT, MV_NLON = 2, 91, 180
+local MV_N = MV_NLAT * MV_NLON
+-- (2026-12-18) the grid's elements read a frame: about 4.5 ms at the 35 us a
+-- read the hitch log showed (16,380 in 0.58 s; estimate), the two passes in
+-- 256 frames
+local MV_CHUNK = 128
 local magvarAt, magvarTries, magvarModel = nil, 0, nil
+-- a read of the grid under way: its pass (0 none, 1 asking, 2 keeping), the
+-- next element, the values kept
+local mvPass, mvNext, mvValues = 0, 0, nil
 
--- the bridge's grid as the model's table (B747.68.navdb.lua's M.vmodel)
-local function magvar_read()
-  local v = {}
-  for i = 0, MV_NLAT * MV_NLON - 1 do v[i + 1] = B747DR_fms_magvar_grid[i] or 0 end
-  return {step = MV_STEP, nlat = MV_NLAT, nlon = MV_NLON, v = v}
-end
-
--- each frame (after_physics), at work every MAGVAR_S seconds
+-- each frame (after_physics): at work every MAGVAR_S seconds, and every
+-- frame while the grid is being read
 function B747_magvar_update()
-  if magvarAt and simDRTime >= magvarAt and simDRTime - magvarAt < MAGVAR_S then return end
-  magvarAt = simDRTime
-  if magvarModel then
-    B747DR_fms_magvar_here = B747_navdb.model_variation(magvarModel, simDR_latitude, simDR_longitude)
+  if mvPass == 0 then
+    if magvarAt and simDRTime >= magvarAt and simDRTime - magvarAt < MAGVAR_S then return end
+    magvarAt = simDRTime
+    if magvarModel then
+      B747DR_fms_magvar_here = B747_navdb.model_variation(magvarModel, simDR_latitude, simDR_longitude)
+      return
+    end
+    if magvarTries >= MAGVAR_TRIES or (B747DR_fms_magvar_ready or 0) < 0.5 then return end
+    mvPass, mvNext, mvValues = 1, 0, {}
+  end
+  -- MV_CHUNK elements of the pass: the first only reads them (XTLua fetches
+  -- them after this frame), the second keeps them as the model's table
+  -- (B747.68.navdb.lua's M.vmodel: from 1)
+  local grid, last = B747DR_fms_magvar_grid, math.min(mvNext + MV_CHUNK, MV_N) - 1
+  if mvPass == 1 then
+    for i = mvNext, last do local _ = grid[i] end
+  else
+    local v = mvValues
+    for i = mvNext, last do v[i + 1] = grid[i] or 0 end
+  end
+  mvNext = last + 1
+  if mvNext < MV_N then return end
+  if mvPass == 1 then
+    mvPass, mvNext = 2, 0
     return
   end
-  if magvarTries >= MAGVAR_TRIES or (B747DR_fms_magvar_ready or 0) < 0.5 then return end
-  local m = magvar_read()
+  local m = {step = MV_STEP, nlat = MV_NLAT, nlon = MV_NLON, v = mvValues}
+  mvPass, mvValues = 0, nil
+  magvarAt = simDRTime
   -- X-Plane's variation to compare only inside the MAGVAR area (the model
   -- unused outside it, the grid's error large near the magnetic poles)
   local west = B747_navdb.in_magvar_area(simDR_latitude, simDR_longitude) and simDR_variation or nil

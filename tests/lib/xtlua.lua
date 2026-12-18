@@ -134,6 +134,11 @@ Runtime.__index = Runtime
 -- X-Plane s259): a read gives the value fetched at that dataref's previous
 -- read, fetched at the end of the frame (the first read 0 or ""); a dataref
 -- not read for a while gives an old value. The others as before (at once).
+-- An array's elements each so (2026-12-18: XTLua 2.4.6's xpmtdatarefs.cpp,
+-- XTGetDatavf takes an element's cached value and marks the array; the
+-- frame's refresh fetches it, in 32-element chunks from the first one read:
+-- here only the elements read, the stricter case). rt.array_reads counts
+-- every array's element reads (name -> reads), lagged or not.
 function M.new(opts)
     opts = opts or {}
     local rt = setmetatable({
@@ -150,6 +155,9 @@ function M.new(opts)
         lagged = {},      -- opts.lagged: name -> true
         lag_cache = {},   -- name -> the value fetched at its last read
         lag_want = {},    -- name -> read this frame (fetched at the frame's end)
+        lag_cache_arr = {}, -- a lagged array's name -> {element -> value fetched}
+        lag_want_arr = {},  -- a lagged array's name -> {element -> true} read this frame
+        array_reads = {},   -- name -> its elements' reads so far
     }, Runtime)
     for _, name in ipairs(opts.lagged or {}) do rt.lagged[name] = true end
     for name, t in pairs(dataref_types()) do rt.types[name] = t end
@@ -273,6 +281,15 @@ local function c_functions(rt, module)
         rt.written[name] = true
     end
     c.XTLuaGetArray = function(name, i)
+        rt.array_reads[name] = (rt.array_reads[name] or 0) + 1
+        if rt.lagged[name] then
+            local want = rt.lag_want_arr[name]
+            if not want then want = {}; rt.lag_want_arr[name] = want end
+            want[i] = true
+            local cache = rt.lag_cache_arr[name]
+            local v = cache and cache[i]
+            return type(v) == "number" and v or 0
+        end
         local v = rt:raw(name)
         if type(v) ~= "table" then return 0 end
         return v[i] or 0
@@ -406,6 +423,14 @@ function Runtime:frame(dt)
     -- the lagged reads' fetch: the values now, for their next reads
     for name in pairs(self.lag_want) do self.lag_cache[name] = self:raw(name) end
     self.lag_want = {}
+    for name, want in pairs(self.lag_want_arr) do
+        local v, cache = self:raw(name), self.lag_cache_arr[name]
+        if not cache then cache = {}; self.lag_cache_arr[name] = cache end
+        if type(v) == "table" then
+            for i in pairs(want) do cache[i] = v[i] or 0 end
+        end
+    end
+    self.lag_want_arr = {}
 end
 
 -- XTLua's controlObject (xtlua/controlObject): the mock keeps every row a
