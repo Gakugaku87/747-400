@@ -20,6 +20,7 @@
 -- Pure: the glue reads the files (io.open) and gives their text.
 --   local S = B747_simbrief_model                     -- in XTLua, after dofile
 --   local S = dofile(".../B747.68.simbrief_model.lua") -- in the tests
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_simbrief_model = M
 

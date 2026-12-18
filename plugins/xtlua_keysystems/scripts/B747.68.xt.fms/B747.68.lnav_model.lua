@@ -40,6 +40,7 @@
 -- the commands and the messages out.
 --   local L = B747_lnav_model                      -- in XTLua, after dofile
 --   local L = dofile(".../B747.68.lnav_model.lua") -- in the tests
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_lnav_model = M
 

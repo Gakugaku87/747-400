@@ -15,6 +15,7 @@
 --   local t = P.tables(engine_type)        -- laminar/B747/engines/type: 0 PW, 1 GE, 2 RR
 --   local mach, kias, ff = P.lrc(t, weight_kg, altitude_ft)
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_perf_db = M
 

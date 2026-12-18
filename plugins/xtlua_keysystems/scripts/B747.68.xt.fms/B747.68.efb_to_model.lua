@@ -58,6 +58,7 @@
 -- contam = {limit_kg, vmcg_kg, adjust_kg, vmcg_limited} on a contaminated
 -- runway; v1, vr, v2, vmbe, vmbe_check; thrust (EPR or %N1), thrust_n1 (true for
 -- N1), thrust_red (%); trim; vref30.
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_efb_to_model = M
 

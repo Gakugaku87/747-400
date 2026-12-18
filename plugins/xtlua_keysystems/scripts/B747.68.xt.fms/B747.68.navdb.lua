@@ -22,6 +22,7 @@
 -- fixture folder in the tests).
 --   local N = B747_navdb                       -- in XTLua, after dofile
 --   local N = dofile(".../B747.68.navdb.lua")  -- in the tests
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_navdb = M
 

@@ -47,6 +47,7 @@
 --   local s = M.new()
 --   local out = M.update(s, inp)          -- about once a second
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_navperf_model = M
 

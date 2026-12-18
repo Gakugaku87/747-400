@@ -22,6 +22,7 @@
 --   local s = M.new()
 --   M.choose(s, cands)                     -- the FMC's stations, each update
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_tune_model = M
 

@@ -17,6 +17,7 @@
 -- Pure: the glue gives the navigation database module and its database.
 --   local R = B747_route_model                     -- in XTLua, after dofile
 --   local R = dofile(".../B747.68.route_model.lua") -- in the tests
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_route_model = M
 

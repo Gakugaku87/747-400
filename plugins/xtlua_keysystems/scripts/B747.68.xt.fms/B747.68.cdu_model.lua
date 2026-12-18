@@ -32,6 +32,7 @@
 -- Pure functions: the CDU glue (B744.createfms.lua) runs them.
 --   local C = B747_cdu_model                       -- in XTLua, after dofile
 --   local C = dofile(".../B747.68.cdu_model.lua")  -- in the tests
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_cdu_model = M
 

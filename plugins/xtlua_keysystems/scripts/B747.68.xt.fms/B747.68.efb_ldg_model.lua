@@ -92,6 +92,7 @@
 --    altitude -2,000 (estimate: the FPPM charts' lowest) to 10,000 ft and
 --    runway slope +/-2 % (FCOM p.77 (L.10.1)), tailwind beyond 15 kt (PW
 --    and RR, the 109) or 10 kt (GE, the 570) (FCOM p.77 (L.10.1)).
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_efb_ldg_model = M
 

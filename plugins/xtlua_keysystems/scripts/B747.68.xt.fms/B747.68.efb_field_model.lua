@@ -57,6 +57,7 @@
 --    segment is carried on (estimate; only small extensions inside the
 --    charts' limits use it).
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_efb_field_model = M
 

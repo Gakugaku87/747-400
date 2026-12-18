@@ -23,6 +23,7 @@
 -- highest first), a leg's winds l.wind[ft] = {dir, kt} (true degrees the
 -- wind blows from, knots), its temperature l.oat = {ft, c}.
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_wind_model = M
 

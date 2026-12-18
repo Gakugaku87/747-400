@@ -96,6 +96,7 @@
 -- reads a path from the module's own folder). Each load guarded: one that
 -- fails leaves the window's answers "EFB NOT LOADED", not the FMC stopped
 -- (an error in a module stops every module of its XTLua plugin)
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local EEC = "../../../xtlua/scripts/B747.42.xt.EEC/"
 local efbLoaded = true
 for _, path in ipairs({"B747.68.efb_field_model.lua", "B747.68.efb_limits_model.lua", "B747.68.efb_to_model.lua",

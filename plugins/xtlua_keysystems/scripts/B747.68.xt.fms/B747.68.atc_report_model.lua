@@ -30,6 +30,7 @@
 --   local els = A.elements(rep, ctx)       -- ctx: the FMC's values
 --   local err = A.enter(rep, "alt", "FL330", ctx)
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_atc_report_model = M
 M.INVALID = "INVALID ENTRY"

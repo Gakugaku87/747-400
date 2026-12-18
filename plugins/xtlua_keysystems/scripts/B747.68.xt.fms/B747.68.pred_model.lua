@@ -31,6 +31,7 @@
 -- Distances in NM along the route from the present position, altitudes in
 -- ft, speeds in kt (CAS) and Mach, weights and fuel in kg, times in s.
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_pred_model = M
 

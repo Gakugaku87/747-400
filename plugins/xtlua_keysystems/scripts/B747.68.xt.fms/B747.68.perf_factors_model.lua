@@ -34,6 +34,7 @@
 --   local new, err = F.enter(field, text)      -- the changed values, or nil and the message
 --   local t = F.text(v)                        -- the page's fields
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_perf_factors_model = M
 
