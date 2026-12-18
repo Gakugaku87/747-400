@@ -523,6 +523,38 @@ do
             or (c.kind == "W" and h > c.b - 5 and h < c.a + 5)
         T.check(ok, string.format("IRNMN2: %s at %.0f ft (%s %d/%s)", W[i][1], h, c.kind, c.a, tostring(c.b)))
     end
+    -- (2026-12-18, §214) each waypoint sequenced at a fly-by turn's
+    -- bisector, its place along the path (the legs' count of the turn)
+    -- still 0.05 NM ahead: behind at x 0.05 (the glue's), before the first
+    -- leg ahead. The path the cruise made (before, x over 0 left out: the
+    -- constraint gone at its sequencing)
+    local function path2(e, last, alt)
+        local legs, prev = {}, e
+        for i, w in ipairs(W) do
+            if i > last then
+                legs[#legs + 1] = {name = w[1], dist = prev - w[2], con = w[3], spd = w[4]}
+                prev = w[2]
+            end
+        end
+        local bl, sl = {}, {}
+        for j = last, 1, -1 do
+            bl[#bl + 1] = {x = -(W[j][2] - e), con = W[j][3]}
+            if W[j][4] then sl[#sl + 1] = {x = -(W[j][2] - e), spd = W[j][4]} end
+        end
+        return PM.predict{P = P, t = pw, gw = 235000, fuel = 9000, alt = alt, phase = "des",
+            crz = 37000, clb = clb, des = desK, crzspd = {mach = 0.858}, legs = legs, ed = #legs, clb_last = 0,
+            behind = bl[1], behind_list = bl, spd_behind_list = #sl > 0 and sl or nil}
+    end
+    local worstF, whereF = 0, ""
+    for k = 1, #W - 1 do
+        local e = W[k][2] + 0.05
+        local rf = path2(e, k, h_at(r0, 90, e))
+        for i = k + 1, #W do
+            local d = math.abs(h_at(rf, e, W[i][2]) - h_at(r0, 90, W[i][2]))
+            if d > worstF then worstF, whereF = d, W[k][1] .. " at " .. W[i][1] end
+        end
+    end
+    T.check(worstF < 1, string.format("IRNMN2 sequenced at fly-by bisectors, each 0.05 NM before its place: the path the cruise made (at most %.1f ft off, %s)", worstF, whereF))
 end
 
 -- (2026-11-11) random STARs built back from the runway (feasible altitudes;
