@@ -376,7 +376,7 @@ GAP ID の接頭辞：`LIGHT`。2026-10-23 作成。コードは `overhaul` ブ�
 | 7-2e | 操縦室照明の電源（AC 4 の喪失で standby、AC 3 と GSB の喪失）、FLIGHT DECK ACCESS LIGHTS の論理 | LIGHT-07、16 |
 
 - LIGHT-01（ELEC の状態の書き込み）は 1-1（電源）の作り直しで済み（電源モジュールが `ext_pwr*_on`・`apu_pwr*_on` を書く）。LIGHT-14 の酸素の部分も済（2026-10-29）。
-- LIGHT-12（BEACON の LWR と BOTH）は、X-Plane の beacon が 1 つで、分けるには OBJ の灯の index を分ける必要がある（承認事項）。今は残す。
+- LIGHT-12（BEACON の LWR と BOTH）は、X-Plane の beacon が 1 つで、分けるには OBJ の灯の index を分ける必要がある（承認事項）。今は残す。→ 2026-12-19 に済（§17：OBJ の下の灯を index 1 にし、照明モジュールが override で上と下を分けて光らせる）。
 
 ## 11. 7-2a（2026-11-01）
 
@@ -396,7 +396,7 @@ GAP ID の接頭辞：`LIGHT`。2026-10-23 作成。コードは `overhaul` ブ�
   - nav、beacon（LWR か BOTH）、strobe、wing、logo：GSB（ATA33 p.326・340・348・354・358）。
   - 前は 747 の母線を見ず、X-Plane の bus 1 で通電していた（バッテリーだけでも点きえた）。
 - quick start（AI）の NAV と LOGO の手順を ON = 0 にした（LIGHT-15）。前は NAV がスイッチを動かさず時間切れになり、LOGO は点いていれば消して成功としていた。
-- BEACON の LWR と BOTH は今も同じ（LIGHT-12、§10）。
+- BEACON の LWR と BOTH は今も同じ（LIGHT-12、§10）。→ 2026-12-19 に分けた（§17）。
 - 試験：`tests/lighting/light_model_test.lua`（減光、母線、空地、スイッチ）、`lighting_module_test.lua`（スイッチと X-Plane の灯の対応 §3.2、gear lever UP の減光、空中の turnoff・taxi、GSB と AC の喪失）。X-Plane：`s208_lights_exterior`（夜の RJAA 34L、エンジン運転中。全部 OFF → 1 つずつ ON で X-Plane の灯の対応、地上の turnoff・taxi、外から撮る → OFF で消える）。lever UP の減光と空中は回帰試験だけ。
 
 ## 13. 7-2c（2026-11-01）
@@ -457,3 +457,85 @@ GAP ID の接頭辞：`LIGHT`。2026-10-23 作成。コードは `overhaul` ブ�
 - 客室灯（X-Plane の generic light 25。夜に地上か 10,000 ft より上で 0.25、その間の飛行中は 0.001、自動始動・自動搭乗のときは客室灯のスイッチで）は、X-Plane の APU 発電機・GPU・エンジンの発電機と cross tie で電源を見ていた。747 の AC bus 1–4 のどれかに電源があれば点くようにした（`laminar/B747/electrical/bus/any_ac`）。客室灯の母線は資料に無い（ATA33 p.94–100 の ACESS は制御だけ）ので推定。
 - 照明モジュールが読まずに残していた X-Plane の電源の dataref（`bus_volts`、発電機、GPU、cross tie）の bind も消した。2 回目の `simDR_OAT` の bind（読み取り専用の気温に書いていた：PROGRESS の「気づいたこと」）も消した。
 - 試験：`lighting_module_test`（夜に AC があれば点く、X-Plane の APU 発電機が入っていても AC が無ければ消える、昼は消える）。X-Plane（2026-11-04）：`s226` に客室灯の確認を足して 39/39（夜の地上で 0.25）。
+
+## 17. 衝突防止灯の LWR と BOTH、点滅（2026-12-19：LIGHT-12）
+
+- 資料：
+  - FCOM p.451–452 (1.30.17–18)：BEACON の LWR は下の赤い衝突防止灯だけ、BOTH は上と下。
+  - ATA33 p.342（33-50 p.104）：
+    - 上と下の赤いビーコンはストロボ型。翼端と尾部の白いストロボと同じく、どれもキセノン管で、毎分約 48 回強く光る。
+    - 電源（時間を区切った高電圧のパルス）は灯ごとに別で、5 つとも同じもの。
+  - ATA33 p.348（33-50 p.110）：BEACON スイッチで GSB の 115 V AC が電源へ行く。スイッチは LOWER・OFF・BOTH。
+  - ATA33 p.349（33-50 p.111、系統図。絵で読んだ）：スイッチの 2 つの極のうち、上の灯の電源へ行く極は BOTH だけ、下の灯の電源へ行く極は LOWER と BOTH で閉じる。
+  - ATA33 p.354（33-50 p.116）：ストロボも毎分約 48 回。
+- 前：
+  - 照明モジュールは `beacon_lights_on`（スイッチ 1 つ）だけを書いていた。X-Plane が上と下を同じに光らせていた（LWR でも上が光る）。
+  - 点滅の間隔と形は X-Plane のもの（下の X-Plane の 1 回目）。
+- 今：
+  - `B747.90.light_model.lua`：
+    - 入力に `sw.beacon_both`（BOTH）を足した。
+    - `out.beacon_lower`（LWR か BOTH）と `out.beacon_upper`（BOTH だけ）を返す。`out.beacon` は今までどおりどちらか。
+    - 点滅は `M.flash(age, shape)`：電源が入ってからの秒から明るさを返す。周期 `M.FLASH_PERIOD` は 60/48 = 1.25 秒。
+    - 閃光の形（`M.BEACON_FLASH`、`M.STROBE_FLASH`）は、X-Plane のストロボの閃光に合わせた：明るさ 1.0 を 0.065 秒（`M.FLASH_LIT`）。
+      - ビーコンも同じ形にした。どれもキセノン管（ATA33 p.342）なので。
+      - X-Plane 本来のビーコンは、回転灯のようにゆっくり明るくなって消える形（下の 1 回目）で、キセノン管の閃光と合わない。
+  - 照明モジュール：
+    - X-Plane の `sim/flightmodel2/lights/override_beacons_and_strobes` を 1 にする（毎フレーム、1 でなければ書く。機体を降ろすとき 0）。
+    - 書く値：
+      - `beacon_brightness_ratio` の [0] に上、[1] に下。[2]・[3] は 0。
+      - `strobe_brightness_ratio` の [0]〜[3] にストロボ。
+      - `strobe_flash_now` に、ストロボが光っているか。
+    - 灯（上、下、ストロボ）ごとに、電源が入った時刻（X-Plane の `total_running_time_sec`）から数える。
+      - 最初の光は電源が入ってすぐ（推定。電源が充電してから光るまでの時間は資料に無い）。
+      - 電源ごとの周期のずれは入れない。OFF から BOTH にすれば、上と下は揃って光る。LWR から BOTH にすれば、上は遅れて始まる。
+    - `beacon_lights_on` と `strobe_lights_on` は、今までどおりスイッチの値（X-Plane とほかのプラグインが読む）。
+  - `objects/Landing_lights.obj`（このリポジトリの外。カスタム acf の `_obja` 66）：
+    - 下のビーコンの 2 行（235・236 行の `airplane_beacon_strobe` と `_sp`）の INDEX を 0 → 1 にした。
+    - 上のビーコン（238・239 行）とストロボ（73・74・147・148・241・243 行）は 0 のまま。
+    - X-Plane の `lights.txt` の `airplane_beacon_strobe` は「プラグインが光らせるビーコン」用で、INDEX で `beacon_brightness_ratio` の要素を選ぶ。
+    - 形は変えていない。
+    - 非公開の assets リポジトリにも同じ変更を入れた。
+    - 変更前のファイルは `D:\747-400-local-assets\backup_20261219_beacon\`。
+    - 利用者の「OBJが読むdatarefの変更もやっていいよ」（2026-12-15）による。
+  - 3 つのストロボ（左右の翼端と尾部）は、OBJ でどれも INDEX 0 で、同時に光る（同じ STROBE スイッチで同時に電源が入る。電源ごとのずれは入れない）。
+- 試験：
+  - `light_model_test.lua`：
+    - BOTH で上と下、LWR で下だけ。OFF と GSB なしで消える。空中でも同じ。
+    - 周期 1.25 秒、60 秒で 48 回。1 回の光は 0.065 秒。電源なしで暗い。
+  - `lighting_module_test.lua`：
+    - override が 1。
+    - BOTH で上と下が 10 秒に 8〜9 回。LWR で上が暗く、下が光る。
+    - ストロボの 4 つが同じ。`strobe_flash_now` がストロボと一致する。
+    - OFF と GSB なしで暗い。機体を降ろすと override 0。
+  - HEAD のコードでは 2 つの試験が落ちる（`M.flash` が無い。override 0 で光らない）。
+  - `tests/static/sim_datarefs.tsv`：照明のモジュールが新しく読む X-Plane の dataref 4 つを足した（`sim_datarefs` 34 件。書き直す前は、この 1 本が全体の回帰試験で落ちた）。
+  - 全体の回帰試験（2026-12-19 08:07、X-Plane を止めて）：384 本のうち 383 本、27,185 件が合格。落ちた 1 本は上の `sim_datarefs`（一覧を書き直して合格）。
+  - X-Plane：`s531_lights_beacon_flash`（新規）。夜の RJAA 34L、エンジン運転中。
+    - BOTH・STROBE ON にし、FlyWithLua のプローブ `B747_lights_probe` で 40 秒、毎フレームの明るさを記録する。
+    - 外から撮る。プローブの `shot_beacon` と `shot_strobe` が、閃光の最初のフレームで X-Plane の写真のコマンドを送る（閃光は 0.065 秒なので、普通に撮ると写らない）。
+    - LWR で上が一度も光らないことを見て、外から撮る。
+    - OFF で消えることを見て、BOTH に戻す。
+    - 記録は `tests/flight/tools/lights_probe_read.lua` で読む。
+- X-Plane（カスタム acf、2026-12-19）：
+  - 1 回目（07:41、HEAD のコード。X-Plane 本来の点滅、override 0）：
+    - ビーコン：4 つの要素とも周期 1.54〜1.57 秒（毎分 38〜39 回）。
+      - 形：約 0.4 秒で 0 から 0.5、1.0 を約 0.1 秒保ち、ゆっくり下がる。0 より大きい時間がほとんど。
+      - 要素 0〜3 の位相は少しずつずれる（0、約 0.04、約 0.18 秒など）。
+      - LWR でも 4 つとも光る（上も光る：LIGHT-12）。スイッチを切っても、約 0.6 秒は下がりながら残る。
+    - ストロボ：4 つの要素とも同じ。周期 1.000 秒（毎分 60 回）、1.0 が約 0.055〜0.073 秒（5〜6 フレーム）。`strobe_flash_now` はストロボと一致。
+    - `s531`：override の確認と、LWR で上が光らないことの確認が落ちた（上は 0.005〜1.000）。
+  - 2 回目（07:48、新しいコード。形は仮の 0.1 秒）：`s531` 15/0。
+    - BOTH：上と下が毎分 48.0 回（周期 1.251 秒）、ストロボも 48.0 回。override 1。
+    - LWR：上は 0（13.1 秒の間ずっと）、下は毎分 48 回。
+    - OFF：全部 0、`strobe_flash_now` 0。
+  - 747 のあとに C172 を読み込む（07:53）：override は 0 に戻り、C172 のビーコン（0.04〜0.99）とストロボ（1.0）は X-Plane 本来の形で光った。
+  - `s208_lights_exterior`（08:04、仮の形）：61/0。
+  - 3 回目（08:22、閃光 0.065 秒の最後の形。08:12 に起動し直し）：`s531` 15/0。
+    - BOTH：上と下が毎分 48.2 回（周期 1.244 秒）。1 回の光は約 0.065 秒（12 回で 0.78 秒）。ストロボは毎分 48.0 回（11 回で 0.73 秒）。
+    - LWR：上は一度も光らない（`watch` の 14 回の読みと、記録の 14.8 秒）。下は毎分 47.9 回。
+    - OFF：全部 0、`strobe_flash_now` 0。
+    - 写真（プローブが閃光の最初のフレームで撮った。`shot_23`〜`32`）：
+      - BOTH：上（2 階席の後ろの胴体の上）と下（胴体の下、脚の間）の赤い灯が、同時に光る。
+      - LWR：下だけが光り、胴体の上は暗い。
+      - ストロボ：灯（翼端と尾部）は画面の外。閃光の白い光が胴体を照らす。
+    - 写真を撮るフレームは長い（約 50 ms）。その閃光は 1 回だけ 0.10〜0.14 秒に延びた（記録のフレームの間隔による）。

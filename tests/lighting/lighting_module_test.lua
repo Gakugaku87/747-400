@@ -166,6 +166,55 @@ for _, c in ipairs({{-1, 1, "BOTH"}, {0, 0, "OFF"}, {1, 1, "LWR"}}) do
     switches({[8] = c[1]})
     T.equal(rt:get("sim/cockpit/electrical/beacon_lights_on"), c[2], "BEACON " .. c[3])
 end
+-- (LIGHT-12; notes/ATA-33.md §17) the beacons and strobes flashed by the
+-- module (X-Plane's override_beacons_and_strobes): the upper beacon is
+-- X-Plane's beacon 0, the lower beacon 1, the strobes 0-3; 48 flashes a
+-- minute each (ATA33 p.342)
+local BEACON_BR = "sim/flightmodel2/lights/beacon_brightness_ratio"
+local STROBE_BR = "sim/flightmodel2/lights/strobe_brightness_ratio"
+local OVERRIDE = "sim/flightmodel2/lights/override_beacons_and_strobes"
+T.equal(rt:get(OVERRIDE), 1, "the beacons and strobes the module's (override_beacons_and_strobes 1)")
+-- `seconds` of frames (100 a second): the flashes of the upper beacon, the
+-- lower beacon and the strobes, their highest brightness, the frames with
+-- strobe_flash_now not matching the strobes
+local function flashes(seconds)
+    local n, top, was, mismatch = {0, 0, 0}, {0, 0, 0}, {false, false, false}, 0
+    for _ = 1, math.floor(seconds * 100 + 0.5) do
+        rt:frame(1 / 100)
+        local v = {rt:get(BEACON_BR, 0), rt:get(BEACON_BR, 1), rt:get(STROBE_BR, 0)}
+        for k = 1, 3 do
+            local on = v[k] > 0.5
+            if on and not was[k] then n[k] = n[k] + 1 end
+            was[k] = on
+            top[k] = math.max(top[k], v[k])
+        end
+        if (rt:get("sim/flightmodel2/lights/strobe_flash_now") == 1) ~= (v[3] > 0) then mismatch = mismatch + 1 end
+    end
+    return n, top, mismatch
+end
+switches({[8] = -1, [10] = 0})
+local n, top, mismatch = flashes(10)
+T.check(n[1] >= 8 and n[1] <= 9 and n[2] >= 8 and n[2] <= 9,
+    string.format("BOTH: the upper and lower beacons flash 8 or 9 times in 10 s (%d, %d)", n[1], n[2]))
+T.check(n[3] >= 8 and n[3] <= 9, string.format("STROBE ON: the strobes flash 8 or 9 times in 10 s (%d)", n[3]))
+T.equal(mismatch, 0, "strobe_flash_now with the strobes' flashes")
+for i = 1, 3 do T.equal(rt:get(STROBE_BR, i), rt:get(STROBE_BR, 0), "strobe " .. i .. " as strobe 0") end
+switches({[8] = 1, [10] = 0})
+n, top = flashes(10)
+T.equal(top[1], 0, "LWR: the upper beacon dark")
+T.check(n[2] >= 8 and n[2] <= 9, string.format("LWR: the lower beacon flashes 8 or 9 times in 10 s (%d)", n[2]))
+switches({[8] = 0, [10] = 1})
+n, top = flashes(3)
+T.check(top[1] == 0 and top[2] == 0 and top[3] == 0, "BEACON OFF, STROBE OFF: all dark")
+T.equal(rt:get(BEACON_BR, 2) + rt:get(BEACON_BR, 3), 0, "the beacons 2 and 3 unused: dark")
+T.equal(rt:get("sim/flightmodel2/lights/strobe_flash_now"), 0, "STROBE OFF: strobe_flash_now 0")
+-- the ground service bus lost: dark (ATA33 p.348, p.354)
+switches({[8] = -1, [10] = 0})
+power(true, false)
+n, top = flashes(3)
+T.check(top[1] == 0 and top[2] == 0 and top[3] == 0, "no ground service bus: the beacons and strobes dark")
+power(true, true)
+switches({[8] = 0, [10] = 1})
 -- the gear lever UP: the INBD switch ON dims its side to 70 % (ATA33 p.328,
 -- p.330; before, all four at 50 %)
 rt:set(LEVER, 2)
@@ -402,4 +451,8 @@ rt:set("laminar/B747/electrical/capt_display_power", 0)
 for _ = 1, 150 do rt:frame(1 / 30) end
 T.check(rt:get(SCREEN, 12) < 0.05, string.format("left CDU unpowered: FMS C/L dark (%.2f)", rt:get(SCREEN, 12)))
 T.check(rt:get(SCREEN, 13) > 0.8, string.format("right CDU powered: FMS R lit (%.2f)", rt:get(SCREEN, 13)))
+
+-- (LIGHT-12) the aircraft's unload gives the beacons and strobes back to X-Plane
+rt:callout("aircraft_unload")
+T.equal(rt:get("sim/flightmodel2/lights/override_beacons_and_strobes"), 0, "unload: override_beacons_and_strobes 0")
 T.done()

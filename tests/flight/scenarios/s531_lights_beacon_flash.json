@@ -1,0 +1,53 @@
+{
+  "name": "s531_lights_beacon_flash",
+  "description": "照明の LIGHT-12（notes/ATA-33.md §17）の X-Plane での確認、地上。RJAA 34L でエンジン運転中に始める（機体を読み直す。夜）。BEACON の LWR で下の赤い衝突防止灯だけ、BOTH で上と下が点滅し（FCOM p.451-452、ATA33 p.348-349）、ビーコンとストロボがどれも毎分約 48 回光ること（ATA33 p.342）。機体のモジュールが X-Plane の override_beacons_and_strobes を 1 にし、上のビーコンを X-Plane の beacon 0、下を beacon 1（Landing_lights.obj の下のビーコンを INDEX 1 にした）、ストロボを strobe 0-3 に書く。FlyWithLua の B747_lights_probe（tests/flight/fwl）が 40 秒の間、毎フレームの明るさを Output/B747_flighttest/lights_probe.csv に書く（BOTH 15 秒、LWR 10 秒、OFF 5 秒、BOTH）。点滅の回数・長さ・位相はその記録で見る（ここでは、LWR の間に上のビーコンが一度も光らないことと、override だけ）。外から LWR と BOTH を撮る（点滅のため 4 枚ずつ）。Lua の誤りも確かめる",
+  "reload": true,
+  "flight": {
+    "runway_start": { "airport_id": "RJAA", "runway": "34L" },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 300, "time_in_24_hours": 22.0 },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "sleep", "seconds": 10 },
+    { "do": "check", "note": "GSB が通電（ビーコンとストロボの電源：ATA33 p.348、p.354）", "dref": "laminar/B747/electrical/bus/gnd_svc", "op": "==", "value": 1 },
+    { "do": "switch", "note": "BEACON を BOTH（下、-1）", "dref": "laminar/B747/toggle_switch/position[8]", "value": -1, "cmd": "laminar/B747/toggle_switch/beacon_light_up", "cmd_down": "laminar/B747/toggle_switch/beacon_light_down" },
+    { "do": "switch", "note": "STROBE を ON", "dref": "laminar/B747/toggle_switch/position[10]", "value": 0, "cmd": "laminar/B747/toggle_switch/strobe_light" },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "check", "note": "ビーコンとストロボは機体のモジュールが点滅させる（override_beacons_and_strobes）", "dref": "sim/flightmodel2/lights/override_beacons_and_strobes", "op": "==", "value": 1, "cite": "ATA33 p.342" },
+    { "do": "check", "note": "beacon_lights_on はスイッチのまま（BOTH）", "dref": "sim/cockpit/electrical/beacon_lights_on", "op": "==", "value": 1 },
+    { "do": "check", "note": "strobe_lights_on はスイッチのまま", "dref": "sim/cockpit2/switches/strobe_lights_on", "op": "==", "value": 1 },
+    { "do": "cmd", "note": "毎フレームの記録を始める（40 秒）", "name": "FlyWithLua/B747_lights_probe/record" },
+    { "do": "view", "name": "forward" },
+    { "do": "cmd", "note": "外からの視点（s208 と同じ。前の回は rot_down で地面を向いた）", "name": "sim/view/circle" },
+    { "do": "sleep", "seconds": 3 },
+    { "do": "shot", "note": "ビーコンの閃光（約 0.065 秒）の最初のフレームで撮る（プローブ）", "name": "exterior_both_beacon_1", "via": "FlyWithLua/B747_lights_probe/shot_beacon" },
+    { "do": "shot", "name": "exterior_both_beacon_2", "via": "FlyWithLua/B747_lights_probe/shot_beacon" },
+    { "do": "shot", "note": "ストロボの閃光で撮る", "name": "exterior_both_strobe", "via": "FlyWithLua/B747_lights_probe/shot_strobe" },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "switch", "note": "BEACON を LWR（上、+1）", "dref": "laminar/B747/toggle_switch/position[8]", "value": 1, "cmd": "laminar/B747/toggle_switch/beacon_light_up", "cmd_down": "laminar/B747/toggle_switch/beacon_light_down" },
+    { "do": "watch", "note": "LWR：上のビーコン（X-Plane の beacon 0）は一度も光らない", "dref": "sim/flightmodel2/lights/beacon_brightness_ratio[0]", "timeout": 4, "max": 0, "cite": "FCOM p.451" },
+    { "do": "check", "note": "LWR でも beacon_lights_on は 1", "dref": "sim/cockpit/electrical/beacon_lights_on", "op": "==", "value": 1 },
+    { "do": "shot", "note": "LWR：下のビーコンの閃光で撮る（上は暗いまま）", "name": "exterior_lwr_beacon_1", "via": "FlyWithLua/B747_lights_probe/shot_beacon" },
+    { "do": "shot", "name": "exterior_lwr_beacon_2", "via": "FlyWithLua/B747_lights_probe/shot_beacon" },
+    { "do": "shot", "name": "exterior_lwr_strobe", "via": "FlyWithLua/B747_lights_probe/shot_strobe" },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "switch", "note": "BEACON を OFF", "dref": "laminar/B747/toggle_switch/position[8]", "value": 0, "cmd": "laminar/B747/toggle_switch/beacon_light_up", "cmd_down": "laminar/B747/toggle_switch/beacon_light_down" },
+    { "do": "switch", "note": "STROBE を OFF", "dref": "laminar/B747/toggle_switch/position[10]", "value": 1, "cmd": "laminar/B747/toggle_switch/strobe_light" },
+    { "do": "watch", "note": "OFF：下のビーコンも消える", "dref": "sim/flightmodel2/lights/beacon_brightness_ratio[1]", "timeout": 3, "max": 0 },
+    { "do": "check", "note": "OFF：strobe_flash_now は 0", "dref": "sim/flightmodel2/lights/strobe_flash_now", "op": "==", "value": 0 },
+    { "do": "switch", "note": "BEACON を BOTH に戻す", "dref": "laminar/B747/toggle_switch/position[8]", "value": -1, "cmd": "laminar/B747/toggle_switch/beacon_light_up", "cmd_down": "laminar/B747/toggle_switch/beacon_light_down" },
+    { "do": "switch", "note": "STROBE を ON に戻す", "dref": "laminar/B747/toggle_switch/position[10]", "value": 0, "cmd": "laminar/B747/toggle_switch/strobe_light" },
+    { "do": "sleep", "seconds": 14 },
+    { "do": "cmd", "note": "操縦室へ戻る", "name": "sim/view/3d_cockpit_cmnd_look" },
+    { "do": "sleep", "seconds": 2 }
+  ]
+}

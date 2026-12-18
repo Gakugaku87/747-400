@@ -494,7 +494,11 @@ sim/flightmodel2/gear/eagle_claw_angle_deg	array[10]
 sim/flightmodel2/gear/on_ground	int array[10]
 sim/flightmodel2/gear/tire_steer_command_deg	array[10]
 sim/flightmodel2/gear/tire_vertical_deflection_mtr	array[10]
+sim/flightmodel2/lights/beacon_brightness_ratio	array[4]
 sim/flightmodel2/lights/generic_lights_brightness_ratio	array[128]
+sim/flightmodel2/lights/override_beacons_and_strobes	int number
+sim/flightmodel2/lights/strobe_brightness_ratio	array[4]
+sim/flightmodel2/lights/strobe_flash_now	int number
 sim/flightmodel2/misc/auto_board_in_progress	int number
 sim/flightmodel2/misc/auto_start_in_progress	int number
 sim/flightmodel2/misc/cg_offset_z	number

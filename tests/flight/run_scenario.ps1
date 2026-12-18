@@ -90,7 +90,10 @@
 #                                                panel at 25 deg; lights: the P5 exterior
 #                                                light switches at 12 deg); the user's comes back
 #                                                with the next view and at the end
-#   shot    {name}                               screenshot
+#   shot    {name, [via]}                        screenshot; via: a command that takes
+#                                                it (2026-12-19: FlyWithLua/
+#                                                B747_lights_probe/shot_beacon or
+#                                                shot_strobe, at the next flash)
 #   cdu     {keys: [...], [cdu]}                 keys on a CDU (cdu "fms1", the
 #                                                Captain's, unless given): a line
 #                                                select key L1..R6; a key by its name
@@ -806,8 +809,12 @@ foreach ($step in $spec.steps) {
                 if ($padNotes.Count -gt 0) { Add-Result $step 'warn' (@($padNotes) -join '; ') }
             }
             'shot' {
-                $f = Save-XPScreenshot (Join-Path $out ("shot_{0:D2}_{1}.png" -f ($results.Count + 1), $step.name))
-                Add-Result $step 'info' (Split-Path -Leaf $f)
+                $via = 'sim/operation/screenshot'
+                if ($step.via) { $via = [string]$step.via }
+                $f = Save-XPScreenshot (Join-Path $out ("shot_{0:D2}_{1}.png" -f ($results.Count + 1), $step.name)) 30 $via
+                $text = Split-Path -Leaf $f
+                if ($step.via) { $text += " (via $via)" }
+                Add-Result $step 'info' $text
             }
             default { throw "unknown step type: $($step.do)" }
         }
