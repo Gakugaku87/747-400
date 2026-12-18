@@ -349,11 +349,17 @@ function seems_like_object(p)
 end
 
 
+-- (747-400 overhaul, 2026-12-18) the namespace functions below keep
+-- ftable, vtable, func and var local. Every global a module reads or
+-- writes comes through namespace_read or namespace_write: as globals of
+-- this state the four were stored at every access, and LuaJIT recorded
+-- the stores into every trace through a module's code
+-- (docs/overhaul/notes/ATA-34-61-FMC.md section 218)
 function namespace_ipairs(table, i)
 	local function namespace_iter(table, i)
 		i = i + 1
-		ftable = rawget(table,'functions')
-		vtable = rawget(table,'values')
+		local ftable = rawget(table,'functions')
+		local vtable = rawget(table,'values')
 		local fv = ftable[i]
 		if fv ~= nil then
 			return i,fv.__get(fv)
@@ -376,8 +382,8 @@ end
 
 function namespace_pairs(table, key, value)
 	local function namespace_next(table, index)
-		ftable = rawget(table,'functions')
-		vtable = rawget(table,'values')
+		local ftable = rawget(table,'functions')
+		local vtable = rawget(table,'values')
 		if index == nil then
 			idx_f,key_f = next(ftable, nil)
 			if idx_f == nil then
@@ -405,10 +411,10 @@ end
 
 function namespace_write(table, key, value)
 	--print("Namespace write of "..key)
-	ftable = rawget(table,'functions')
-	vtable = rawget(table,'values')
+	local ftable = rawget(table,'functions')
+	local vtable = rawget(table,'values')
 
-	func = ftable[key]
+	local func = ftable[key]
 	if func ~= nil then
 		func.__set(func,value)
 	else
@@ -440,13 +446,13 @@ function namespace_write(table, key, value)
 end
 
 function namespace_read(table,key)
-	ftable = rawget(table,'functions')
-	vtable = rawget(table,'values')
-	func = ftable[key]
+	local ftable = rawget(table,'functions')
+	local vtable = rawget(table,'values')
+	local func = ftable[key]
 	if func ~= nil then
 		return func.__get(func)
 	end
-	var = vtable[key]
+	local var = vtable[key]
 	if var ~= nil then
 		return var
 	end
