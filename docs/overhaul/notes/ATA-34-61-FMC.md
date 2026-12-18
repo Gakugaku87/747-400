@@ -4998,3 +4998,20 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
   - シナリオは、2（取れた）を待つ所で止まる（9/1）。SimBrief に利用者の Pilot ID の OFP が無いため。
   - FMC は、フォルダーのファイルで答えた（company 0.60 秒、+12.8 MB）。CDU の文（5 の「SIMBRIEF: NO OFP FOR / THE PILOT ID / FOLDER FILES USED」）は、シナリオが止まったので見ていない。
 - 利用者へ：`s218` を通すには、SimBrief で OFP を 1 つ作っておく。
+
+## 222. FMC の company の長いフレームは、仕事が約 50 ms で、残りはファイルの初めての読み込みと見られる。直さない（2026-12-19 朝：§219 の「次」の候補）
+
+- きっかけ：X-Plane の止まりの記録で、FMC の `company`（会社の経路の受け取り）が 0.21〜0.74 秒、いつも +12.8 MB。
+  - `s526` の受け取りで 0.21・0.24 秒。`s218` の SimBrief の答えの後で 0.56〜0.60 秒。
+  - §219 では、フォルダーの OFP（2.5 MB の XML）を 1 フレームで読むのが重いと見て、分ける候補にした。
+- 調べたこと（模型。台本は `D:\b747_review\ofp_hitch\`）：
+  - OFP の読み取り（`parse_ofp`）は、XTLua と同じ名前空間を通しても（`tests/lib/xtlua.lua` の本物の `init.lua`）、素のままでも 14 ms（`RJAARCTP.xml` 2.5 MB、+0.8 MB）。§217 のような翻訳の打ち切りは無い。
+  - `s218` と同じ受け取りを、フレームごとに測った。本物の航法データ（`Custom Data`）と、機体の `simbrief` のフォルダーの写し（`KSEAKLAX.fms` と `RJAARCTP.xml`）を使い、RTE REQUEST の SEND から 20 秒後に答える。
+    - `company` のフレームは 44〜53 ms、+12.7〜12.8 MB（X-Plane と同じ大きさ）。JIT を切っても 50〜53 ms。
+    - 中身：ファイルの読み込み 3 ms、`parse_fms` 0 ms、`parse_ofp` 14 ms。経路の組み立て（`build`）のうち、KSEA の CIFP の読み取り 7 ms（+1.4 MB）、KLAX の CIFP 19〜20 ms（+4.1 MB）。残りは CDU と ACARS の文。
+    - 初めの 1 回（その前に `Custom Data` の CIFP を読んでいない。OS のファイルのキャッシュが冷たい）だけ 145 ms。同じ回の航法データの読み込みのフレームも 130 ms と 318 ms（2 回目からは 40 ms 未満）。
+  - X-Plane の 0.21〜0.74 秒は、仕事の約 50 ms に、ファイルの初めての読み込みの待ちが加わったものと見られる（推定：D: の HDD。同じ HDD のページファイル。X-Plane の 13 GB と commit の空き 2〜3 GB で、OS のキャッシュが小さい）。§220 の X-Plane の計画の読み込み（0.13〜1.43 秒）と同じ型。
+- 直さない：
+  - XTLua の FMS のモジュールのスレッドの中なので、止まるのは FMC（計算と CDU の文の更新）だけ。画面と A/P は止まらない。受け取り 1 回に 1 回。
+  - OFP を分けて読んでも、動くのは仕事の 14 ms だけ。重いのはファイルの読み込みの待ち（推定）。
+- 資料：無い（XTLua の作りと模型の測定による）。
