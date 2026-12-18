@@ -34,7 +34,7 @@ local function inp(o)
         engine = o.engine or 0, ground = o.ground or false, ra = o.ra or 9000,
         hdg = o.hdg or 100, lnav_valid = o.lnav_valid or false, flaps_up = o.flaps_up or false,
         old_armed_roll = o.old_armed_roll, dt = o.dt or 0.1, at_spd = o.at_spd or false,
-        vs = o.vs or 0, alt = o.alt or 10000, old_pitch = o.old_pitch, window_open = o.window_open,
+        vs = o.vs or 0, alt = o.alt or 10000, adc_alt = o.adc_alt, old_pitch = o.old_pitch, window_open = o.window_open,
         ias = o.ias or 250, mcp_ias = o.mcp_ias or 250, fmc_speed = o.fmc_speed, capture = o.capture or false,
         capture_alt = o.capture_alt, vnav_valid = o.vnav_valid or false, vnav_fma = o.vnav_fma,
         old_armed_pitch = o.old_armed_pitch,
@@ -511,6 +511,15 @@ T.equal(select(1, A.pitch_fma(p, inp())), 7, "the FMA's V/S (7)")
 T.equal(A.vs(p, inp({vs = 1234})), 1200, "V/S synced to 1,234 fpm: 1,200")
 T.equal(A.vs(p, inp({vs = -9300})), -8000, "the window's -8,000 at most")
 T.equal(A.vs(p, inp({vs = 7100})), 6000, "+6,000 at most")
+-- (2026-12-18, the review's) pushed climbing: the ADC's barometric altitude
+-- as it is (adc_alt, the altitude shown: ATA22 p.346, FCOM p.650), not the
+-- FCC's (alt, X-Plane's altimeter lag taken out)
+do
+    local pa = A.new()
+    A.update(pa, inp({fdL = true, vs = 1800}))
+    T.check(A.alt_hold(pa, inp({alt = 12030, adc_alt = 12000})) and pa.hold_alt == 12000,
+        "ALT HOLD climbing 1,800 fpm: the ADC's 12,000 ft as it is, not the FCC's 12,030")
+end
 T.check(A.alt_hold(p, inp({alt = 12345})) and p.pitch == "ALT" and p.hold_alt == 12345, "ALT HOLD: the altitude then")
 T.equal(select(1, A.pitch_fma(p, inp())), 9, "the FMA's ALT (9)")
 T.equal(A.vs(p, inp({vs = 800})), 0, "V/S after ALT: 000")

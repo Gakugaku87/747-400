@@ -134,6 +134,13 @@ local set_at = i.alt
 fly(s, i, 120)
 T.near(i.alt, set_at, 15, "V/S 000: back to and holding where it was set")
 T.near(s.vs0_alt, set_at, 1e-9, "the altitude held is the one at 000")
+-- (2026-12-18, the review's) set climbing: the ADC's as it is (adc_alt, the
+-- altitude shown), not the FCC's (alt, X-Plane's altimeter lag taken out)
+do
+    local s0 = P.new()
+    P.update(s0, inp({mode = "VS", vs_sel = 0, alt = 10030, adc_alt = 10000, vs = 1800}), DT)
+    T.near(s0.vs0_alt, 10000, 1e-9, "V/S 000 set climbing 1,800 fpm: the ADC's 10,000 ft as it is, not the FCC's 10,030")
+end
 
 -- ALT HOLD pushed climbing 2,000 fpm: over and back to the push's altitude
 s = P.new()

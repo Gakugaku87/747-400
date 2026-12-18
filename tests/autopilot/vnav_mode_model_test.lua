@@ -132,6 +132,19 @@ o = V.update(s6, inp({alt = 15000, fmc_alt = 13000}))
 T.equal(o.kind, "far", "held")
 o = V.update(s6, inp({alt = 15000, fmc_alt = 35000}))
 T.equal(o.fma, V.FMA.SPD, "its waypoint passed, the next above: VNAV SPD")
+-- (2026-12-18, the review's) the levels where the airplane is: the ADC's
+-- as it is (adc_alt, the altitude shown: ATA22 p.346), the decisions on
+-- the FCC's (alt, X-Plane's altimeter lag taken out)
+do
+    local h = V.new()
+    V.update(h, inp({alt = 15000}))
+    o = V.update(h, inp({alt = 15030, adc_alt = 15000, mcp = 10000}))
+    T.check(o.kind == "hold" and o.law_alt == 15000, "the MCP set below climbing: VNAV ALT at the ADC's 15,000 (the FCC's 15,030)")
+    local f = V.new()
+    V.update(f, inp({alt = 15000}))
+    o = V.update(f, inp({alt = 15030, adc_alt = 15000, fmc_alt = 13000}))
+    T.check(o.kind == "far" and o.law_alt == 15000, "a climb constraint below: VNAV PTH at the ADC's 15,000 (the FCC's 15,030)")
+end
 local s6b = V.new()
 o = V.update(s6b, inp({alt = 15000, fmc_alt = 14950}))
 T.equal(o.fma, V.FMA.SPD, "50 ft below (within FAR_FT): no level")

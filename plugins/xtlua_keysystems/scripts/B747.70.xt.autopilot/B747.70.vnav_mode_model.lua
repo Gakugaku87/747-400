@@ -185,7 +185,11 @@ end
 
 -- a new level, or false
 local function new_level(inp, tgt, dir, levels)
-    if not inp.valid then return {kind = "invalid", alt = inp.alt} end
+    -- (2026-12-18, the review's) a level where the airplane is, the ADC's
+    -- barometric altitude as it is (adc_alt: the glue's B747_afds_adc_alt;
+    -- ATA22 p.346), as ALT HOLD's; the decisions on alt (its lag taken out)
+    local here = inp.adc_alt or inp.alt
+    if not inp.valid then return {kind = "invalid", alt = here} end
     -- (2026-12-18) the FMC altitude a holding pattern's level (hold_lvl):
     -- captured on the descent's way down to it, also where the FMC's V/S
     -- levels (the hold flown), and kept as the climb's FMC altitude (FCOM
@@ -220,14 +224,14 @@ local function new_level(inp, tgt, dir, levels)
             -- at the MCP altitude (FCOM p.645: VNAV ALT keeps it), not gone
             -- back against the way more than CAP_NEAR_FT (FMSPG p.226-227:
             -- no descent in the climb, no climb in the descent; estimate)
-            return {kind = "mcp", alt = dMcp >= -M.CAP_NEAR_FT and inp.mcp or inp.alt}
+            return {kind = "mcp", alt = dMcp >= -M.CAP_NEAR_FT and inp.mcp or here}
         end
-        return {kind = "hold", alt = inp.alt}
+        return {kind = "hold", alt = here}
     end
     local dFmc = (tgt - inp.alt) * dir
     local fdir = dir
     if hold then fdir, dFmc = -1, inp.alt - tgt end
-    if fdir ~= 0 and levels and dFmc < -M.FAR_FT then return {kind = "far", alt = inp.alt, tgt = tgt, dir = dir, hold = hold} end
+    if fdir ~= 0 and levels and dFmc < -M.FAR_FT then return {kind = "far", alt = here, tgt = tgt, dir = dir, hold = hold} end
     local capF = fdir ~= 0 and levels and inp.cap_fmc and true or false
     local capM = settled and (not app_above(inp)) and inp.cap_mcp and dMcp >= -M.CAP_NEAR_FT and true or false
     local same = levels and math.abs(tgt - inp.mcp) <= M.SAME_FT
@@ -251,7 +255,8 @@ end
 --   hold_lvl     (2026-12-18) the FMC altitude a holding pattern's level in
 --                the descent (the FMC's: laminar/B747/fms/vnav/hold_lvl)
 --   on_app       the FMC on approach (FCOM p.1261)
---   mcp, alt     the MCP altitude, the airplane's (ft); settled false while
+--   mcp, alt     the MCP altitude, the airplane's (ft; adc_alt (2026-12-18)
+--                the ADC's as it is, the levels where it is); settled false while
 --                the MCP altitude is being set (no new level of it then)
 --   pushes       the altitude selector's pushes, counted (a push ends VNAV
 --                ALT when the MCP altitude no longer conflicts then)

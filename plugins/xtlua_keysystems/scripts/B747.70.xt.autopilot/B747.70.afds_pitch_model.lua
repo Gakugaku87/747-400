@@ -498,6 +498,7 @@ function M.inputs()
         vs = 0,             -- the inertial vertical speed, fpm
         tas = 0,            -- kt
         alt = 0,            -- the barometric altitude, ft
+        adc_alt = nil,      -- (2026-12-18) the ADC's as it is (V/S 000's level; nil: alt)
         vs_sel = 0,         -- the MCP's vertical speed, fpm
         hold_alt = nil,     -- ALT's altitude (the AFDS model's)
         vnav_vs = 0,        -- the old VNAV's vertical speed
@@ -625,8 +626,10 @@ local function law_of(s, inp, dt)
     if inp.att_pitch then return "ATT", inp.att_pitch end
     if mode == "VS" then
         if inp.vs_sel ~= 0 then s.vs0_alt = nil; return "VS", inp.vs_sel end
-        -- 000: the altitude where it was set (ATA22 p.282)
-        if s.vs0_alt == nil then s.vs0_alt = inp.alt end
+        -- 000: the altitude where it was set (ATA22 p.282); (2026-12-18)
+        -- the ADC's as it is (adc_alt: the glue's B747_afds_adc_alt), the
+        -- law flying alt
+        if s.vs0_alt == nil then s.vs0_alt = inp.adc_alt or inp.alt end
         return "ALT", s.vs0_alt
     end
     s.vs0_alt = nil
