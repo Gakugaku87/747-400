@@ -8,7 +8,7 @@ local L = dofile("plugins/xtlua_keysystems/scripts/B747.90.xt.lighting/B747.90.l
 local function input(o)
     o = o or {}
     local sw = {landing = o.landing or {true, true, true, true}, turnoff = o.turnoff or {true, true}}
-    for _, k in ipairs({"taxi", "beacon", "nav", "strobe", "wing", "logo"}) do
+    for _, k in ipairs({"taxi", "beacon", "beacon_both", "nav", "strobe", "wing", "logo"}) do
         if o[k] == nil then sw[k] = true else sw[k] = o[k] end
     end
     local ac = o.ac or {true, true, true, true}
@@ -67,6 +67,46 @@ landing(out, {0, 0, 0, 0}, "the landing switches OFF")
 T.check(out.turnoff[1] == 1 and out.turnoff[2] == 0, "turnoff L on, R off")
 T.check(out.taxi == 0 and out.beacon == 0 and out.strobe == 0 and out.logo == 0, "taxi, beacon, strobe, logo off")
 T.check(out.nav == 1 and out.wing == 1, "nav and wing on")
+
+-- (LIGHT-12; notes/ATA-33.md §17) the beacons: LWR the lower one, BOTH the
+-- upper and the lower (FCOM p.451-452; ATA33 p.348-349)
+out = L.update(input({beacon = true, beacon_both = true}))
+T.check(out.beacon == 1 and out.beacon_lower == 1 and out.beacon_upper == 1, "BOTH: the upper and lower beacons")
+out = L.update(input({beacon = true, beacon_both = false}))
+T.check(out.beacon == 1 and out.beacon_lower == 1 and out.beacon_upper == 0, "LWR: the lower beacon only")
+out = L.update(input({beacon = false, beacon_both = false}))
+T.check(out.beacon == 0 and out.beacon_lower == 0 and out.beacon_upper == 0, "OFF: no beacon")
+out = L.update(input({beacon = true, beacon_both = true, gsb = false}))
+T.check(out.beacon_lower == 0 and out.beacon_upper == 0, "BOTH without the ground service bus: no beacon")
+out = L.update(input({beacon = true, beacon_both = true, ground = false}))
+T.check(out.beacon_lower == 1 and out.beacon_upper == 1, "BOTH in the air: both beacons")
+
+-- the flashes: about 48 a minute (ATA33 p.342, p.348, p.354), the first at
+-- once (estimate); each flash X-Plane's own strobe flash, full brightness for
+-- about 0.065 s (measured in X-Plane, notes/ATA-33.md §17), the beacons the
+-- same (xenon flashtubes too: ATA33 p.342)
+T.near(L.FLASH_PERIOD, 1.25, 1e-9, "the flash period: 60/48 s")
+T.near(L.FLASH_LIT, 0.065, 1e-9, "a flash lit 0.065 s (X-Plane's own strobe flash)")
+T.near(L.flash(0.06, L.BEACON_FLASH), 1, 1e-9, "a beacon's flash full at 0.06 s")
+T.equal(L.flash(0.07, L.BEACON_FLASH), 0, "a beacon's flash over at 0.07 s")
+for _, s in ipairs({{"beacon", L.BEACON_FLASH}, {"strobe", L.STROBE_FLASH}}) do
+    local name, shape = s[1], s[2]
+    T.equal(L.flash(nil, shape), 0, name .. ": not powered, dark")
+    T.check(L.flash(0, shape) > 0.5, name .. ": a flash at once")
+    T.equal(L.flash(L.FLASH_PERIOD * 0.6, shape), 0, name .. ": dark between flashes")
+    T.check(L.flash(L.FLASH_PERIOD * 3 + 0.001, shape) > 0.5, name .. ": a flash each period")
+    -- 60 s at 100 frames a second: 48 flashes, each lit about as long as
+    -- the shape says
+    local flashes, lit, was = 0, 0, false
+    for i = 0, 5999 do
+        local on = L.flash(i / 100, shape) > 0.5
+        if on and not was then flashes = flashes + 1 end
+        if on then lit = lit + 1 end
+        was = on
+    end
+    T.equal(flashes, 48, name .. ": 48 flashes in 60 s")
+    T.near(lit / 100 / 48, L.FLASH_LIT, 0.011, name .. string.format(": each flash lit %.3f s", lit / 100 / 48))
+end
 
 -- (7-2d) the emergency lights (ATA33 p.264-268; FCOM p.452-453, p.547)
 local E = {[L.EMER_OFF] = "OFF", [L.EMER_ARMED] = "ARMED", [L.EMER_ON] = "ON"}

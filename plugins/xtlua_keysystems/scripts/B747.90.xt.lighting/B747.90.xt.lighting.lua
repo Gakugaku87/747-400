@@ -809,6 +809,42 @@ end
 local PANEL_GROUP = {[6] = "capt_panel", [7] = "overhead", [8] = "fo_panel"}
 -- X-Plane's landing light i (OUTBD L, INBD L, INBD R, OUTBD R): its switch
 local LANDING_SW = {1, 3, 4, 2}
+-- (LIGHT-12; notes/ATA-33.md §17) the beacons and strobes flashed here
+-- (X-Plane's override_beacons_and_strobes; before, X-Plane flashed both
+-- beacons together from beacon_lights_on): the upper beacon is X-Plane's
+-- beacon 0, the lower beacon 1 (Landing_lights.obj's lower beacon on index
+-- 1 since §17), the strobes 0-3 (the OBJ's strobes all on 0). Each flasher
+-- its own timer from its power-on (X-Plane's running time).
+-- beacon_lights_on and strobe_lights_on stay the switches' (X-Plane and
+-- other plugins read them)
+simDR_beacon_brightness = find_dataref("sim/flightmodel2/lights/beacon_brightness_ratio")
+simDR_strobe_brightness = find_dataref("sim/flightmodel2/lights/strobe_brightness_ratio")
+simDR_strobe_flash_now = find_dataref("sim/flightmodel2/lights/strobe_flash_now")
+simDR_override_flashers = find_dataref("sim/flightmodel2/lights/override_beacons_and_strobes")
+simDR_flash_time = find_dataref("sim/time/total_running_time_sec")
+local flashOn = {}
+local function flasher(name, lit, now, shape)
+    if lit ~= 1 then flashOn[name] = nil return 0 end
+    local t0 = flashOn[name]
+    if not t0 or t0 > now then t0 = now flashOn[name] = now end
+    return B747_light_model.flash(now - t0, shape)
+end
+local function flash_set(dref, i, v)
+    if dref[i] ~= v then dref[i] = v end
+end
+function B747_flashers(out)
+    if simDR_override_flashers ~= 1 then simDR_override_flashers = 1 end
+    local now = simDR_flash_time
+    local L = B747_light_model
+    flash_set(simDR_beacon_brightness, 0, flasher("upper", out.beacon_upper, now, L.BEACON_FLASH))
+    flash_set(simDR_beacon_brightness, 1, flasher("lower", out.beacon_lower, now, L.BEACON_FLASH))
+    flash_set(simDR_beacon_brightness, 2, 0)
+    flash_set(simDR_beacon_brightness, 3, 0)
+    local s = flasher("strobe", out.strobe, now, L.STROBE_FLASH)
+    for i = 0, 3 do flash_set(simDR_strobe_brightness, i, s) end
+    local f = s > 0 and 1 or 0
+    if simDR_strobe_flash_now ~= f then simDR_strobe_flash_now = f end
+end
 function B747_exterior_lights()
     local p = B747DR_toggle_switch_position
     local sw = lightIn.sw
@@ -816,6 +852,7 @@ function B747_exterior_lights()
     sw.turnoff[1], sw.turnoff[2] = p[5] < 0.05, p[6] < 0.05
     sw.taxi = p[7] < 0.05
     sw.beacon = p[8] > 0.95 or p[8] < -0.95
+    sw.beacon_both = p[8] < -0.95
     sw.nav, sw.strobe, sw.wing, sw.logo = p[9] < 0.05, p[10] < 0.05, p[11] < 0.05, p[12] < 0.05
     for i = 1, 4 do lightIn.ac[i] = B747DR_light_bus_ac[i - 1] > 0.5 end
     lightIn.gsb = B747DR_light_bus_gsb > 0.5
@@ -831,6 +868,7 @@ function B747_exterior_lights()
     simDR_strobe_lights_switch = out.strobe
     simDR_generic_brightness_switch[2] = out.wing
     simDR_generic_brightness_switch[3] = out.logo
+    B747_flashers(out)
 end
 
 
@@ -2059,6 +2097,9 @@ function B747_aircraft_unload_lighting()
         simDR_instrument_brightness_switch[i] = 0.0
 	B747DR_instrument_brightness_ratio[i] = 0.75
     end
+
+    -- (LIGHT-12) the beacons and strobes back to X-Plane
+    simDR_override_flashers = 0
 
 end
 

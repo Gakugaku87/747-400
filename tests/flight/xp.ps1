@@ -261,12 +261,14 @@ function Wait-XP([scriptblock]$Condition, [double]$TimeoutSec = 60, [int]$Interv
 }
 
 # Take an X-Plane screenshot and copy it to $Dest. X-Plane writes it to
-# Output/screenshots on a later frame, so wait for the new file.
-function Save-XPScreenshot([string]$Dest, [int]$TimeoutSec = 30) {
+# Output/screenshots on a later frame, so wait for the new file. $Command
+# takes it: X-Plane's own, or one that sends X-Plane's later (2026-12-19:
+# FlyWithLua/B747_lights_probe/shot_beacon at a beacon's next flash).
+function Save-XPScreenshot([string]$Dest, [int]$TimeoutSec = 30, [string]$Command = 'sim/operation/screenshot') {
     $dir = Join-Path $script:XPRoot 'Output\screenshots'
     $before = @{}
     if (Test-Path $dir) { Get-ChildItem $dir -Filter *.png | ForEach-Object { $before[$_.Name] = $true } }
-    Invoke-XPCommand 'sim/operation/screenshot'
+    Invoke-XPCommand $Command
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Milliseconds 500

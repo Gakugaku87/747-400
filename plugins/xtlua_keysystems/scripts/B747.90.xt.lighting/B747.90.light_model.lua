@@ -14,6 +14,10 @@
 --    the ground service bus, estimate)
 --  - nav, beacon (LWR or BOTH), strobe, logo, wing: the ground service bus
 --    (ATA33 p.326, p.340, p.348, p.354, p.358)
+--  - (LIGHT-12; notes/ATA-33.md §17) the red anti-collision beacons: LWR
+--    the lower one, BOTH the upper and the lower (FCOM p.451-452; ATA33
+--    p.348-349: the BEACON switch's two poles)
+-- and the anti-collision lights' flashes (M.flash).
 -- Pure: the glue gives the switches (on or not), the buses and the PSEU's
 -- ground, and writes X-Plane's lights.
 --   local L = B747_light_model                     -- in XTLua, after dofile
@@ -28,11 +32,12 @@ M.LANDING_DIM = 0.7
 M.LANDING_BUS = {3, 1, 1, 3}
 M.LANDING_INBD = {2, 2, 3, 3}
 
--- inp: sw = {landing = {OBL, IBL, IBR, OBR}, turnoff = {L, R}, taxi, beacon,
--- nav, strobe, wing, logo} (true: on), ac = {AC buses 1-4 powered}, gsb
--- (the ground service bus), ground (the PSEU's), gear_down (the lever
--- DOWN). Returns {landing = {4 ratios}, turnoff = {L, R}, taxi, beacon,
--- nav, strobe, wing, logo} (0 or 1)
+-- inp: sw = {landing = {OBL, IBL, IBR, OBR}, turnoff = {L, R}, taxi, beacon
+-- (LWR or BOTH), beacon_both (BOTH), nav, strobe, wing, logo} (true: on),
+-- ac = {AC buses 1-4 powered}, gsb (the ground service bus), ground (the
+-- PSEU's), gear_down (the lever DOWN). Returns {landing = {4 ratios},
+-- turnoff = {L, R}, taxi, beacon (either beacon), beacon_lower,
+-- beacon_upper, nav, strobe, wing, logo} (0 or 1)
 function M.update(inp)
     local sw = inp.sw
     local out = {landing = {}, turnoff = {}}
@@ -46,11 +51,39 @@ function M.update(inp)
     for i = 1, 2 do out.turnoff[i] = on(sw.turnoff[i] and gsb and inp.ground) end
     out.taxi = on(sw.taxi and gsb and inp.ground)
     out.beacon = on(sw.beacon and gsb)
+    out.beacon_lower = out.beacon
+    out.beacon_upper = on(sw.beacon and sw.beacon_both and gsb)
     out.nav = on(sw.nav and gsb)
     out.strobe = on(sw.strobe and gsb)
     out.wing = on(sw.wing and gsb)
     out.logo = on(sw.logo and gsb)
     return out
+end
+
+-- (LIGHT-12; notes/ATA-33.md §17) the anti-collision lights' flashes: the
+-- two red beacons and the three white strobes are all xenon flashtubes,
+-- each with its own power supply giving about 48 flashes a minute (ATA33
+-- p.342, p.348, p.354). Each flasher counts from its own power-on, its first
+-- flash at once (estimate: the supply's charging time is not in the
+-- sources). The flash is X-Plane's own strobe flash: full brightness for
+-- about 0.065 s (measured in X-Plane 12, §17; X-Plane's own strobes flash 60
+-- a minute, its own beacons swell and fade like a rotating beacon, about 38
+-- a minute)
+M.FLASH_PERIOD = 60 / 48
+M.FLASH_LIT = 0.065
+M.BEACON_FLASH = {{0, 1}, {M.FLASH_LIT, 1}, {M.FLASH_LIT, 0}}
+M.STROBE_FLASH = M.BEACON_FLASH
+-- a flasher's brightness `age` seconds after its power came on (nil: not
+-- powered, 0): the shape's points {t, brightness} over a period, the first
+-- at 0, straight between them
+function M.flash(age, shape)
+    if not age then return 0 end
+    local t = age % M.FLASH_PERIOD
+    for i = 2, #shape do
+        local a, b = shape[i - 1], shape[i]
+        if t < b[1] then return a[2] + (b[2] - a[2]) * (t - a[1]) / (b[1] - a[1]) end
+    end
+    return shape[#shape][2]
 end
 
 -- the emergency lights (7-2d; notes/ATA-33.md §14): P5's EMER LIGHTS
