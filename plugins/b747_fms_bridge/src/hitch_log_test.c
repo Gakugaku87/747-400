@@ -117,17 +117,18 @@ int main(int argc, char **argv)
     check(file_lines(path, first, sizeof first, last, sizeof last) == 1, "the next frame at once, the sim's time still: nothing more");
     remove(path);
 
-    /* (2026-12-19) the X-Plane FMS plan load's parts (hl_plan), and other
-       work after it in the same frame's line */
+    /* (2026-12-19) the X-Plane FMS plan load's parts (hl_plan; no
+       clearing since notes §220), and other work after it in the same
+       frame's line */
     hl_did[0] = 0;
-    hl_plan(10.0, 10.25, 10.85, 10.86, 31, 3);
-    check(strcmp(hl_did, "X-Plane FMS plan load 0.860 s (3 entries; clear of 31 0.250 s, load 0.600 s, current 0.010 s)") == 0,
-        "the plan load: the whole, the new plan's entries, the old plan's entries cleared, each part's time");
+    hl_plan(10.0, 10.85, 10.86, 31, 3);
+    check(strcmp(hl_did, "X-Plane FMS plan load 0.860 s (3 entries over 31; load 0.850 s, current 0.010 s)") == 0,
+        "the plan load: the whole, the new plan's entries over the old plan's, each part's time");
     hl_work("gpws look-ahead", hl_now() - 0.3, -1);
     check(strstr(hl_did, "current 0.010 s), gpws look-ahead 0.") != NULL, "other slow work after it, after a comma");
     char wide[600];
     check(hl_frame_line(wide, sizeof wide, 0.95, 1, hl_did, 0) == 1
-        && strstr(wide, "; the bridge in it: X-Plane FMS plan load 0.860 s (3 entries; clear of 31 0.250 s") != NULL
+        && strstr(wide, "; the bridge in it: X-Plane FMS plan load 0.860 s (3 entries over 31; load 0.850 s") != NULL
         && strstr(wide, "gpws look-ahead 0.") != NULL,
         "the frame's line holds both whole (before: 200 characters of work at most)");
     hl_did[0] = 0;
@@ -140,24 +141,36 @@ int main(int argc, char **argv)
         "forced (a long plan load): a 0.15 s frame written");
     check(hl_frame_line(wide, sizeof wide, 0.15, 0, "X-Plane FMS plan load 0.120 s (12 entries)", 1) == 0,
         "forced but the sim's time not moving: not written");
-    hl_plan(20.0, 20.01, 20.11, 20.12, 12, 12);
+    hl_plan(20.0, 20.11, 20.12, 12, 12);
     check(hl_force == 1, "a 0.12 s plan load forces its frame's line");
     hl_did[0] = 0;
     hl_force = 0;
-    hl_plan(20.0, 20.01, 20.05, 20.06, 12, 12);
+    hl_plan(20.0, 20.05, 20.06, 12, 12);
     check(hl_force == 0, "a 0.06 s one does not");
     char p2[PATH_LEN + 64];
     snprintf(p2, sizeof p2, "%sOutput\\B747_hitches.txt", stub_root);
     remove(p2);
     hl_frame();
     stub_sim += 0.1f;
-    hl_plan(hl_now() - 0.15, hl_now() - 0.1, hl_now() - 0.01, hl_now(), 30, 28);
+    hl_plan(hl_now() - 0.15, hl_now() - 0.01, hl_now(), 30, 28);
     hl_frame();
     int k2 = file_lines(p2, first, sizeof first, last, sizeof last);
     check(k2 == 1 && strstr(last, "; the bridge in it: X-Plane FMS plan load 0.15") != NULL
-        && strstr(last, "(28 entries; clear of 30 0.05") != NULL,
+        && strstr(last, "(28 entries over 30; load 0.14") != NULL,
         "the frame loop: a frame right after a 0.15 s plan load written, under the 0.25 s threshold");
     check(hl_force == 0 && hl_did[0] == 0, "and the next frame starts clean");
+
+    /* (2026-12-19, notes §220) work done once a load (the X-Plane FMS
+       warm-up, hl_once): kept with its entries however short, its frame's
+       line written whatever the gap */
+    hl_once("X-Plane FMS warm-up", hl_now() - 0.01, 2);
+    check(strncmp(hl_did, "X-Plane FMS warm-up 0.01", 24) == 0 && strstr(hl_did, " s (2 entries)") != NULL
+        && hl_force == 1, "the warm-up: kept with its entries though short, its frame forced");
+    check(hl_frame_line(wide, sizeof wide, 0.03, 1, hl_did, hl_force) == 1
+        && strstr(wide, "the bridge in it: X-Plane FMS warm-up 0.01") != NULL,
+        "its frame's line written though 0.03 s after the one before");
+    hl_did[0] = 0;
+    hl_force = 0;
     remove(p2);
 
     /* no lines-a-session cap (before: 300) */

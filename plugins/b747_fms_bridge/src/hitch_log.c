@@ -33,7 +33,7 @@ static LARGE_INTEGER hl_hz;
 static double hl_prev = 0.0;      /* the last frame's call, wall seconds */
 static float hl_prev_sim = 0.0f;  /* and the sim's time then */
 static char hl_did[400];          /* the bridge's work since the last frame */
-static int hl_force = 0;          /* this frame written whatever its gap (a long plan load) */
+static int hl_force = 0;          /* this frame written whatever its gap (a long plan load, the warm-up) */
 static XPLMDataRef hl_ref_sim = NULL, hl_ref_gap = NULL;
 static float hl_gap = (float)HL_GAP_S;
 static float hl_gap_get(void *ref) { (void)ref; return hl_gap; }
@@ -103,22 +103,33 @@ static void hl_work(const char *what, double t0, int count)
     else snprintf(hl_did + n, sizeof hl_did - n, "%s%s %.3f s", n ? ", " : "", what, dt);
 }
 
-/* (2026-12-19, notes/ATA-34-61-FMC.md §219) the X-Plane FMS plan load in
-   its parts, kept like hl_work's: from t0 the old plan's `cleared` entries
-   cleared one by one, from t1 X-Plane's load of the new plan, from t2 its
-   current entry set, to t3; `count` the new plan's entries. A load took
-   0.25 to 0.98 s 7 times from 2026-12-15 to 12-19, 0.5 s and more with 2
-   or 3 entries: which part. One of HL_PLAN_S or more is written with the
-   next frame whatever its gap (a 0.1 to 0.25 s stall, under the frames'
-   threshold, is still a stutter at a route edit) */
-static void hl_plan(double t0, double t1, double t2, double t3, int cleared, int count)
+/* (2026-12-19, notes/ATA-34-61-FMC.md §220) work done once a load (the
+   X-Plane FMS warm-up, xp_warm.c): as hl_work's with its entries (kept
+   whatever its time), and its frame's line written whatever the gap */
+static void hl_once(const char *what, double t0, int count)
 {
-    if (t3 - t0 >= HL_PLAN_S) hl_force = 1;
+    hl_work(what, t0, count);
+    hl_force = 1;
+}
+
+/* (2026-12-19, notes/ATA-34-61-FMC.md §219, §220) the X-Plane FMS plan
+   load in its parts, kept like hl_work's: from t0 X-Plane's load of the new
+   plan over the `before` entries there (it replaces them: no clearing since
+   §220; before, the entries were cleared one by one first), from t1 its
+   current entry set, to t2; `count` the new plan's entries. A load took
+   0.25 to 0.98 s 7 times from 2026-12-15 to 12-19, 0.5 s and more with 2
+   or 3 entries (§219: X-Plane's first read of an airport's data). One of
+   HL_PLAN_S or more is written with the next frame whatever its gap (a 0.1
+   to 0.25 s stall, under the frames' threshold, is still a stutter at a
+   route edit) */
+static void hl_plan(double t0, double t1, double t2, int before, int count)
+{
+    if (t2 - t0 >= HL_PLAN_S) hl_force = 1;
     size_t n = strlen(hl_did);
     if (n + 140 >= sizeof hl_did) return;
     snprintf(hl_did + n, sizeof hl_did - n,
-        "%sX-Plane FMS plan load %.3f s (%d entries; clear of %d %.3f s, load %.3f s, current %.3f s)",
-        n ? ", " : "", t3 - t0, count, cleared, t1 - t0, t2 - t1, t3 - t2);
+        "%sX-Plane FMS plan load %.3f s (%d entries over %d; load %.3f s, current %.3f s)",
+        n ? ", " : "", t2 - t0, count, before, t1 - t0, t2 - t1);
 }
 
 /* a frame's line: 1 with it in line when the gap is one to write (over the
