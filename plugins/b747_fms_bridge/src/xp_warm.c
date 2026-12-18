@@ -19,22 +19,64 @@
  * loaded this frame; written to the hitch log whatever its time
  * (hl_once).
  *
+ * (2026-12-19, notes/ATA-34-61-FMC.md §223) The plan carries the AIRAC
+ * cycle of the navigation data X-Plane has loaded (xpw_cycle): X-Plane 12
+ * shows an alert for a plugin's plan of another cycle ("This flight plan was
+ * saved with a different AIRAC cycle than currently loaded in X-Plane ...
+ * Plugin-generated flight plan"), and the plan's CYCLE 0000 brought one at
+ * every warm-up (5 in X-Plane, 2026-12-19 07:36 to 07:47: the start's
+ * load, then each scenario's new flight and aircraft reload); no cycle
+ * found, no warm-up.
+ *
  * Included by b747_fms_bridge.c after the XPLM headers and hitch_log.c;
  * xp_warm_test.c builds it with stubs of the X-Plane calls.
  */
 
 static int xpw_due = 1;   /* the aircraft's plugin just started: due */
 
-/* the plan: the airport twice (from and to: X-Plane's plan wants both), its
-   altitude 0 (the plan is cleared at once); its length, 0 if it does not
-   fit or the airport has no name */
-static int xpw_text(char *out, size_t n, const char *id, float lat, float lon)
+/* the AIRAC cycle of the navigation data X-Plane has loaded: "data cycle
+   NNNN" in earth_nav.dat's header ("1200 Version - data cycle 2611, build
+   ..."), Custom Data's when it has the file, else Resources/default data's
+   (as the FMC's navigation database: B747.68.xt.fms.lua's navdb_folder, its
+   plans' CYCLE from the same header); 1 and its four digits in `out`, 0
+   when the file X-Plane reads has none */
+static int xpw_cycle(char out[5])
 {
-    if (!id || !id[0]) return 0;
+    static const char *const files[2] = {
+        "Custom Data\\earth_nav.dat", "Resources\\default data\\earth_nav.dat"};
+    char root[1024], path[1200], head[256];
+    root[0] = 0;
+    XPLMGetSystemPath(root);
+    for (int i = 0; i < 2; i++) {
+        snprintf(path, sizeof path, "%s%s", root, files[i]);
+        FILE *f = fopen(path, "rb");
+        if (!f) continue;
+        size_t n = fread(head, 1, sizeof head - 1, f);
+        fclose(f);
+        head[n] = 0;
+        const char *p = strstr(head, "data cycle ");
+        if (!p) return 0;
+        p += 11;
+        for (int k = 0; k < 4; k++)
+            if (p[k] < '0' || p[k] > '9') return 0;
+        if (p[4] >= '0' && p[4] <= '9') return 0;
+        memcpy(out, p, 4);
+        out[4] = 0;
+        return 1;
+    }
+    return 0;
+}
+
+/* the plan: the airport twice (from and to: X-Plane's plan wants both), its
+   altitude 0 (the plan is cleared at once), the navigation data's cycle; its
+   length, 0 if it does not fit or the airport or the cycle has no name */
+static int xpw_text(char *out, size_t n, const char *id, const char *cycle, float lat, float lon)
+{
+    if (!id || !id[0] || !cycle || !cycle[0]) return 0;
     int k = snprintf(out, n,
-        "I\n1100 Version\nCYCLE 0000\nADEP %s\nADES %s\nNUMENR 2\n"
+        "I\n1100 Version\nCYCLE %s\nADEP %s\nADES %s\nNUMENR 2\n"
         "1 %s ADEP 0.000000 %.6f %.6f\n1 %s ADES 0.000000 %.6f %.6f\n",
-        id, id, id, lat, lon, id, lat, lon);
+        cycle, id, id, id, lat, lon, id, lat, lon);
     return (k > 0 && (size_t)k < n) ? k : 0;
 }
 
@@ -53,10 +95,11 @@ static void xpw_run(int waiting)
     char id[32] = "";
     float alat = 0.0f, alon = 0.0f;
     XPLMGetNavAidInfo(ref, NULL, &alat, &alon, NULL, NULL, NULL, id, NULL, NULL);
-    char text[512];
-    int len = xpw_text(text, sizeof text, id, alat, alon);
+    double t0 = hl_now();   /* the cycle's read in the warm-up's time */
+    char cycle[5], text[512];
+    if (!xpw_cycle(cycle)) return;
+    int len = xpw_text(text, sizeof text, id, cycle, alat, alon);
     if (!len) return;
-    double t0 = hl_now();
     XPLMLoadFMSFlightPlan(0, text, (unsigned int)len);
     int loaded = XPLMCountFMSEntries();
     for (int i = loaded - 1; i >= 0; i--) XPLMClearFMSEntry(i);

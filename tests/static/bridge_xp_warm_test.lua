@@ -7,7 +7,10 @@
 -- loaded and cleared once (the departure airport read then); only with X-Plane's plan empty and no
 -- plan of the FMC's waiting; its time always in the hitch log; due again
 -- at a new flight or the user's aircraft's load, not at an AI's. X-Plane's
--- calls are stubs. Builds xp_warm_test.c
+-- calls are stubs; (§223) the plan's AIRAC cycle from the navigation data's
+-- header (Custom Data's earth_nav.dat, else default data's), none found no
+-- warm-up: the headers written in a folder made in the TEMP folder. Builds
+-- xp_warm_test.c
 -- with the project's GCC (w64devkit, as docs/overhaul/tools/build_fms_bridge.sh;
 -- W64DEVKIT overrides) into the TEMP folder and runs it there. Without that
 -- GCC (another PC): skipped, and said so.
@@ -52,7 +55,7 @@ local built = run('"' .. gcc .. '" -O2 -Wall -Wextra -Werror -std=c99 -o "' .. e
     .. '" plugins/b747_fms_bridge/src/xp_warm_test.c > "' .. log .. '" 2>&1')
 T.check(built, "xp_warm_test.c builds without a warning: " .. slurp(log))
 if built then
-    local ok = run('"' .. exe .. '" > "' .. log .. '" 2>&1')
+    local ok = run('"' .. exe .. '" "' .. tmp .. '/" > "' .. log .. '" 2>&1')
     local out = slurp(log)
     local n = 0
     for line in out:gmatch("[^\r\n]+") do
@@ -62,7 +65,7 @@ if built then
             T.check(mark == "ok", what)
         end
     end
-    T.check(n >= 19, "xp_warm_test.c's checks all reported (" .. n .. ")")
+    T.check(n >= 28, "xp_warm_test.c's checks all reported (" .. n .. ")")
     T.check(ok and out:find("all passed, 0 failed", 1, true) ~= nil, "xp_warm_test.exe exits 0: " .. out)
 end
 os.remove(exe)
