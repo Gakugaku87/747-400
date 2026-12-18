@@ -4969,3 +4969,32 @@ GAP_ANALYSIS.md §7 の中の段 N19-NAV-01・N19-ATC-01〜03・N19-WB-03 と、
     - `s218` の FMC の答えの company 0.60 秒（+12.8 MB、§219 と同じ）。
     - 機体の読み込みの直後の ND の行。
 - 次：まだ読んでいない空港の X-Plane の読み込み（0.13〜1.43 秒）は、X-Plane の中の仕事で、ブリッジからは速くできない。ただ、ディスクの待ちなら、次の手が考えられる：経路を入れる前に、目的地の空港のファイル（`Custom Data/CIFP/<ICAO>.dat` など。X-Plane がどれを読むかは推定）を別のスレッドで読んで、OS のキャッシュに入れておく。まず、`time` の前にそのファイルを読んでおくと、まだ読んでいない空港の読み込みが速くなるかを、X-Plane で試す。
+
+## 221. SimBrief の誤りの答え（HTTP 400）を、応答なしでなく SimBrief の断りとして FMC に伝える（2026-12-19 朝：§219 の `s218` から）
+
+- 調べたこと：
+  - `s218`（12-19 04:41）：SimBrief の取り込みが 4（応答なし）で終わり、FMC は「SIMBRIEF: NO ANSWER / FOLDER FILES USED」を出した。
+  - 実際には、SimBrief に利用者の Pilot ID の OFP が今は無い。SimBrief Hub プラグインも、機体の読み込みのたびに Log.txt に「Error: No flight plan on file for the specified user」と書いている。
+  - SimBrief の取得口（`https://www.simbrief.com/api/xml.fetcher.php`）は、誤りを HTTP 400 と `<fetch><status>Error: …</status></fetch>` で返す。12-19 に存在しない ID 0 で確かめた：HTTP 400、「Error: Unknown UserID」。
+  - ブリッジ（§131 の `sb_fetch_ofp`）は、200 以外の答えをすべて応答なし（4）と見ていた。そのため、SimBrief の断り（5：「SIMBRIEF: NO OFP FOR / THE PILOT ID / FOLDER FILES USED」）が出なかった。
+- 資料：SimBrief の答え（上の確かめ）。シムの便利な機能で、実機の資料の範囲ではない。
+- 直したこと（`simbrief_fetch.c` の新しい `sb_answer`）：
+  - 応答なし（4）：SimBrief の `<status>` の無い答え。答えが無い時と、途中のサーバーやプロキシのページ。
+  - SimBrief の断り（5）：`<status>` があって、次のどれか。
+    - HTTP が 200 でない（SimBrief の誤り）。
+    - 状態が Success でない。
+    - 出発地か目的地が無い、または普通の名前でない。
+  - 前と変わるのは 2 つ：HTTP 400 の SimBrief の誤り（4 → 5）、200 で `<status>` の無いページ（5 → 4）。
+  - FMC の側は変えない（4 と 5 の文は §131 のまま）。
+- 試験：新しい `tests/static/bridge_simbrief_answer_test.lua`（15 件）。`simbrief_answer_test.c` を `-Werror` でビルドして回す。ネットワークは使わない。確かめること：
+  - 答えが無い：応答なし。
+  - SimBrief の HTTP 400 の 2 つの誤り（ID が無い、OFP が無い）：断り。
+  - サーバーの誤りのページ、途中のページ、空の答え：応答なし。
+  - OFP：出発地と目的地を読む。
+  - 200 でない Success、Success でない状態、目的地の無い OFP、普通でない名前：断り。
+  - FMC の読む番号（4 と 5）。
+- X-Plane（カスタム acf、2026-12-19 06:19〜06:21、`s218`。Lua の誤りなし）：
+  - SimBrief の取り込みは 5（SimBrief の断り）で終わった（04:41 は 4）。
+  - シナリオは、2（取れた）を待つ所で止まる（9/1）。SimBrief に利用者の Pilot ID の OFP が無いため。
+  - FMC は、フォルダーのファイルで答えた（company 0.60 秒、+12.8 MB）。CDU の文（5 の「SIMBRIEF: NO OFP FOR / THE PILOT ID / FOLDER FILES USED」）は、シナリオが止まったので見ていない。
+- 利用者へ：`s218` を通すには、SimBrief で OFP を 1 つ作っておく。

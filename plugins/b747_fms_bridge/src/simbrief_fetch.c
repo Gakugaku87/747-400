@@ -122,26 +122,44 @@ static int write_file(const char *path, const char *data, size_t len)
     return 1;
 }
 
+/* (2026-12-19, notes/ATA-34-61-FMC.md §221) SimBrief's answer to the OFP's
+   request (`code` its HTTP status, 0 without an answer; `xml` its text):
+   SBF_NO_ANSWER without SimBrief's <status> (no answer, or a page of a
+   server or a proxy on the way); SBF_REFUSED when SimBrief refuses (its
+   errors come with HTTP 400 and <fetch><status>Error: ...</status>: "Error:
+   Unknown UserID" for a Pilot ID not known, seen 2026-12-19; "Error: No
+   flight plan on file for the specified user" for one without an OFP, the
+   SimBrief Hub plugin's Log.txt line the same day; before, every status but
+   200 was taken as no answer, and the FMC said SIMBRIEF: NO ANSWER), or for
+   a status other than Success, or an OFP without its two airports; 0 to go
+   on, `orig` and `dest` (16 characters) filled */
+static int sb_answer(int code, const char *xml, char *orig, char *dest)
+{
+    char st[64];
+    if (!xml || !xml_text(xml, "status", st, sizeof st)) return SBF_NO_ANSWER;
+    const char *o = strstr(xml, "<origin>"), *d = strstr(xml, "<destination>");
+    if (code != 200 || strcmp(st, "Success") != 0
+        || !xml_text(o, "icao_code", orig, 16) || !xml_text(d, "icao_code", dest, 16)
+        || !plain(orig, 3, 4) || !plain(dest, 3, 4)) return SBF_REFUSED;
+    return 0;
+}
+
 /* the OFP of Pilot ID `id` and its X-Plane plan into `folder` (ending in a
-   separator): SBF_OK, SBF_NO_ANSWER, SBF_REFUSED (no OFP), SBF_NO_PLAN (the OFP
-   saved, no X-Plane plan) or SBF_NOT_SAVED */
+   separator): SBF_OK, SBF_NO_ANSWER, SBF_REFUSED (SimBrief's refusal: no
+   OFP, a Pilot ID not known), SBF_NO_PLAN (the OFP saved, no X-Plane plan)
+   or SBF_NOT_SAVED */
 static int sb_fetch_ofp(int id, const char *folder)
 {
     wchar_t wpath[512], whost[128];
     char *xml = NULL, *fms = NULL;
     size_t xml_len = 0, fms_len = 0;
     swprintf(wpath, 512, L"/api/xml.fetcher.php?userid=%d", id);
-    if (http_get(L"www.simbrief.com", wpath, &xml, &xml_len) != 200 || !xml) {
+    int code = http_get(L"www.simbrief.com", wpath, &xml, &xml_len);
+    char orig[16], dest[16], dir[256], link[256], p[PATH_LEN];
+    int answer = sb_answer(code, xml, orig, dest);
+    if (answer) {
         free(xml);
-        return SBF_NO_ANSWER;
-    }
-    char st[64], orig[16], dest[16], dir[256], link[256], p[PATH_LEN];
-    const char *o = strstr(xml, "<origin>"), *d = strstr(xml, "<destination>");
-    if (!xml_text(xml, "status", st, sizeof st) || strcmp(st, "Success") != 0
-        || !xml_text(o, "icao_code", orig, sizeof orig) || !xml_text(d, "icao_code", dest, sizeof dest)
-        || !plain(orig, 3, 4) || !plain(dest, 3, 4)) {
-        free(xml);
-        return SBF_REFUSED;
+        return answer;
     }
     int result = SBF_NO_PLAN;
     const char *dl = strstr(xml, "<fms_downloads>");
