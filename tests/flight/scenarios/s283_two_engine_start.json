@@ -1,6 +1,6 @@
 {
   "name": "s283_two_engine_start",
-  "description": "(2026-11-11) APU の空気で 2 発同時に始動する（利用者の「2発同時始動ができる条件って何」「合わせて」）。始動前のデマンドポンプは FCOM p.119 どおり 4 を AUX、1〜3 を AUTO（ADP 1 が APU の空気で回る：同日のレビュー）。冷えた状態から APU・抽気・パック 3 つ OFF までは s00 と同じ。ENG 3・4 はパック 2 を ON にして APU だけの空気で同時に引き、外気で 2 発とも開くか 1 発ずつかを見る（利用者の「3つともOFFにする必要があることがある、ということは1つONでも2発同時始動できる条件があるということじゃないの？」。推定：notes/ATA-36.md §13）。ENG 1・2 はパック 3 つ OFF で同時に（FCOM p.123-124。APU とエンジン 3・4 の空気）。2026-11-11 の 1 回目は順が逆で、APU だけのパック OFF の 2 発同時（31.4 psi で 2 発とも開）を確かめた。",
+  "description": "(2026-11-11) APU の空気で 2 発同時に始動する（利用者の「2発同時始動ができる条件って何」「合わせて」）。始動前のデマンドポンプは FCOM p.119 どおり 4 を AUX、1〜3 を AUTO（ADP 1 が APU の空気で回る：同日のレビュー）。冷えた状態から APU・抽気・パック 3 つ OFF までは s00 と同じ。ENG 3・4 はパック 2 を ON にして APU だけの空気で同時に引き、2 発とも開いて回るのを見る（2026-12-18 から始動弁は始動の空気を待たずに開き、空気が弱ければゆっくり回る：notes/ATA-36.md §15。前は外気によって 1 発ずつだった：§13。利用者の「3つともOFFにする必要があることがある、ということは1つONでも2発同時始動できる条件があるということじゃないの？」）。ENG 1・2 はパック 3 つ OFF で同時に（FCOM p.123-124。APU とエンジン 3・4 の空気）。2026-11-11 の 1 回目は順が逆で、APU だけのパック OFF の 2 発同時（31.4 psi で 2 発とも開）を確かめた。",
   "flight": {
     "runway_start": { "airport_id": "RJAA", "runway": "34L" },
     "engine_status": { "all_engines": { "running": false } },
@@ -130,7 +130,7 @@
     { "do": "check", "note": "X-Plane の isolation valve R が開", "dref": "sim/cockpit2/bleedair/actuators/isol_valve_right", "op": "==", "value": 1 },
 
 
-    { "do": "mark", "note": "ENG 3・4：パック 2 を ON にして同時に始動（APU だけの空気。外気が涼しく低い所なら 2 発とも、そうでなければ 1 発ずつ：推定。FCOM p.123-124「it may be necessary to set three packs off」）" },
+    { "do": "mark", "note": "ENG 3・4：パック 2 を ON にして同時に始動（APU だけの空気。2026-12-18 から 2 発とも開き、ダクトの空気の弱さで回る速さが変わる：notes/ATA-36.md §15。FCOM p.123-124「it may be necessary to set three packs off」）" },
     { "do": "switch", "note": "PACK 2 NORM", "dref": "laminar/B747/air/pack_ctrl/sel_dial_pos[1]", "value": 1,
       "cmd": "laminar/B747/air/pack_ctrl_02/sel_dial_up", "cmd_down": "laminar/B747/air/pack_ctrl_02/sel_dial_dn" },
     { "do": "sleep", "seconds": 10 },
@@ -146,11 +146,11 @@
       "laminar/B747/air/duct_pressure_L", "laminar/B747/air/duct_pressure_C", "laminar/B747/air/duct_pressure_R",
       "laminar/B747/air/pack/valve_pos[1]" ] },
     { "do": "check", "note": "始動弁 4 が開（1 発目）", "dref": "laminar/B747/air/engine4/bleed_start_valve_pos", "op": ">=", "value": 0.9 },
-    { "do": "check", "note": "始動弁 3 も開：パック 1 つ ON でも 2 発同時（この外気、約 15 °C・海面・1008 hPa なら、ADP 1 が回っていても APU で足りる。推定の境は海面 1013 hPa で約 21 °C：notes/ATA-36.md §13）", "level": "warn",
+    { "do": "check", "note": "始動弁 3 も開：パック 1 つ ON でも 2 発同時（2026-12-18 から始動弁は空気を待たずに開く：notes/ATA-36.md §15。この外気、約 15 °C・海面・1008 hPa ではダクト約 25 psi）",
       "dref": "laminar/B747/air/engine3/bleed_start_valve_pos", "op": ">=", "value": 0.9 },
     { "do": "check", "note": "パック 2 の弁は開のまま（パックと始動の連動は無い：ATA21 p.56・58・64）", "dref": "laminar/B747/air/pack/valve_pos[1]", "op": ">=", "value": 0.9 },
     { "do": "wait", "note": "N2 20 %（エンジン 4）", "dref": "sim/flightmodel/engine/ENGN_N2_[3]", "op": ">=", "value": 20, "timeout": 60 },
-    { "do": "wait", "note": "N2 20 %（エンジン 3。1 発ずつならエンジン 4 の starter cutout の後）", "dref": "sim/flightmodel/engine/ENGN_N2_[2]", "op": ">=", "value": 20, "timeout": 150 },
+    { "do": "wait", "note": "N2 20 %（エンジン 3）", "dref": "sim/flightmodel/engine/ENGN_N2_[2]", "op": ">=", "value": 20, "timeout": 150 },
     { "do": "switch", "note": "FUEL CONTROL 4 RUN", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[3]", "value": 1, "cmd": "laminar/B747/fuel/fuel_control_4/toggle_switch" },
     { "do": "switch", "note": "FUEL CONTROL 3 RUN", "dref": "laminar/B747/fuel/fuel_control/toggle_sw_pos[2]", "value": 1, "cmd": "laminar/B747/fuel/fuel_control_3/toggle_switch" },
     { "do": "wait", "note": "N2 60 % 以上（エンジン 4）", "dref": "sim/flightmodel/engine/ENGN_N2_[3]", "op": ">=", "value": 60, "timeout": 150 },

@@ -68,21 +68,27 @@ do
     T.check(out.duct[1] < 1 and out.duct[3] < 1, "ISLN closed: L and R read 0")
 end
 
--- starting on APU air: not with the three packs on, yes with one pack
--- (FCOM p.123, p.895); the PRV opens 15 s after the start valve closes
--- (LH36 p.48)
+-- starting on APU air (2026-12-18): the start valve opens on the command
+-- without waiting for the start's air (ATA70_80 p.543-544: the upstream air
+-- opens it; FCOM p.879), with the three packs on too, the duct then weak
+-- (under FCOM p.183's 30 psi; FCOM p.895: the APU's air runs all the packs
+-- except during an engine start: X-Plane's starter turns slowly), with one
+-- pack the start's pressure; the PRV opens 15 s after the start valve
+-- closes (LH36 p.48). Before, with the three packs on the valve waited
 do
     local s, inp = apu_air()
     inp.pack_flow = {1, 1, 1}
     run(s, inp, 10)
     inp.start_pulled[4], inp.fuel_run[4] = true, true
     local out = run(s, inp, 5)
-    T.check(not out.eng[4].start_valve_open, "start with three packs on: not enough air")
+    T.check(out.eng[4].start_valve_open, "start with three packs on: the start valve opens (no wait for air)")
     T.check(out.eng[4].prsov_open, "start: the PRSOV opens backwards")
+    T.near(out.duct[3], 42 * 0.7 * (B.APU_START_CAP / 4.8) ^ 2, 0.1,
+        string.format("start with three packs on: a weak duct (%.1f psi, the start's flow over the APU's)", out.duct[3]))
     inp.pack_flow = {1, 0, 0}
     out = run(s, inp, 5)
-    T.check(out.eng[4].start_valve_open, "start with one pack: the start valve opens")
-    T.check(out.duct[3] >= 25, "start with one pack: duct holds the start pressure")
+    T.check(out.eng[4].start_valve_open, "start with one pack: the start valve open")
+    T.check(out.duct[3] >= 30, "start with one pack: duct holds the start pressure (FCOM p.183: 30 psi)")
     -- the engine comes up, START drops out at 50 % N2
     inp.n2[4] = 55
     inp.start_pulled[4] = false
@@ -104,27 +110,61 @@ do
 end
 
 -- three START switches pulled on APU air with the packs off (manual start):
--- two start valves open (FCOM p.123-124: two engines at the same time with
--- the three packs off; 2026-11-11), the third waits (three starters take
--- more than the APU gives), and nothing flaps around the PRSOV's 10 psi
--- (estimate, notes/ATA-36.md §6). Before (the APU 3.2): one, the others
--- waiting
+-- (2026-12-18) the three start valves open, the three starters on a weak
+-- duct (19.3 psi: slow starts; FCOM p.123-124: two engines at the same time
+-- with the three packs off), and nothing flaps around the PRSOV's 10 psi
+-- (estimate, notes/ATA-36.md §6). Before, two (the start's 25 psi), the
+-- third waiting; before 2026-11-11 (the APU 3.2), one
 do
     local s, inp = apu_air()
     inp.autostart = false
     run(s, inp, 10)
     for n = 2, 4 do inp.start_pulled[n] = true end
-    local out = run(s, inp, 5)
+    local out = run(s, inp, 15)
     local open = 0
     for n = 2, 4 do if out.eng[n].start_valve_open then open = open + 1 end end
-    T.equal(open, 2, "three starts on APU air, packs off: two start valves open, the third waits")
-    T.check(out.duct[2] >= 25, "three starts on APU air: the duct holds the start pressure")
+    T.equal(open, 3, "three starts on APU air, packs off: the three start valves open")
+    T.near(out.duct[2], 42 * 0.7 * (B.APU_START_CAP / 5.4) ^ 2, 0.1,
+        string.format("three starts on APU air: a weak duct (%.1f psi)", out.duct[2]))
     local changes, last = 0, out.eng[3].prsov_open
     for _ = 1, 90 do
         out = B.update(s, inp, DT)
         if out.eng[3].prsov_open ~= last then changes, last = changes + 1, out.eng[3].prsov_open end
     end
     T.equal(changes, 0, "three starts on APU air: the PRSOVs stay put")
+end
+-- (2026-12-18) a start valve opens only when the duct would still hold the
+-- PRSOV's 10 psi with its starter, and the packs' 12 psi (their FCSOVs:
+-- ATA21 p.40-42) while a pack on it takes air (estimate): three packs on,
+-- ADP 1 on the APU's air and three START switches, two open (12.6 psi),
+-- the third waits (7.8 psi with it), and nothing flaps; with the packs off
+-- it opens
+do
+    local s, inp = apu_air()
+    inp.autostart = false
+    inp.pack_flow = {1, 1, 1}
+    inp.adp[1], inp.adp_load[1] = true, 0
+    run(s, inp, 10)
+    for n = 2, 4 do inp.start_pulled[n] = true end
+    local out = run(s, inp, 5)
+    local open = 0
+    for n = 2, 4 do if out.eng[n].start_valve_open then open = open + 1 end end
+    T.equal(open, 2, "three packs on, ADP 1, three starts: two start valves open, the third waits")
+    T.check(out.duct[2] >= B.PACK_MIN_PSI, string.format("three packs on, three starts: the duct holds the packs' 12 psi (%.2f)", out.duct[2]))
+    local changes, last = 0, {}
+    for n = 2, 4 do last[n] = out.eng[n].start_valve_open end
+    for _ = 1, 90 do
+        out = B.update(s, inp, DT)
+        for n = 2, 4 do
+            if out.eng[n].start_valve_open ~= last[n] then changes, last[n] = changes + 1, out.eng[n].start_valve_open end
+        end
+    end
+    T.equal(changes, 0, "three packs on, three starts: the start valves stay put")
+    inp.pack_flow = {0, 0, 0}
+    out = run(s, inp, 5)
+    open = 0
+    for n = 2, 4 do if out.eng[n].start_valve_open then open = open + 1 end end
+    T.equal(open, 3, "the packs off: the third opens")
 end
 
 -- (2026-11-11) two engines at once on APU air (FCOM p.123-124: "To start
@@ -148,7 +188,7 @@ local function two_starts(delta, theta, alt, packs, adp, nstart)
     inp.adp[1], inp.adp_load[1] = adp or false, LEAK
     run(s, inp, 10)
     for n = 5 - (nstart or 2), 4 do inp.start_pulled[n] = true end
-    local out = run(s, inp, 5)
+    local out = run(s, inp, 15)     -- the duct settled (DUCT_LAG_S)
     local open = 0
     for n = 1, 4 do if out.eng[n].start_valve_open then open = open + 1 end end
     return open, out.duct[2]
@@ -160,34 +200,48 @@ end
 local d1000, t1000 = isa(1000)
 local d2373, t2373 = isa(2373)
 local d13300, t13300 = isa(13300)
+local d7316 = isa(7316)
+local d8360 = isa(8360)
 local cases = {
-    -- name, delta, theta, altitude, packs, ADP 1 unloaded, starts, valves open
-    {"ISA at sea level, one pack on", 1, 1, 0, 1, false, 2, 2},
-    {"ISA at sea level, two packs on", 1, 1, 0, 2, false, 2, 1},
-    {"35 °C at sea level, one pack on", 1, 308.15 / 288.15, 0, 1, false, 2, 1},
-    {"35 °C at sea level, packs off", 1, 308.15 / 288.15, 0, 0, false, 2, 2},
-    {"5,000 ft at ISA, one pack on", 0.8320, 0.9657, 5000, 1, false, 2, 1},
-    {"5,000 ft at ISA, packs off", 0.8320, 0.9657, 5000, 0, false, 2, 2},
-    {"5,000 ft at ISA + 20, packs off", 0.8320, 0.9657 + 20 / 288.15, 5000, 0, false, 2, 2},
-    {"ISA at sea level, three packs on", 1, 1, 0, 3, false, 2, 0},
-    {"-20 °C at sea level, three packs on", 1, 253.15 / 288.15, 0, 3, false, 2, 0},
+    -- name, delta, theta, altitude, packs, ADP 1 unloaded, starts, valves
+    -- open, the duct (psi). (2026-12-18) The valves open without waiting
+    -- for the start's air: the duct sets how fast X-Plane's starters turn
+    -- (its air the duct over 27.5 psi). Before, the valves open with the
+    -- start's 25 psi: 2, 1, 1, 2, 1, 2, 2, 0, 0, 2, 1, 1, 1, 2, 2, 1, 0, 0,
+    -- 0, 0
+    {"ISA at sea level, one pack on", 1, 1, 0, 1, false, 2, 2, 26.66},
+    {"ISA at sea level, two packs on", 1, 1, 0, 2, false, 2, 2, 17.99},
+    {"35 °C at sea level, one pack on", 1, 308.15 / 288.15, 0, 1, false, 2, 2, 24.93},
+    {"35 °C at sea level, packs off", 1, 308.15 / 288.15, 0, 0, false, 2, 2, 31.29},
+    {"5,000 ft at ISA, one pack on", 0.8320, 0.9657, 5000, 1, false, 2, 2, 19.11},
+    {"5,000 ft at ISA, packs off", 0.8320, 0.9657, 5000, 0, false, 2, 2, 29.77},
+    {"5,000 ft at ISA + 20, packs off", 0.8320, 0.9657 + 20 / 288.15, 5000, 0, false, 2, 2, 29.10},
+    {"ISA at sea level, three packs on", 1, 1, 0, 3, false, 2, 2, 12.95},
+    {"-20 °C at sea level, three packs on", 1, 253.15 / 288.15, 0, 3, false, 2, 2, 12.95},
     -- the FCOM's configuration: ADP 1 on the APU's air
-    {"ISA at sea level, one pack on, ADP 1", 1, 1, 0, 1, true, 2, 2},
-    {"1013 hPa, 25 °C, one pack on, ADP 1", 1, 298.15 / 288.15, 0, 1, true, 2, 1},
-    {"1000 hPa, 10 °C, one pack on, ADP 1", 1000 / 1013.25, 283.15 / 288.15, 0, 1, true, 2, 1},
-    {"1,000 ft at ISA, one pack on, ADP 1", d1000, t1000, 1000, 1, true, 2, 1},
-    {"ISA at sea level, packs off, ADP 1", 1, 1, 0, 0, true, 2, 2},
-    {"13,300 ft at ISA + 20, packs off, ADP 1", d13300, t13300 + 20 / 288.15, 13300, 0, true, 2, 2},
-    {"ISA at sea level, two packs on, ADP 1, one start", 1, 1, 0, 2, true, 1, 1},
-    {"ISA at sea level, three packs on, ADP 1, one start", 1, 1, 0, 3, true, 1, 0},
-    {"ISA at sea level, three packs on, one start", 1, 1, 0, 3, false, 1, 0},
+    {"ISA at sea level, one pack on, ADP 1", 1, 1, 0, 1, true, 2, 2, 25.50},
+    {"1013 hPa, 25 °C, one pack on, ADP 1", 1, 298.15 / 288.15, 0, 1, true, 2, 2, 24.64},
+    {"1000 hPa, 10 °C, one pack on, ADP 1", 1000 / 1013.25, 283.15 / 288.15, 0, 1, true, 2, 2, 24.90},
+    {"1,000 ft at ISA, one pack on, ADP 1", d1000, t1000, 1000, 1, true, 2, 2, 23.88},
+    {"ISA at sea level, packs off, ADP 1", 1, 1, 0, 0, true, 2, 2, 31.35},
+    {"13,300 ft at ISA + 20, packs off, ADP 1", d13300, t13300 + 20 / 288.15, 13300, 0, true, 2, 2, 21.95},
+    {"ISA at sea level, two packs on, ADP 1, one start", 1, 1, 0, 2, true, 1, 1, 30.77},
+    {"ISA at sea level, three packs on, ADP 1, one start", 1, 1, 0, 3, true, 1, 1, 23.46},
+    {"ISA at sea level, three packs on, one start", 1, 1, 0, 3, false, 1, 1, 24.48},
     -- the review's cold elevated airports (opened before the ISA cap)
-    {"2,373 ft at -25 °C, three packs on, one start", d2373, 248.15 / 288.15, 2373, 3, false, 1, 0},
-    {"1,487 ft at -15 °C, three packs on, one start", 0.9475, 258.15 / 288.15, 1487, 3, false, 1, 0},
+    {"2,373 ft at -25 °C, three packs on, one start", d2373, 248.15 / 288.15, 2373, 3, false, 1, 1, 20.93},
+    {"1,487 ft at -15 °C, three packs on, one start", 0.9475, 258.15 / 288.15, 1487, 3, false, 1, 1, 22.20},
+    -- (2026-12-18) the elevated airports in PROGRESS's next item 30: Mexico
+    -- City (MMMX, 7,316 ft) at 20 °C and Bogota (SKBO, 8,360 ft) at 14 °C,
+    -- at ISA's pressure
+    {"MMMX at 20 °C, packs off, ADP 1", d7316, 293.15 / 288.15, 7316, 0, true, 2, 2, 23.50},
+    {"MMMX at 20 °C, one pack on, ADP 1", d7316, 293.15 / 288.15, 7316, 1, true, 2, 2, 14.57},
+    {"SKBO at 14 °C, packs off, ADP 1", d8360, 287.15 / 288.15, 8360, 0, true, 2, 2, 22.15},
 }
 for _, c in ipairs(cases) do
     local open, duct = two_starts(c[2], c[3], c[4], c[5], c[6], c[7])
-    T.equal(open, c[8], string.format("starts on APU air, %s: %d start valve(s) open (duct %.1f psi)", c[1], c[8], duct))
+    T.equal(open, c[8], string.format("starts on APU air, %s: %d start valve(s) open", c[1], c[8]))
+    T.near(duct, c[9], 0.05, string.format("starts on APU air, %s: the duct %.2f psi (X-Plane's air %.2f)", c[1], c[9], c[9] / 27.5))
 end
 -- the APU's start air only while a start is signalled (ATA70_80 p.556):
 -- without it the packs' air as before (3.2: about 30 psi with three
@@ -201,8 +255,9 @@ do
     T.near(out.duct[2], 42 * (1 - 0.3 * 3 / 3.2), 0.05, "three packs on APU air, no start: as before (3.2)")
     inp.start_pulled[4] = true
     out = run(s, inp, 5)
-    T.check(not out.eng[4].start_valve_open, "three packs and START 4: no start (FCOM p.895)")
-    T.near(out.duct[2], 42 * (1 - 0.3 * 3 / B.APU_START_CAP), 0.05, "START 4 signalled: the APU's start air")
+    T.check(out.eng[4].start_valve_open, "three packs and START 4: the start valve opens (2026-12-18: no wait for air)")
+    T.near(out.duct[2], 42 * 0.7 * (B.APU_START_CAP / 4.8) ^ 2, 0.1,
+        "START 4 signalled: the APU's start air, the starter's flow over it (under 30 psi: FCOM p.895)")
     inp.start_pulled[4] = false
     out = run(s, inp, 5)
     T.near(out.duct[2], 42 * (1 - 0.3 * 3 / 3.2), 0.05, "START 4 released: the packs' air again")
@@ -214,19 +269,23 @@ do
     T.near(out.duct[2], 42 * 0.7 * (3.2 / 3.3) ^ 2, 0.05, "ADP 1 at its rated flow: 0.3 of a pack")
 end
 
--- crossbleed start: a donor at idle (65 % N2) is not enough, at 70 % it is
--- (FCOM p.183)
+-- crossbleed start (2026-12-18): with the donor at idle (65 % N2) the start
+-- valve opens on a weak duct (21.9 psi: a slow start), at 70 % N2 (FCOM
+-- p.183) the start's 30 psi. Before, the valve waited with the donor at
+-- idle
 do
     local s, inp = B.new(), B.inputs()
     inp.isln_on = {false, false}
     inp.n2[1], inp.fuel_run[1] = 65, true
     run(s, inp, 20)
     inp.start_pulled[2], inp.fuel_run[2] = true, true
-    local out = run(s, inp, 5)
-    T.check(not out.eng[2].start_valve_open, "crossbleed: donor at idle is not enough")
+    local out = run(s, inp, 15)
+    T.check(out.eng[2].start_valve_open, "crossbleed: donor at idle, the start valve opens (no wait for air)")
+    T.near(out.duct[1], 45 * 0.7 * (1.5 / 1.8) ^ 2, 0.1, string.format("crossbleed: donor at idle, a weak duct (%.1f psi)", out.duct[1]))
     inp.n2[1] = 70
     out = run(s, inp, 5)
     T.check(out.eng[2].start_valve_open, "crossbleed: donor at 70 % N2 starts it")
+    T.near(out.duct[1], 45 * (1 - 0.3 * 1.8 / 2.0), 0.1, string.format("crossbleed: donor at 70 %% N2, the start's 30 psi (%.1f)", out.duct[1]))
 end
 
 -- the bleed switch off with the engine running: PRSOV closed and >BLEED OFF
