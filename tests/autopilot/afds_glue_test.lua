@@ -323,6 +323,34 @@ T.equal(rt:get(ALT_STATUS), 2, "ALT HOLD")
 T.near(rt:get("laminar/B747/autopilot/altitude_hold_ft"), 12000 + 1840 / 60, 0.5, "at the altitude then (the FCC's: the ADC's 12,000 and 1 s of the inertial 1,840 fpm)")
 T.equal(rt:get(PITCH), 9, "the FMA's ALT")
 T.equal(rt:get(PITCH_LAW), 1, "ALT: the pitch law")
+-- (2026-12-18) the bank to the law (the rate's G_LIMIT about the angle of
+-- attack's rate: B747.70.afds_pitch_model.lua's CL_ALPHA): ALT at its limit
+-- down (1,840 fpm up at the altitude then), the flaps up at 250 kt with
+-- the dynamic pressure and the weight of CL 0.5 at 15 degrees of bank:
+-- rolling on at 3 degrees a second, the F/D's command less down by the
+-- angle of attack's rate (about 0.2 degrees a second at 25 degrees: 0.4
+-- of the F/D's), as much more down rolling back; then as before
+do
+    local ROLL = "sim/cockpit2/gauges/indicators/roll_AHARS_deg_pilot"
+    local QS, WT = "sim/flightmodel/misc/Qstatic", "sim/flightmodel/weight/m_total"
+    local IASP = "laminar/B747/gauges/indicators/airspeed_kts_pilot"
+    local r0, q0, w0, i0 = rt:get(ROLL), rt:get(QS), rt:get(WT), rt:get(IASP)
+    rt:set(IASP, 250)
+    rt:set(WT, 250000)
+    rt:set(QS, 250000 * 9.80665 / (0.5 * 511))
+    rt:set(ROLL, 15)
+    -- (the law's IAS rate settled after the IAS set from 0)
+    frames(450)
+    local steady = fd_off()
+    for i = 1, 100 do rt:set(ROLL, 15 + 0.1 * i) frames(1) end
+    local rolling = fd_off()
+    T.check(steady < -0.3 and rolling - steady > 0.25, string.format("ALT at its limit down, rolling in from 15 to 25 degrees: the F/D %.2f from the attitude, %.2f steady", rolling, steady))
+    for i = 1, 100 do rt:set(ROLL, 25 - 0.1 * i) frames(1) end
+    local back = fd_off()
+    T.check(steady - back > 0.15, string.format("rolling back to 15: %.2f, more down", back))
+    rt:set(ROLL, r0) rt:set(QS, q0) rt:set(WT, w0) rt:set(IASP, i0)
+    frames(60)
+end
 -- the capture by the level-off at CAPTURE_G and 10 s (step 3a; before,
 -- the old window; the 2026-11-12 review's B4: 0.0375 g, before 0.05 g and
 -- 678 ft): V/S at 2,000 fpm 850 ft below the MCP altitude 12850 is not

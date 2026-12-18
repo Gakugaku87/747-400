@@ -167,6 +167,32 @@ function M.path_gain(inp)
     if cl <= M.PATH_CL_LO then return M.PATH_K_LO end
     return M.PATH_K_LO + (1 - M.PATH_K_LO) * (cl - M.PATH_CL_LO) / (M.PATH_CL_HI - M.PATH_CL_LO)
 end
+-- (2026-12-18) G_LIMIT is a maneuver limit (ATA22 p.286: the altitude
+-- capture's 0.05 g), on the flight path's rate, while the attitude moves at
+-- the path's rate and the angle of attack's: in the V/S and ALT laws with
+-- the flaps up the command's rate within G_LIMIT about the angle of
+-- attack's rate (M.alpha_rate, update). That rate: the lift of the weight
+-- in a level turn (CL = W / (q S cos(bank)): path_gain's with the bank),
+-- the angle of attack over the zero lift's CL / CL_ALPHA, at the IAS's
+-- rate a (kt a second) and the bank's b (radians a second) (CL / CL_ALPHA)
+-- (tan(bank) b - 2 a / IAS) degrees a second, within ALPHA_RATE_MAX (the
+-- bank within BANK_MAX). Estimates (the sources give the laws' inputs, not
+-- their gains or limits, and no turn compensation: ATA22 p.330, p.346);
+-- CL_ALPHA X-Plane's 747 (custom acf) in s526's record of 2026-12-18 at
+-- 14,000 ft and M.42 to M.52, 0.0687 a degree (5.60 degrees at CL 0.576,
+-- 2.50 at 0.363; the dynamic pressure by the EAS). Only the limits move:
+-- the rate fed forward to the law too took s526's exit on the energy sim
+-- (with the record's bank) from 231 ft over the path to 164, then 42 ft
+-- under it; the limits alone to 175, not under. Before, the attitude's
+-- rate within G_LIMIT: at s526's hold exit (the roll-out from 27.6 degrees
+-- of bank to wings level in 10 s, 220 to 277 kt in 32 s; the angle of
+-- attack 6.5 to 2.4 degrees) the attitude came down at about the limit's
+-- 0.18 degrees a second and the path at 0.08 (0.96 to 0.99 g), the
+-- airplane's V/S 500 to 700 fpm short of the FMC's and up to 198 ft over
+-- the path
+M.CL_ALPHA = 0.0687
+M.ALPHA_RATE_MAX = 0.5
+M.BANK_MAX = 45
 -- ALT: the altitude error's vertical speed, K_ALT of the error a second
 -- (estimate), at most the capture's level-off
 M.K_ALT = 0.1
@@ -417,6 +443,18 @@ local function a_ft() return M.G_LIMIT * G / FT end   -- the limit, ft/s/s
 local function cap_ft() return M.CAPTURE_G * G / FT end   -- (B4) the capture's level-off, ft/s/s
 -- the flight path (degrees) of a vertical speed (fpm) at v (m/s)
 local function path(fpm, v) return math.deg(math.asin(clamp(fpm * FT / 60 / v, -1, 1))) end
+-- (2026-12-18) the angle of attack's rate (degrees a second) at the IAS's
+-- rate (kt a second) and the bank's (degrees a second), the lift of the
+-- weight in a level turn (CL_ALPHA above); 0 with the flaps out or without
+-- the dynamic pressure and the weight
+function M.alpha_rate(inp, ias_rate, bank_rate)
+    local q, w = inp.q, inp.weight
+    if not (inp.flaps_up and q and w and q > 0 and w > 0 and (inp.ias or 0) > 100 and ias_rate) then return 0 end
+    local phi = math.rad(clamp(inp.bank or 0, -M.BANK_MAX, M.BANK_MAX))
+    local cl = w * G / (q * M.WING_AREA * math.cos(phi))
+    local r = math.tan(phi) * math.rad(bank_rate or 0) - 2 * ias_rate / inp.ias
+    return clamp(cl / M.CL_ALPHA * r, -M.ALPHA_RATE_MAX, M.ALPHA_RATE_MAX)
+end
 
 -- (B3) the speed whose rate the speed laws take (GUST_TAU): the IAS
 -- complemented by the inertial acceleration, else the IAS; and whether the
@@ -468,6 +506,7 @@ function M.inputs()
         ias = 0,            -- the indicated airspeed, kt
         q = nil,            -- the dynamic pressure, Pa (ALT's gain; nil: all of K_PATH)
         weight = nil,       -- the gross weight, kg (the same)
+        bank = 0,           -- (2026-12-18) the bank, degrees (the angle of attack's change)
         spd_sel = 0,        -- FLCH's and the old VNAV's speed, kt
         way = 0,            -- FLCH's and VNAV SPD's way: 1 a climb, -1 a descent
                             -- (the near-level path), 0 none
@@ -661,6 +700,7 @@ function M.update(s, inp, dt)
     if law ~= "FLARE" then s.flare_s, s.flare_pitch = nil, nil end
     if law == nil then
         s.cmd, s.law, s.target, s.cap_vs, s.last_vs, s.vs_rate = nil, nil, nil, nil, nil, 0
+        s.last_bank, s.bank_rate = nil, 0
         s.last_ias, s.ias_rate, s.mode = nil, 0, inp.active and inp.mode or nil
         s.gust_v, s.rias = nil, nil
         if not (inp.active and inp.mode == "VS") then s.vs0_alt = nil end
@@ -670,6 +710,11 @@ function M.update(s, inp, dt)
     -- (kt a second), filtered
     local k = math.min(1, dt / M.ACCEL_S)
     if s.last_vs and dt > 0 then s.vs_rate = (s.vs_rate or 0) + ((inp.vs - s.last_vs) / dt - (s.vs_rate or 0)) * k end
+    -- (2026-12-18) the bank's rate (degrees a second), filtered as the
+    -- vertical speed's: the angle of attack's change in a roll
+    local bank = inp.bank or 0
+    if s.last_bank and dt > 0 then s.bank_rate = (s.bank_rate or 0) + ((bank - s.last_bank) / dt - (s.bank_rate or 0)) * k end
+    s.last_bank = bank
     -- (B3) the speed's on the speed complemented in the gusts (GUST_TAU),
     -- that speed the speed laws' (s.rias)
     local rias, restart = rate_speed(s, inp, dt)
@@ -699,6 +744,9 @@ function M.update(s, inp, dt)
     local v = math.max(inp.tas, 100) * KT
     local lim = math.deg(M.G_LIMIT * G / v)
     local rate
+    -- (2026-12-18) the V/S and ALT laws: the angle of attack's rate, the
+    -- rate's limits about it (M.CL_ALPHA)
+    local da = 0
     if law == "SPD" then
         -- (2026-11-08) the target's own rate: its change since the frame
         -- before, filtered as the speed's; none for a step (SPD_STEP_KT)
@@ -828,6 +876,9 @@ function M.update(s, inp, dt)
         local flown = inp.vs + (s.vs_rate or 0) * (law == "FLARE" and M.FLARE_LEAD_S or M.LEAD_S)
         local kp = law == "FLARE" and M.K_FLARE or M.K_PATH * (law == "ALT" and M.path_gain(inp) or 1)
         rate = kp * (path(want, v) - path(flown, v)) + ff
+        if law == "VS" or law == "ALT" then
+            da = M.alpha_rate(inp, s.ias_rate, s.bank_rate)
+        end
         if law == "FLARE" and (inp.gear_alt or 0) < M.FLARE_HOLD_FT then
             rate = math.min(rate, 0)
             if -flown / 60 < M.TD_SINK then
@@ -837,7 +888,7 @@ function M.update(s, inp, dt)
     end
     s.law, s.target = law, target
     if law == "FLARE" then lim = math.deg(M.FLARE_G * G / v) end
-    local r = clamp(rate, -lim, lim)
+    local r = clamp(rate, -lim + da, lim + da)
     -- (2026-11-26) the F/Ds alone: the attitude and FD_S of the law's rate
     -- (ATA22 p.332-333), not over the PLI in T/O and G/A (FCOM p.664)
     if fd_only then
