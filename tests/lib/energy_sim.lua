@@ -113,7 +113,10 @@ Sim.__index = Sim
 -- gain by the lift coefficient: B747.70.afds_pitch_model.lua's path_gain;
 -- 2026-11-13, the 2026-11-12 review's B4), alpha_q (true: the angle of
 -- attack by the dynamic pressure, the start's above ALPHA0_LIFT by the
--- square of the IAS's ratio; else constant: B4, X-Plane's s313)
+-- square of the IAS's ratio; else constant: B4, X-Plane's s313), bank (the
+-- bank, degrees, 0: m.bank, the caller's to change between steps; with
+-- alpha_q the angle of attack by the lift of a level turn, over the cosine
+-- of the bank, the start's at its bank; the pitch law's input: 2026-12-18)
 function M.new(o)
     o = o or {}
     local m = setmetatable({}, Sim)
@@ -149,7 +152,8 @@ function M.new(o)
     m.law = o.law ~= false
     m.give_q = o.q == true
     m.alpha_q = o.alpha_q == true
-    m.alpha_k = (m.alpha - M.ALPHA0_LIFT) * m.ias * m.ias
+    m.bank = o.bank or 0
+    m.alpha_k = (m.alpha - M.ALPHA0_LIFT) * m.ias * m.ias * math.cos(math.rad(m.bank))
     m.pitch_state, m.pitch_inp = P.new(), P.inputs()
     m.pitch_inp.active = true
     m.at = o.at ~= false
@@ -206,6 +210,7 @@ function Sim:step()
     if m.law then
         local pi = m.pitch_inp
         pi.ias, pi.tas, pi.alt, pi.pitch, pi.vs, pi.weight = ias, tas, m.alt, m.pitch, m.vs, m.weight
+        pi.bank = m.bank
         pi.accel_in = acc_in
         if m.give_q then pi.q = 0.7 * D.atmos(m.alt, m.isa_dev) * m.mach * m.mach end
         m.cmd = P.update(m.pitch_state, pi, dt)
@@ -213,7 +218,7 @@ function Sim:step()
     end
     -- (B4) the angle of attack by the dynamic pressure: the speed's change
     -- turns the path as the attitude's does
-    if m.alpha_q then m.alpha = M.ALPHA0_LIFT + m.alpha_k / (m.ias * m.ias) end
+    if m.alpha_q then m.alpha = M.ALPHA0_LIFT + m.alpha_k / (m.ias * m.ias * math.cos(math.rad(m.bank))) end
     m.gam = m.gam + ((m.pitch - m.alpha) - m.gam) * math.min(1, dt / m.tau_path)
     -- the energy: the true airspeed on the thrust's excess less the climb
     local v = m.tas * KT

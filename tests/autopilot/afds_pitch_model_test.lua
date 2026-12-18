@@ -1122,4 +1122,76 @@ do
     T.check(lo >= 0, "T/O, an engine out with 482 fpm to spare: the V/S stays at 0 or above (ATA22 p.264's blend): " .. string.format("%.0f", lo))
     T.check(lost < 1, "and no height lost: " .. string.format("%.1f ft", lost))
 end
+-- (2026-12-18) the V/S and ALT laws with the flaps up: the rate's G_LIMIT
+-- (a maneuver limit, the path's) about the angle of attack's rate, (CL /
+-- CL_ALPHA) (tan(bank) b - 2 a / IAS) with CL the lift of the weight in a
+-- level turn (s526's hold exit: the roll-out and 220 to 277 kt took up
+-- the limit); not fed forward to the law's rate
+do
+    local CA = P.CL_ALPHA
+    local c = at_cl(0.5)
+    local function ar(o)
+        local i = inp(o)
+        i.q, i.weight = o.q or c.q, o.weight or c.weight
+        return P.alpha_rate(i, o.a, o.b)
+    end
+    T.near(ar({ias = 250, a = 2, b = 0}), -2 * 0.5 / CA * 2 / 250, 1e-9,
+        "2 kt/s at 250 kt and CL 0.5: -2 (CL / CL_ALPHA) a / IAS")
+    local e = 0.5 / math.cos(math.rad(20)) / CA * math.tan(math.rad(20)) * math.rad(3)
+    T.near(ar({ias = 250, bank = 20, a = 0, b = 3}), e, 1e-9, "rolling in at 3 degrees a second through 20: up (" .. string.format("%.3f", e) .. ")")
+    T.near(ar({ias = 250, bank = 20, a = 0, b = -3}), -e, 1e-9, "rolling out: down as much")
+    T.near(ar({ias = 250, bank = -20, a = 0, b = -3}), e, 1e-9, "a left bank rolled in: up")
+    T.near(ar({ias = 250, a = 2, b = 0, flaps_up = false}), 0, 0, "the flaps out: none")
+    T.near(P.alpha_rate(inp({ias = 250}), 2, 0), 0, 0, "without the dynamic pressure and the weight: none")
+    T.near(ar({ias = 90, a = 2, b = 0}), 0, 0, "under 100 kt: none")
+    T.near(ar({ias = 250, a = 40, b = 0}), -P.ALPHA_RATE_MAX, 1e-12, "within ALPHA_RATE_MAX")
+    T.near(ar({ias = 250, bank = 80, a = 0, b = 3}), ar({ias = 250, bank = P.BANK_MAX, a = 0, b = 3}), 1e-12, "the bank within BANK_MAX")
+    -- the V/S law far from its V/S (the rate at its limit) while the IAS
+    -- rises 2 kt/s: the command down at the limit and the angle of attack's
+    -- rate, -lim + da; the flaps out at the limit alone
+    local function down(flaps)
+        local st, ias = P.new(), 250
+        local x = inp({mode = "VS", vs_sel = -2000, vs = 0, ias = ias, tas = 250, q = c.q, weight = c.weight, flaps_up = flaps})
+        for _ = 1, 60 do ias = ias + 2 * DT; x.ias = ias; P.update(st, x, DT) end
+        local c0 = st.cmd
+        ias = ias + 2 * DT; x.ias = ias
+        P.update(st, x, DT)
+        return (st.cmd - c0) / DT, ias
+    end
+    local lim = math.deg(P.G_LIMIT * 9.80665 / (250 * 1852 / 3600))
+    local r, ias = down(true)
+    local da = -2 * 0.5 / CA * 2 / ias
+    T.near(r, -lim + da, 0.003, string.format("V/S 2,000 fpm down, 2 kt/s faster: %.3f degrees a second (the limit %.3f and the angle of attack's %.3f)", r, lim, da))
+    T.near(down(false), -lim, 1e-6, "the flaps out: the limit alone")
+    -- ALT 300 ft under its altitude (the rate at its limit, up) while the
+    -- bank goes 0 to 25 degrees at 3 a second: up at the limit and the
+    -- angle of attack's rate, more than the limit alone; held level (the
+    -- rate within the limits) the roll changes nothing; the roll out: the
+    -- climb's rate less
+    local function roll(alt, b0, b1)
+        local st = P.new()
+        local x = inp({mode = "ALT", hold_alt = 9000, alt = alt, vs = 0, ias = 250, tas = 250, q = c.q, weight = c.weight, bank = b0})
+        P.update(st, x, DT)
+        local c0 = st.cmd
+        local n = math.floor(math.abs(b1 - b0) / 3 / DT + 0.5)
+        for i = 1, n do x.bank = b0 + (b1 - b0) * i / n; P.update(st, x, DT) end
+        return st.cmd - c0, n * DT
+    end
+    local function want(b0, b1)
+        local w, n = 0, math.floor(math.abs(b1 - b0) / 3 / DT + 0.5)
+        for i = 1, n do
+            local b = b0 + (b1 - b0) * i / n
+            w = w + 0.5 / math.cos(math.rad(b)) / CA * math.tan(math.rad(b)) * math.rad((b1 - b0) / (n * DT)) * DT
+        end
+        return w
+    end
+    local up, s_up = roll(8700, 0, 25)
+    local lim_up = lim * s_up
+    local w_in = want(0, 25)
+    T.check(up > lim_up + 0.6 * w_in and up < lim_up + 1.05 * w_in, string.format("ALT 300 ft under, rolled into 25 degrees: %.2f degrees up in %.1f s (the limit's %.2f and the angle of attack's %.2f, the filter's lag behind)", up, s_up, lim_up, w_in))
+    local lv = roll(9000, 0, 25)
+    T.near(lv, 0, 0.02, "held level, the same roll: the command where it was (" .. string.format("%.3f", lv) .. ")")
+    local out = roll(8700, 25, 0)
+    T.check(out < lim_up - 0.6 * w_in and out > lim_up - 1.05 * w_in, string.format("ALT 300 ft under, rolled out from 25 degrees: %.2f degrees up (the limit's %.2f less the angle of attack's %.2f)", out, lim_up, w_in))
+end
 T.done()

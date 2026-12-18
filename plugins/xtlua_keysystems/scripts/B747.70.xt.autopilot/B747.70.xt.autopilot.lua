@@ -829,6 +829,9 @@ local function afds_pitch_inputs(p)
 	p.pitch = simDR_afds_pitch
 	p.vs = B747_afds_ivs()
 	p.q, p.weight = simDR_afds_q, simDR_afds_weight
+	-- (2026-12-18) the bank, from the attitude's source: the angle of
+	-- attack's change in a roll (B747.70.afds_pitch_model.lua's CL_ALPHA)
+	p.bank = simDR_AHARS_roll_deg_pilot
 	p.tas = B747_afds_tas()
 	p.alt = B747_afds_alt()
 	p.vs_sel = simDR_autopilot_vs_fpm
