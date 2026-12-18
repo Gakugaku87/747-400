@@ -27,7 +27,8 @@
  * (6-1/6-2 step 12h; notes/ATA-34-61-FMC.md §122) the sim's airline
  * operations' files: the newest .fms and .xml (SimBrief's X-Plane flight
  * plan and its OFP in XML) in the aircraft folder's simbrief folder, looked
- * for every 2 s (XTLua cannot list a folder); their names written into the
+ * for every 2 s (XTLua cannot list a folder; on a thread of its own since
+ * 2026-12-19: company_scan.c); their names written into the
  * folder's _newest.txt ("FMS <name>", "OFP <name>") when they change, which
  * the FMC reads (XTLua's copy of another plugin's text dataref can stay
  * old: s201, 2026-11-01), and here too:
@@ -203,62 +204,19 @@ static int folder_get(void *ref, void *out, int offset, int max) { (void)ref; re
 static int fms_file_get(void *ref, void *out, int offset, int max) { (void)ref; return text_get(fms_file, out, offset, max); }
 static int ofp_file_get(void *ref, void *out, int offset, int max) { (void)ref; return text_get(ofp_file, out, offset, max); }
 
-/* the folder `abs`'s newest file "*.ext" (into out as `pub` and its name,
-   "" if none) */
-static void newest(const char *abs, const char *pub, const char *ext, char *out)
-{
-    char pattern[PATH_LEN];
-    WIN32_FIND_DATAA fd;
-    FILETIME best = {0, 0};
-    out[0] = 0;
-    if (!abs[0]) return;
-    snprintf(pattern, sizeof pattern, "%s*.%s", abs, ext);
-    HANDLE h = FindFirstFileA(pattern, &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-        if (CompareFileTime(&fd.ftLastWriteTime, &best) > 0) {
-            best = fd.ftLastWriteTime;
-            snprintf(out, PATH_LEN, "%s%s", pub, fd.cFileName);
-        }
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
-}
+/* the folder's look: its newest .fms and .xml and _newest.txt, on a thread
+   of its own (company_scan.c, 2026-12-19) */
+#include "company_scan.c"
+static HANDLE sb_thread = NULL;
 
-/* a path's file name */
-static const char *file_name(const char *p)
-{
-    const char *a = strrchr(p, '\\'), *b = strrchr(p, '/');
-    if (b > a) a = b;
-    return a ? a + 1 : p;
-}
-
-/* the folder's _newest.txt, "FMS <name>" and "OFP <name>" lines, written
-   when they change (the FMC reads it: XTLua's copy of a text dataref of
-   another plugin's can stay old) */
-static char list_written[2 * PATH_LEN + 16];
-static void write_list(const char *abs)
-{
-    char text[2 * PATH_LEN + 16], p[PATH_LEN];
-    if (!abs[0]) return;
-    snprintf(text, sizeof text, "FMS %s\nOFP %s\n", fms_file[0] ? file_name(fms_file) : "",
-        ofp_file[0] ? file_name(ofp_file) : "");
-    if (strcmp(text, list_written) == 0) return;
-    snprintf(p, sizeof p, "%s_newest.txt", abs);
-    FILE *f = fopen(p, "wb");
-    if (!f) return;
-    fputs(text, f);
-    fclose(f);
-    snprintf(list_written, sizeof list_written, "%s", text);
-}
-
-/* the user's aircraft's folder's simbrief folder, then its newest files;
-   the paths given relative to X-Plane's folder when in it (XTLua opens
-   files from there: its scripts' "Custom Data/...", "Output/...") */
+/* the user's aircraft's folder's simbrief folder, then its newest files
+   (looked for on the look's thread: the names taken by the frame loop,
+   company_poll); the paths given relative to X-Plane's folder when in it
+   (XTLua opens files from there: its scripts' "Custom Data/...",
+   "Output/...") */
 static float scan(float since_call, float since_loop, int counter, void *ref)
 {
     (void)since_call; (void)since_loop; (void)counter; (void)ref;
-    double hl_t0 = hl_now();
     char name[512], path[PATH_LEN], root[PATH_LEN / 2], abs[PATH_LEN / 2];
     name[0] = 0;
     path[0] = 0;
@@ -279,12 +237,20 @@ static float scan(float since_call, float since_loop, int counter, void *ref)
     } else {
         snprintf(folder, sizeof folder, "%s", abs);
     }
-    newest(abs, folder, "fms", fms_file);
-    newest(abs, folder, "xml", ofp_file);
-    write_list(abs);
     snprintf(sb_abs, sizeof sb_abs, "%s", abs);
-    hl_work("folder scan", hl_t0, -1);
+    if (!abs[0]) {
+        fms_file[0] = 0;
+        ofp_file[0] = 0;
+    } else {
+        cs_start(abs, folder, sb_thread != NULL);
+    }
     return 2.0f;
+}
+
+/* each frame: an ended look's names for the datarefs */
+static void company_poll(void)
+{
+    cs_take(fms_file, ofp_file);
 }
 
 /* SimBrief's latest OFP by the Pilot ID (simbrief_fetch.c, no X-Plane
@@ -292,18 +258,29 @@ static float scan(float since_call, float since_loop, int counter, void *ref)
 #include "simbrief_fetch.c"
 #include "nd_line.c"
 static int sb_id = 0, sb_req = 0, sb_taken = 0, sb_done = 0, sb_status = SBF_NONE;
-static HANDLE sb_thread = NULL;
-static struct { int id; char folder[PATH_LEN / 2]; } sb_job;
+static struct {
+    int id;
+    char folder[PATH_LEN / 2];
+    char pub[PATH_LEN / 2];
+    char fms[PATH_LEN];
+    char ofp[PATH_LEN];
+} sb_job;
 
-/* the thread: the fetch, its result the exit code */
+/* the thread: the folder made, the fetch, then the folder looked at (the
+   FMC reads _newest.txt once the request is done; 2026-12-19: before, the
+   frame loop looked and made the folder), its result the exit code */
 static DWORD WINAPI sb_fetch(LPVOID arg)
 {
     (void)arg;
-    return (DWORD)sb_fetch_ofp(sb_job.id, sb_job.folder);
+    CreateDirectoryA(sb_job.folder, NULL);
+    DWORD code = (DWORD)sb_fetch_ofp(sb_job.id, sb_job.folder);
+    look(sb_job.folder, sb_job.pub, sb_job.fms, sb_job.ofp);
+    return code;
 }
 
-/* every frame: a new request starts the thread; a finished thread's files
-   looked for at once, then the request done */
+/* every frame: a new request starts the thread (once no look runs: one
+   _newest.txt, written in order); a finished thread's files taken, then
+   the request done */
 static void sb_poll(void)
 {
     if (sb_thread) {
@@ -312,12 +289,13 @@ static void sb_poll(void)
         GetExitCodeThread(sb_thread, &code);
         CloseHandle(sb_thread);
         sb_thread = NULL;
-        scan(0.0f, 0.0f, 0, NULL);
+        snprintf(fms_file, sizeof fms_file, "%s", sb_job.fms);
+        snprintf(ofp_file, sizeof ofp_file, "%s", sb_job.ofp);
         sb_status = (int)code;
         sb_done = sb_taken;
         return;
     }
-    if (sb_req == sb_taken) return;
+    if (sb_req == sb_taken || cs_running()) return;
     sb_taken = sb_req;
     if (sb_id <= 0 || !sb_abs[0]) {
         sb_status = sb_id <= 0 ? SBF_NO_ID : SBF_NOT_SAVED;
@@ -326,7 +304,9 @@ static void sb_poll(void)
     }
     sb_job.id = sb_id;
     snprintf(sb_job.folder, sizeof sb_job.folder, "%s", sb_abs);
-    CreateDirectoryA(sb_job.folder, NULL);
+    snprintf(sb_job.pub, sizeof sb_job.pub, "%s", folder);
+    sb_job.fms[0] = 0;
+    sb_job.ofp[0] = 0;
     sb_status = SBF_FETCHING;
     sb_thread = CreateThread(NULL, 0, sb_fetch, NULL, 0, NULL);
     if (!sb_thread) {
@@ -367,11 +347,15 @@ static float loop(float since_call, float since_loop, int counter, void *ref)
                 len = (unsigned int)(plan_len - (int)(text - plan));
             }
         }
-        for (int i = XPLMCountFMSEntries() - 1; i >= 0; i--) XPLMClearFMSEntry(i);
+        /* (2026-12-19) timed in its parts for the hitch log (hl_plan) */
+        int cleared = XPLMCountFMSEntries();
+        for (int i = cleared - 1; i >= 0; i--) XPLMClearFMSEntry(i);
+        double hl_t1 = hl_now();
         XPLMLoadFMSFlightPlan(0, text, len);
+        double hl_t2 = hl_now();
         loads++;
         set_entry(XPLMSetDestinationFMSEntry, plan_current);
-        hl_work("X-Plane FMS plan load", hl_t0, XPLMCountFMSEntries());
+        hl_plan(hl_t0, hl_t1, hl_t2, hl_now(), cleared, XPLMCountFMSEntries());
     }
     if (current_new) {
         current_new = 0;
@@ -381,6 +365,7 @@ static float loop(float since_call, float since_loop, int counter, void *ref)
         displayed_new = 0;
         set_entry(XPLMSetDisplayedFMSEntry, displayed);
     }
+    company_poll();
     sb_poll();
     fw_poll();
     return -1.0f;
@@ -584,6 +569,7 @@ PLUGIN_API void XPluginStop(void)
     XPLMUnregisterFlightLoopCallback(scan, NULL);
     ndl_stop();
     hl_stop();
+    cs_stop();
     /* a fetch under way: told to stop, waited for (its code goes with us) */
     if (sb_thread) {
         InterlockedExchange(&sb_cancel, 1);

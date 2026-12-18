@@ -5,10 +5,11 @@
  * (the one that draws): a frame that comes over HL_GAP_S of wall time after
  * the one before, the sim's time moving (not paused), goes to
  * Output/B747_hitches.txt with the local time and what this plugin did since
- * the frame before (its X-Plane FMS plan load with its entries, its folder
- * scan when slow: their times). The XTLua plugins' slow callouts go to the
- * same file (their init.lua). For the users' reports: the time of a freeze
- * against what was done then.
+ * the frame before (its X-Plane FMS plan load with its entries and parts,
+ * its other work when slow: their times; the folder scan, slow here before,
+ * on a thread of its own since 2026-12-19: company_scan.c). The XTLua
+ * plugins' slow callouts go to the same file (their init.lua). For the
+ * users' reports: the time of a freeze against what was done then.
  * (2026-11-05) The frames' gap is laminar/B747/diag/hitch_gap_s (seconds,
  * HL_GAP_S at the start; written lower for a test by hand: the user's
  * "freezes when input comes from the 3D cockpit, not the API").
@@ -24,13 +25,15 @@
 #define HL_GAP_S 0.25
 #define HL_LONG_S 20.0
 #define HL_WORK_S 0.05
+#define HL_PLAN_S 0.1     /* (2026-12-19) a plan load this long written, the frame long or not */
 #define HL_FILE_MAX 262144L
 #define HL_FILE_KEEP 131072L
 
 static LARGE_INTEGER hl_hz;
 static double hl_prev = 0.0;      /* the last frame's call, wall seconds */
 static float hl_prev_sim = 0.0f;  /* and the sim's time then */
-static char hl_did[200];          /* the bridge's work since the last frame */
+static char hl_did[400];          /* the bridge's work since the last frame */
+static int hl_force = 0;          /* this frame written whatever its gap (a long plan load) */
 static XPLMDataRef hl_ref_sim = NULL, hl_ref_gap = NULL;
 static float hl_gap = (float)HL_GAP_S;
 static float hl_gap_get(void *ref) { (void)ref; return hl_gap; }
@@ -100,12 +103,30 @@ static void hl_work(const char *what, double t0, int count)
     else snprintf(hl_did + n, sizeof hl_did - n, "%s%s %.3f s", n ? ", " : "", what, dt);
 }
 
-/* a frame's line: 1 with it in line when the gap is one to write (over the
-   threshold, the sim's time moving), else 0. (案 22) HL_LONG_S or more
-   marked */
-static int hl_frame_line(char *line, size_t size, double gap, int moving, const char *did)
+/* (2026-12-19, notes/ATA-34-61-FMC.md §219) the X-Plane FMS plan load in
+   its parts, kept like hl_work's: from t0 the old plan's `cleared` entries
+   cleared one by one, from t1 X-Plane's load of the new plan, from t2 its
+   current entry set, to t3; `count` the new plan's entries. A load took
+   0.25 to 0.98 s 7 times from 2026-12-15 to 12-19, 0.5 s and more with 2
+   or 3 entries: which part. One of HL_PLAN_S or more is written with the
+   next frame whatever its gap (a 0.1 to 0.25 s stall, under the frames'
+   threshold, is still a stutter at a route edit) */
+static void hl_plan(double t0, double t1, double t2, double t3, int cleared, int count)
 {
-    if (!(gap > hl_gap && moving)) return 0;
+    if (t3 - t0 >= HL_PLAN_S) hl_force = 1;
+    size_t n = strlen(hl_did);
+    if (n + 140 >= sizeof hl_did) return;
+    snprintf(hl_did + n, sizeof hl_did - n,
+        "%sX-Plane FMS plan load %.3f s (%d entries; clear of %d %.3f s, load %.3f s, current %.3f s)",
+        n ? ", " : "", t3 - t0, count, cleared, t1 - t0, t2 - t1, t3 - t2);
+}
+
+/* a frame's line: 1 with it in line when the gap is one to write (over the
+   threshold, or `force`: a long plan load in it; the sim's time moving),
+   else 0. (案 22) HL_LONG_S or more marked */
+static int hl_frame_line(char *line, size_t size, double gap, int moving, const char *did, int force)
+{
+    if (!((gap > hl_gap || force) && moving)) return 0;
     snprintf(line, size, "frame %.2f s after the one before%s%s%s", gap,
         gap >= HL_LONG_S ? " (20 s or more: a scenery or aircraft load, or a long freeze)" : "",
         did[0] ? "; the bridge in it: " : "", did);
@@ -119,11 +140,12 @@ static void hl_frame(void)
     float sim = hl_ref_sim ? XPLMGetDataf(hl_ref_sim) : 0.0f;
     double gap = hl_prev > 0.0 ? t - hl_prev : 0.0;
     int moving = sim - hl_prev_sim > 0.001f;
-    char line[400];
-    if (hl_frame_line(line, sizeof line, gap, moving, hl_did)) hl_write(line);
+    char line[600];
+    if (hl_frame_line(line, sizeof line, gap, moving, hl_did, hl_force)) hl_write(line);
     hl_prev = t;
     hl_prev_sim = sim;
     hl_did[0] = 0;
+    hl_force = 0;
 }
 
 static void hl_start(void)
