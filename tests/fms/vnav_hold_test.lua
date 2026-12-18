@@ -51,6 +51,16 @@ local function clamp(v, lo, hi) return v < lo and lo or (v > hi and hi or v) end
 -- the IAS (the loop's 300 kt at 250); the angle of attack ALPHA at 250
 -- kt, as the inverse square of the IAS (the lift's coefficient)
 local IDLE_D, IDLE_DK, SPD_TAU, THR_MAX, TAS_K = 0.039, 0.00018, 8, 2.5, 1.2
+-- (2026-12-18) opts.cl: the angle of attack from the lift of the weight in
+-- a level turn on X-Plane's 747 (custom acf; s526's record: CL_ALPHA
+-- 0.0687 a degree, the zero lift at -2.78 degrees; notes/ATA-22.md §81),
+-- the dynamic pressure from the IAS, the weight WEIGHT_KG; the AFDS's laws
+-- given the dynamic pressure, the weight and the bank (§81's limits)
+local WEIGHT_KG, ALPHA0 = 250000, -2.78
+local function q_of(ias) return 0.5 * 1.225 * (ias * 0.514444) ^ 2 end
+local function alpha_cl(ias, bank)
+    return WEIGHT_KG * 9.80665 / (q_of(ias) * AP.WING_AREA * math.cos(bank * RAD)) / AP.CL_ALPHA + ALPHA0
+end
 
 -- a flight: PERF INIT (COST INDEX 100, STEP SIZE 0, CRZ ALT FL350, 250 t),
 -- the route ZZAA to ZZAA, ZULU1 from 34L by ALPHA, ALPHA1 by DELTA to the
@@ -167,6 +177,12 @@ local function flight(fixCon, holdCon, opts)
             if l.proc == "STAR" then l.alt, l.alt2, l.akind, l.spd = nil, nil, nil, nil end
         end
     end
+    -- (2026-12-18) opts.no_trans: the DES page's SPD TRANS deleted (FCOM
+    -- p.1392: the descent speed then down to the approach)
+    if opts.no_trans then
+        P.setFMSData("destranspd", "---")
+        P.setFMSData("desspdtransalt", "-----")
+    end
     P.B747_fmc_route_changed()
     rt:set("laminar/B747/autopilot/heading/altitude_dial_ft", opts.mcp or 3000)
     rt:set("laminar/B747/autopilot/vnav_state", 2)
@@ -181,6 +197,7 @@ local function flight(fixCon, holdCon, opts)
     a.ap, a.ai = AP.new(), AP.inputs()
     a.vm, a.vi = VM.new(), {}
     a.ai.active, a.ai.mode, a.ai.pitch = true, "VNAV", a.gam + ALPHA * (opts.spd and (250 / a.ias) ^ 2 or 1)
+    if opts.cl then a.ai.pitch = a.gam + alpha_cl(a.ias, 0) end
     put()
     frames(0.1)
     if not opts.nohold then
@@ -207,6 +224,7 @@ local function flight(fixCon, holdCon, opts)
             local ai = a.ai
             local mcp = opts.mcp or 3000
             ai.alt, ai.vs, ai.tas, ai.ias = a.alt, a.vs, a.tas, a.ias
+            if opts.cl then ai.q, ai.weight, ai.bank = q_of(a.ias), WEIGHT_KG, a.bank end
             local V = "laminar/B747/fms/vnav/"
             if opts.mode then
                 -- (2026-12-18, §213) the VNAV mode model's law (the
@@ -245,7 +263,11 @@ local function flight(fixCon, holdCon, opts)
                 a.tas = a.ias * TAS_K
                 alpha = ALPHA * (250 / a.ias) ^ 2
             end
-            a.gam = a.gam + ((ai.pitch - alpha / math.cos(a.bank * RAD)) - a.gam) * dt / 3
+            if opts.cl then
+                a.gam = a.gam + ((ai.pitch - alpha_cl(a.ias, a.bank)) - a.gam) * dt / 3
+            else
+                a.gam = a.gam + ((ai.pitch - alpha / math.cos(a.bank * RAD)) - a.gam) * dt / 3
+            end
             local vs = a.tas * 1852 / 3600 * math.sin(a.gam * RAD) / 0.3048 * 60
             local alt = a.alt + vs / 60 * dt
             if alt < mcp and a.alt >= mcp then alt, vs, a.gam = mcp, 0, 0 end
@@ -581,6 +603,64 @@ do
     T.check(lawAt and goneD and math.abs(lawAt - goneD) < 0.1, "(§213) the level left there: the V/S law")
     T.check(out, "the hold left over ALPHA")
     T.check(dLo > -50 and dHi < 50, string.format("on the path from there to 90 s past the fix: %.0f to %+.0f ft", dLo, dHi))
+end
+
+-- 6. (2026-12-18, PROGRESS's next item 27) s526's exit: the path past the
+-- hold the idle path at the descent speed (block 5's is shallow, about
+-- -420 fpm, and slow, 224 to 240 kt, the speed transition's 240 kt at
+-- 10,000 ft just under its level). Here the DES page's SPD TRANS deleted
+-- (FCOM p.1392: the descent speed down to the approach), so the hold's
+-- level (the idle path's at ALPHA) is higher and the airplane leaves it
+-- accelerating from the hold's 224.5 kt to the descent speed on that idle
+-- path, as s526 from 220 to 280 kt at -1,060 to -1,709 fpm; its angle of
+-- attack from the lift (opts.cl: 6.5 to 2.4 degrees in s526's), the AFDS
+-- given the dynamic pressure, the weight and the bank (notes/ATA-22.md
+-- §81). This block guards the FMS's side of the exit (the hold's level and
+-- hold_lvl, the path and the speed past it) through VNAV's law: on this
+-- airplane the V/S law's command stays within its limits (the same +100
+-- ft with §81's shift taken out), so §81 is tests/autopilot/
+-- hold_exit_test.lua's. s526 of 2026-12-18 in X-Plane: 157 ft over the
+-- path at the most (198 before §81; the scenario's limit 200)
+do
+    local f = flight({akind = ""}, nil, {spd = true, cl = true, ias = 295, alt = 27000, free = true, mode = true, no_trans = true})
+    local st, R, a, rt, P = f.st, f.R, f.a, f.rt, f.P
+    local V = "laminar/B747/fms/vnav/"
+    T.check(R.is_hold(st.rte.legs[2]) and not st.rte.legs[1].alt, "(6) HOLD AT ALPHA, ALPHA without a constraint")
+    T.check(P.getFMSData("desspdtransalt") == "-----", "(6) SPD TRANS deleted")
+    f.fly(900, function()
+        local h = f.hold()
+        return h and h.phase ~= "to"
+    end)
+    T.check(f.hold() ~= nil and R.is_hold(st.rte.legs[1]), "(6) the hold entered over ALPHA")
+    local t0, lvl = f.t, nil
+    f.fly(420, function()
+        if not lvl and f.t - t0 >= 5 then lvl = rt:get(V .. "alt") end
+    end)
+    T.check(lvl and lvl > 12000, string.format("(6) its level the idle path's at ALPHA, over block 5's: %s", ft(lvl or 0)))
+    T.near(a.ias, 224.5, 2, string.format("(6) slowed to the hold's command speed: %.1f kt", a.ias))
+    T.check(math.abs(a.alt - lvl) < 25, string.format("(6) level in the hold: %s ft", ft(a.alt)))
+    T.equal(R.hold_exit(st, 1), nil, "(6) EXIT HOLD")
+    f.key("key/execute")
+    local goneD, out, tOut, dLo, dHi, iasHi, vsLo, cmdLo, aLo, aHi = nil, false, nil, 1e9, -1e9, 0, 0, 0, 1e9, -1e9
+    f.fly(1200, function()
+        if not goneD and rt:get(V .. "hold_lvl") ~= 1 then goneD = true end
+        if goneD then
+            dLo, dHi = math.min(dLo, f.dev()), math.max(dHi, f.dev())
+            iasHi = math.max(iasHi, a.ias)
+            vsLo = math.min(vsLo, a.vs)
+            cmdLo = math.min(cmdLo, rt:get(V .. "vs"))
+            local al = alpha_cl(a.ias, a.bank)
+            aLo, aHi = math.min(aLo, al), math.max(aHi, al)
+        end
+        if not out and not R.is_hold(st.rte.legs[1]) then out, tOut = true, f.t end
+        return out and f.t - tOut > 120
+    end)
+    T.check(out, "(6) the hold left over ALPHA")
+    T.check(cmdLo < -1400, string.format("(6) the path past it steep: the FMC's V/S down to %.0f fpm (s526: -1,709)", cmdLo))
+    T.check(iasHi > 270, string.format("(6) accelerated to the descent speed: %.1f kt (s526: 280)", iasHi))
+    T.check(aHi - aLo > 3, string.format("(6) the angle of attack %.1f to %.1f degrees (s526: 6.5 to 2.4)", aHi, aLo))
+    T.check(dHi < 150, string.format("(6) over the path at the most %+.0f ft (s526 in X-Plane: 157; the scenario's limit 200)", dHi))
+    T.check(dLo > -60, string.format("(6) never far under it: %.0f ft", dLo))
 end
 
 T.done()
