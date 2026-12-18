@@ -134,6 +134,13 @@ local set_at = i.alt
 fly(s, i, 120)
 T.near(i.alt, set_at, 15, "V/S 000: back to and holding where it was set")
 T.near(s.vs0_alt, set_at, 1e-9, "the altitude held is the one at 000")
+-- (2026-12-18, the review's) set climbing: the ADC's as it is (adc_alt, the
+-- altitude shown), not the FCC's (alt, X-Plane's altimeter lag taken out)
+do
+    local s0 = P.new()
+    P.update(s0, inp({mode = "VS", vs_sel = 0, alt = 10030, adc_alt = 10000, vs = 1800}), DT)
+    T.near(s0.vs0_alt, 10000, 1e-9, "V/S 000 set climbing 1,800 fpm: the ADC's 10,000 ft as it is, not the FCC's 10,030")
+end
 
 -- ALT HOLD pushed climbing 2,000 fpm: over and back to the push's altitude
 s = P.new()
@@ -1193,5 +1200,25 @@ do
     T.near(lv, 0, 0.02, "held level, the same roll: the command where it was (" .. string.format("%.3f", lv) .. ")")
     local out = roll(8700, 25, 0)
     T.check(out < lim_up - 0.6 * w_in and out > lim_up - 1.05 * w_in, string.format("ALT 300 ft under, rolled out from 25 degrees: %.2f degrees up (the limit's %.2f less the angle of attack's %.2f)", out, lim_up, w_in))
+    -- (2026-12-18, the review's) held level while the IAS falls (rises) 6 kt
+    -- a second, the angle of attack's rate past the limit (about 0.35
+    -- degrees a second against 0.22): the limits alone, never a command of
+    -- their own (0 within them), the command where it was. Before, the
+    -- window [da - lim, da + lim] moved it at da - lim with the law asking
+    -- for nothing (a turn's or a speed change's compensation the sources do
+    -- not have: ATA22 p.330, p.346)
+    local function swing(a)
+        local st, ias = P.new(), 250
+        local x = inp({mode = "ALT", hold_alt = 9000, alt = 9000, vs = 0, ias = ias, tas = 250, q = c.q, weight = c.weight})
+        P.update(st, x, DT)
+        local c0 = st.cmd
+        for _ = 1, 50 do ias = ias + a * DT; x.ias = ias; P.update(st, x, DT) end
+        return st.cmd - c0, P.alpha_rate(x, st.ias_rate, 0)
+    end
+    for _, a in ipairs({-6, 6}) do
+        local d, da6 = swing(a)
+        T.check(math.abs(da6) > lim * 1.3, string.format("(%+d kt/s: the angle of attack's rate %.3f past the limit %.3f)", a, da6, lim))
+        T.near(d, 0, 0.02, string.format("held level, the IAS %+d kt a second: the command where it was (%.3f degrees in 5 s)", a, d))
+    end
 end
 T.done()

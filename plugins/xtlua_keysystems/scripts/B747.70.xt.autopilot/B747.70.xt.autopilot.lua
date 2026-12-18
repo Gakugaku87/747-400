@@ -293,9 +293,19 @@ end
 -- model's ADC_LAG_S: 補正 of X-Plane's lag; ATA22 p.212, the IRUs give the
 -- FCCs an inertial altitude). Before, the capture took the altitude 82 ft
 -- low at 4,900 fpm (s313)
+-- (2026-12-18, the review's) the FCC's ADC's barometric altitude as it is,
+-- X-Plane's lag in it: the level latched where the airplane is (ALT HOLD's,
+-- V/S 000's, VNAV's and FLCH's: ATA22 p.346, the barometric altitude when
+-- ALT HOLD started; FCOM p.650 (4.10.12), the altitude when the switch is
+-- pushed, the one the PFD shows), the laws flying B747_afds_alt (the lag
+-- taken out): level, the two the same. Before, the latch the lag taken out
+-- too, the level V/S / 60 ft past the altitude shown at the push (33 ft at
+-- 2,000 fpm)
+function B747_afds_adc_alt()
+	return B747_afds_fo() and B747DR_afds_alt_fo or B747DR_afds_alt_capt
+end
 function B747_afds_alt()
-	local a = B747_afds_fo() and B747DR_afds_alt_fo or B747DR_afds_alt_capt
-	return a + B747_afds_ivs() / 60 * B747_afds_pitch_model.ADC_LAG_S
+	return B747_afds_adc_alt() + B747_afds_ivs() / 60 * B747_afds_pitch_model.ADC_LAG_S
 end
 -- (2026-11-13) and its TAS (kt): that ADC's Mach (laminar/B747/airdata/
 -- mach_capt, _fo) at the static air temperature (X-Plane's outside air
@@ -834,6 +844,8 @@ local function afds_pitch_inputs(p)
 	p.bank = simDR_AHARS_roll_deg_pilot
 	p.tas = B747_afds_tas()
 	p.alt = B747_afds_alt()
+	-- (2026-12-18) V/S 000's level, the ADC's as it is (B747_afds_adc_alt)
+	p.adc_alt = B747_afds_adc_alt()
 	p.vs_sel = simDR_autopilot_vs_fpm
 	-- VNAV's law (the FMC's step 9i: B747.70.vnav_mode_model.lua's, made
 	-- once a frame by afds_vnav_mode after the AFDS model): VNAV SPD on the
@@ -1344,6 +1356,9 @@ local function afds_inp()
 	-- autoland's FLARE arm
 	afdsIn.vs = B747_afds_ivs()
 	afdsIn.alt = B747_afds_alt()
+	-- (2026-12-18) ALT HOLD's level and the AFDS's other ALTs where the
+	-- airplane is, the ADC's as it is (B747_afds_adc_alt)
+	afdsIn.adc_alt = B747_afds_adc_alt()
 	afdsIn.ias = simDR_ind_airspeed_kts_pilot
 	afdsIn.mcp_ias = B747DR_ap_ias_dial_value
 	afdsIn.window_open = B747DR_ap_ias_mach_window_open == 1
@@ -1802,6 +1817,9 @@ local function afds_vnav_mode()
 	i.hold_lvl = B747DR_ap_fvn_hold_lvl == 1
 	i.on_app = B747DR_ap_fvn_on_app == 1
 	i.mcp, i.alt = B747DR_autopilot_altitude_ft, B747_afds_alt()
+	-- (2026-12-18) VNAV's levels where the airplane is, the ADC's as it is
+	-- (B747_afds_adc_alt)
+	i.adc_alt = B747_afds_adc_alt()
 	i.settled = afds_vnav_mcp_settled()
 	i.pushes = B747DR_ap_alt_sel_pushes
 	i.cap_mcp = i.engaged and B747_afds_pitch_model.capture(p, i.mcp)

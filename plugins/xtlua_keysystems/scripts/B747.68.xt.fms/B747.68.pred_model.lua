@@ -634,6 +634,15 @@ function M.predict(s)
     local acc = 0
     for i, l in ipairs(legs) do acc = acc + (l.dist or 0); lx[i] = acc end
     local xEnd = acc
+    -- (2026-12-18) the first point ahead along the legs: the end of the
+    -- first leg with a length. A waypoint passed at a fly-by turn's
+    -- bisector is still ahead of the airplane along the path (the glue's
+    -- u: B747_fms_flyby), short of that point. A first leg without a fix
+    -- (FM, VECTORS: no length) does not count: with lx[1] (0 there) the
+    -- turn's fix's constraints were dropped until u went to 0 (the
+    -- 2026-12-18 review: the path 825 ft off on IRNMN2)
+    local xFirst = 0
+    for i = 1, #legs do if lx[i] > 0 then xFirst = lx[i] break end end
     local R = {pts = {}, sc = {}}
     -- (2026-11-05) the crew's planned step climbs (RTE LEGS "XXXS": FCOM
     -- p.1332), at their waypoints; they override the FMC's step climb
@@ -693,7 +702,7 @@ function M.predict(s)
         if s.behind_list then
             for j = #s.behind_list, 1, -1 do
                 local e = s.behind_list[j]
-                if e.con and e.x and (e.x <= 0 or e.x < (lx[1] or 0)) then cons[#cons + 1] = {x = e.x, c = e.con} end
+                if e.con and e.x and (e.x <= 0 or e.x < xFirst) then cons[#cons + 1] = {x = e.x, c = e.con} end
             end
         elseif b and b.con and b.x and b.x <= 0 then cons[1] = {x = b.x, c = b.con} end
         for i, l in ipairs(legs) do
@@ -719,7 +728,7 @@ function M.predict(s)
         if not xed then return sp end
         if s.spd_behind_list then
             for _, e in ipairs(s.spd_behind_list) do
-                if e.spd and e.x and (e.x <= 0 or e.x < (lx[1] or 0)) then sp[#sp + 1] = {x = e.x, spd = e.spd} end
+                if e.spd and e.x and (e.x <= 0 or e.x < xFirst) then sp[#sp + 1] = {x = e.x, spd = e.spd} end
             end
         end
         for i, l in ipairs(legs) do

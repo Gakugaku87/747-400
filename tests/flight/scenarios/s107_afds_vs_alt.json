@@ -82,6 +82,8 @@
     { "do": "wait", "note": "+2,000 fpm に乗る", "dref": "sim/flightmodel/position/vh_ind_fpm", "op": "between", "value": [1800, 2200], "timeout": 40 },
     { "do": "cmd", "note": "ALT HOLD", "name": "laminar/B747/autopilot/button_switch/alt_hold_mode" },
     { "do": "remember", "dref": "laminar/B747/autopilot/altitude_hold_ft", "as": "alt_push" },
+    { "do": "remember", "note": "押した直後の機長の ADC の高度（PFD の表示）", "dref": "laminar/B747/airdata/alt_capt", "as": "adc_push" },
+    { "do": "check", "note": "保つ高度は押した時の ADC の高度（PFD の表示。上昇中なので直後の表示より少し下）で、遅れを除いた FCC の高度（+2,000 fpm で 33 ft 上）ではない（ATA22 p.346、FCOM p.650。2026-12-18 のレビュー：前は押した直後の表示より 16〜30 ft 上）", "dref": "laminar/B747/autopilot/altitude_hold_ft", "op": "between", "value": [-40, 5], "rel": "adc_push" },
     { "do": "watch", "note": "行き過ぎは 0.05 g の引き起こしの分（450 ft まで）。戻りを 90 秒見る（60 秒では回によって 36〜63 ft 上で、±60 ft の境目だった：2026-10-28）", "dref": "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "max": 99999, "timeout": 90 },
     { "do": "check", "note": "押した時の高度へ戻る（±60 ft）", "dref": "sim/cockpit2/gauges/indicators/altitude_ft_pilot", "op": "between", "value": [-60, 60], "rel": "alt_push" },
     { "do": "view", "note": "機長の PFD", "the": -24, "psi": -1, "fov": 24 },

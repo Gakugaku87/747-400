@@ -528,8 +528,11 @@ do
     -- still 0.05 NM ahead: behind at x 0.05 (the glue's), before the first
     -- leg ahead. The path the cruise made (before, x over 0 left out: the
     -- constraint gone at its sequencing)
-    local function path2(e, last, alt)
+    local function path2(e, last, alt, lead)
         local legs, prev = {}, e
+        -- (2026-12-18) lead: a first leg without a fix (FM, VECTORS: no
+        -- length) ahead of the next waypoint
+        if lead then legs[1] = {name = "(FM)", dist = 0} end
         for i, w in ipairs(W) do
             if i > last then
                 legs[#legs + 1] = {name = w[1], dist = prev - w[2], con = w[3], spd = w[4]}
@@ -555,6 +558,20 @@ do
         end
     end
     T.check(worstF < 1, string.format("IRNMN2 sequenced at fly-by bisectors, each 0.05 NM before its place: the path the cruise made (at most %.1f ft off, %s)", worstF, whereF))
+    -- (2026-12-18, the review's) the same with a first leg without a fix
+    -- ahead (the turn onto an FM leg): its fix's constraints still kept
+    -- before the first point ahead (before, the first leg's 0 left them
+    -- out until the turn's u went to 0: 825 ft off)
+    local worstV, whereV = 0, ""
+    for k = 1, #W - 1 do
+        local e = W[k][2] + 0.05
+        local rf = path2(e, k, h_at(r0, 90, e), true)
+        for i = k + 1, #W do
+            local d = math.abs(h_at(rf, e, W[i][2]) - h_at(r0, 90, W[i][2]))
+            if d > worstV then worstV, whereV = d, W[k][1] .. " at " .. W[i][1] end
+        end
+    end
+    T.check(worstV < 1, string.format("IRNMN2 so, a first leg without a fix ahead (FM): the path the cruise made (at most %.1f ft off, %s)", worstV, whereV))
 end
 
 -- (2026-11-11) random STARs built back from the runway (feasible altitudes;

@@ -563,11 +563,16 @@ function M.vs(s, inp)
     return sync
 end
 
--- the ALT HOLD switch (`inp.alt` the altitude): true when engaged
+-- the ALT HOLD switch (`inp.alt` the altitude): true when engaged.
+-- (2026-12-18, the review's) the level `inp.adc_alt`, the ADC's barometric
+-- altitude as it is (ATA22 p.346: the barometric altitude when ALT HOLD
+-- started; FCOM p.650 (4.10.12): the altitude when the switch is pushed,
+-- the PFD's), the law flying `inp.alt` (the glue's: X-Plane's altimeter
+-- lag taken out), as at the AFDS's other ALTs where the airplane is
 function M.alt_hold(s, inp)
     if not pitch_enabled(s, inp) then return false end
     gs_replaced(s)
-    set_pitch(s, "ALT", inp.alt)
+    set_pitch(s, "ALT", inp.adc_alt or inp.alt)
     return true
 end
 
@@ -825,7 +830,7 @@ local function mode_failures(s, inp)
     local fmc_pitch = fmc_bad and s.pitch == "VNAV"
     if fmc_pitch and not s.pitch_fail and inp.alt and inp.capture_alt
         and math.abs(inp.alt - inp.capture_alt) <= M.FMC_ALT_FT then
-        set_pitch(s, "ALT", inp.alt)
+        set_pitch(s, "ALT", inp.adc_alt or inp.alt)
         fmc_pitch = false
     end
     if roll_bad then s.roll_fmc = false end
@@ -1124,7 +1129,7 @@ function M.update(s, inp)
         if not near or d < near then
             s.flch_near = inp.alt
         elseif d > near + M.FLCH_AWAY then
-            set_pitch(s, "ALT", inp.alt)
+            set_pitch(s, "ALT", inp.adc_alt or inp.alt)
         end
     end
     -- VNAV (ATA22 p.340-341, figure p.341): engaged from its arm on FMC

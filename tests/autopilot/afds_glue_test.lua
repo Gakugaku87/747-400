@@ -319,8 +319,11 @@ frames()
 T.equal(rt:get(ALT_STATUS), 2, "ALT HOLD")
 -- (2026-12-18) the FCC's altitude: the ADC's with X-Plane's altimeter lag
 -- taken out with the inertial V/S (the pitch model's ADC_LAG_S, 1 s: here
--- the ADC's 12,000 ft and 1,840 fpm up, 30.7 ft more)
-T.near(rt:get("laminar/B747/autopilot/altitude_hold_ft"), 12000 + 1840 / 60, 0.5, "at the altitude then (the FCC's: the ADC's 12,000 and 1 s of the inertial 1,840 fpm)")
+-- the ADC's 12,000 ft and 1,840 fpm up, 30.7 ft more) for the law;
+-- (2026-12-18, the review's) the level the ADC's as it is (ATA22 p.346:
+-- the barometric altitude when ALT HOLD started; FCOM p.650: the altitude
+-- when the switch is pushed, the one shown)
+T.near(rt:get("laminar/B747/autopilot/altitude_hold_ft"), 12000, 0.5, "at the altitude then (the ADC's 12,000 ft as it is, not the FCC's 30.7 ft more)")
 T.equal(rt:get(PITCH), 9, "the FMA's ALT")
 T.equal(rt:get(PITCH_LAW), 1, "ALT: the pitch law")
 -- (2026-12-18) the bank to the law (the rate's G_LIMIT about the angle of
