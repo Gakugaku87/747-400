@@ -207,6 +207,7 @@ static int ofp_file_get(void *ref, void *out, int offset, int max) { (void)ref; 
 /* the folder's look: its newest .fms and .xml and _newest.txt, on a thread
    of its own (company_scan.c, 2026-12-19) */
 #include "company_scan.c"
+#include "xp_warm.c"
 static HANDLE sb_thread = NULL;
 
 /* the user's aircraft's folder's simbrief folder, then its newest files
@@ -333,6 +334,7 @@ static float loop(float since_call, float since_loop, int counter, void *ref)
 {
     (void)since_call; (void)since_loop; (void)counter; (void)ref;
     hl_frame();
+    if (xpw_due) xpw_run(plan_new);
     if (plan_new) {
         double hl_t0 = hl_now();
         plan_new = 0;
@@ -347,15 +349,17 @@ static float loop(float since_call, float since_loop, int counter, void *ref)
                 len = (unsigned int)(plan_len - (int)(text - plan));
             }
         }
-        /* (2026-12-19) timed in its parts for the hitch log (hl_plan) */
-        int cleared = XPLMCountFMSEntries();
-        for (int i = cleared - 1; i >= 0; i--) XPLMClearFMSEntry(i);
-        double hl_t1 = hl_now();
+        /* (2026-12-19, notes/ATA-34-61-FMC.md §220) X-Plane's load
+           replaces the plan there (X-Plane 12: a plan of 3 loaded over 28
+           entries left 3): no clearing first (before, every entry one by
+           one: 28 in 0.02 s, more with more); timed in its parts for the
+           hitch log (hl_plan) */
+        int before = XPLMCountFMSEntries();
         XPLMLoadFMSFlightPlan(0, text, len);
-        double hl_t2 = hl_now();
+        double hl_t1 = hl_now();
         loads++;
         set_entry(XPLMSetDestinationFMSEntry, plan_current);
-        hl_plan(hl_t0, hl_t1, hl_t2, hl_now(), cleared, XPLMCountFMSEntries());
+        hl_plan(hl_t0, hl_t1, hl_now(), before, XPLMCountFMSEntries());
     }
     if (current_new) {
         current_new = 0;
@@ -602,7 +606,8 @@ PLUGIN_API void XPluginDisable(void) {}
 
 PLUGIN_API void XPluginReceiveMessage(XPLMPluginID from, int msg, void *param)
 {
-    (void)from; (void)param;
+    (void)from;
+    xpw_message(msg, param);   /* the X-Plane FMS warm-up due again (xp_warm.c) */
     fw_message(msg);
     wb_message(msg);
     gh_message(msg);
