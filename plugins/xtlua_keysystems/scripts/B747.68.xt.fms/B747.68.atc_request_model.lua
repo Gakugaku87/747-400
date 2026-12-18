@@ -40,6 +40,7 @@
 --   local rows = Q.verify_rows(r, true)                 -- {head, data, unit, free}
 --   local text = Q.text(r)                              -- "REQUEST CLIMB TO FL350 DUE TO WEATHER"
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_atc_request_model = M
 M.INVALID = "INVALID ENTRY"

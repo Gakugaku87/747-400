@@ -31,6 +31,7 @@
 --   U.page_lines(lines, pg)
 --   U.route(comm, uplinks)       -- "LOGON", "INDEX", "LOG" or the uplink's index
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_atc_uplink_model = M
 

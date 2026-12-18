@@ -50,6 +50,7 @@
 -- Altitudes in ft, speeds in kt (CAS) and Mach, distances in NM, vertical
 -- speeds in fpm.
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_vnav_model = M
 

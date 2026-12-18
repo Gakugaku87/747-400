@@ -54,6 +54,7 @@
 -- Pure.
 --   local P = B747_path_model                      -- in XTLua, after dofile
 --   local P = dofile(".../B747.68.path_model.lua") -- in the tests
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_path_model = M
 

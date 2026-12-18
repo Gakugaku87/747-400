@@ -16,6 +16,7 @@
 -- (at FL350 8.75 kt above the landing's).
 --   local V = B747_vref_model                     -- in XTLua, after dofile
 --   local V = dofile(".../B747.68.vref_model.lua") -- in the tests
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_vref_model = M
 

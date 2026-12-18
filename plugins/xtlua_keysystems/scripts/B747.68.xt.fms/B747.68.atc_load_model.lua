@@ -50,6 +50,7 @@
 --   L.loadable(items, has_rta)          -- the LOAD prompt
 --   local res = L.load(items, env)      -- {route, rta, data, ok, msg}
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_atc_load_model = M
 

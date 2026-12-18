@@ -571,6 +571,7 @@ EEC のモデル（`plugins/xtlua/scripts/B747.42.xt.EEC/B747.42.eec_model.lua`�
   - X-Plane 自身の dataref（`sim/…`）に書くときは、毎フレーム読んでから、違うときだけ書く。XTLua は前に書いた値と同じ値を X-Plane に渡さないので、X-Plane が自分で値を変えた後（フライトの読み込みなど）は、読まない限り直らない（XTLua の xpmtdatarefs.cpp。TESTING.md §1.2）。
 - **時間**：経過時間は dt として受け取り、フレームレートに頼らない（例：「1 フレームに 0.005 動かす」は使わない）。
 - **タイマー**：`run_after_time` の関数の中で、同じ関数を `run_after_time` し直さない。XTLua は関数の後でそのタイマーを止めるので、二度と走らない（`xptimers.cpp`。TESTING.md §1.2）。繰り返すなら `run_at_interval` か `run_timer(f, 遅れ, 間隔)` で回し、終わりに `stop_timer`。
+- **大域の名前**：XTLua のモジュールでは、大域の名前（`math` などの標準の表も）を読むたびに、`init.lua` の `namespace_read`（Lua の関数）を通る。毎フレーム通るファイルでは、使う標準の表をファイルの頭で局所の名前に置く（`local math = math`）。数式の多い関数の翻訳がこれで膨らみ、FMC が 1 フレームに 0.5〜0.9 秒止まった（notes/ATA-34-61-FMC.md §217。FMS のフォルダーは `tests/static/local_math_test.lua` が検査する）。
 
 ## 9. 開発・試験の環境（2026-10-23 時点）
 

@@ -26,6 +26,7 @@
 --    missed, center and arc_r (an RF leg's arc: its centre, a point of the
 --    nav DB, and its radius in nm: step 6a)}.
 -- Pure: the glue gives the nav DB module and its database.
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_proc_model = M
 

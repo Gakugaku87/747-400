@@ -14,6 +14,7 @@
 --   R.enter_fix(s, "DENOH"); R.enter_time(s, R.parse_time("1740.0B"))
 --   R.exec(s); R.erase(s); R.prior(s); R.terminate(s)
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_rta_model = M
 

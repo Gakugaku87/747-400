@@ -39,6 +39,7 @@
 --   local pts = D.route(path, {P = P, L = L, style = D.ACTIVE, kt = kt,
 --       shape = shape, cache = {}, prev = e0})
 --   D.pack(pts, max) -> lat, lon, pen, n
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_nd_line_model = M
 

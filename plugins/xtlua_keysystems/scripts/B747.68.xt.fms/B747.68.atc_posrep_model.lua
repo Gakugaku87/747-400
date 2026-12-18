@@ -19,6 +19,7 @@
 --   local shown = P.display(v)                -- the page's strings
 --   local text = P.atc_text(v, {offset = -10, mcp_ft = 35000, alt_ft = 33000, mcp_text = "FL350"})
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_atc_posrep_model = M
 M.INVALID = "INVALID ENTRY"

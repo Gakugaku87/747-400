@@ -11,6 +11,7 @@
 -- shows the list: B747_cmc_plf) and calls B747_cmc_update every frame and
 -- B747_cmc_flight_start at a new flight.
 dofile("B747.68.cmc_model.lua")
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local CM = B747_cmc_model
 
 B747DR_cmcg_warning = find_dataref("laminar/B747/CAS/warning_status")

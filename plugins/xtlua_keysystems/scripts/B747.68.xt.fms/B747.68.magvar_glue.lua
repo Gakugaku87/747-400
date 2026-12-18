@@ -37,6 +37,7 @@ B747DR_fms_magvar_grid = find_dataref("laminar/B747/fms/magvar/grid")
 B747DR_fms_magvar_state = deferred_dataref("laminar/B747/fms/magvar/state", "number")
 B747DR_fms_magvar_here = deferred_dataref("laminar/B747/fms/magvar/here", "number")
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local MAGVAR_S, MAGVAR_TRIES = 2, 10
 local MV_STEP, MV_NLAT, MV_NLON = 2, 91, 180
 local MV_N = MV_NLAT * MV_NLON

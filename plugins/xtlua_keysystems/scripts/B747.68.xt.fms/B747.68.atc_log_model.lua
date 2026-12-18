@@ -12,6 +12,7 @@
 --   G.line(entry)                           -- the data line's text
 --   G.erasable(list)                        -- a non-pending entry to erase
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_atc_log_model = M
 

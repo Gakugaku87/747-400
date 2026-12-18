@@ -37,6 +37,7 @@
 --   M.copy(s, fmc_route, pos)               -- while an FMC works
 --   M.sequence(s, pos, alt)                 -- with both failed
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_altn_nav_model = M
 

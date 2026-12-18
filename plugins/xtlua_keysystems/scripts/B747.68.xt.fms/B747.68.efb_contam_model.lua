@@ -55,6 +55,7 @@
 -- (reported braking action "GOOD", "MEDIUM", "POOR"); reversers 2 (2
 -- engine reverse thrust) or 0 (none); rating_pct the thrust reduction (0,
 -- 8, 20; between: estimate); flaps 10 or 20 (nil: 20, the tables' own).
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_efb_contam_model = M
 

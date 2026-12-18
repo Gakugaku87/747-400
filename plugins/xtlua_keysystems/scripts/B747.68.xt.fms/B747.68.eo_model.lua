@@ -16,6 +16,7 @@
 --   E.update(s, sensed)                 -- every frame
 --   if E.shown(s) then ... end          -- the pages' engine-out data
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_eo_model = M
 

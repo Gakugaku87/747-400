@@ -6,6 +6,7 @@
 --   local C = dofile(".../B747.68.crz_model.lua")   -- in the tests
 --   local ft = C.step_to(crz_ft, opt_ft, "ICAO", C.east(crz_ft_before_takeoff))
 
+local math = math  -- an upvalue: XTLua finds a global through init.lua's namespace_read (notes section 217)
 local M = setmetatable({}, {})
 B747_crz_model = M
 
