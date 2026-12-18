@@ -7566,6 +7566,9 @@ dofile("B747.68.cmc_glue.lua")
 -- (2026-12-15, notes/ATA-34-61-FMC.md §201) the FMC's magnetic variation
 -- model: X-Plane's on the FMS bridge's grid of the whole earth
 dofile("B747.68.magvar_glue.lua")
+-- (2026-12-18, notes/ATA-34-61-FMC.md §215) the long frames' parts for the
+-- hitch log (Output/B747_hitches.txt)
+dofile("B747.68.hitch_glue.lua")
 
 -- (2026-11-13) the livery's and the .acf's paths read every PATHS_S
 -- seconds, the livery's index every frame: XTLua gives a read the value
@@ -7574,29 +7577,42 @@ dofile("B747.68.magvar_glue.lua")
 local PATHS_S, pathsRead = 5, nil
 function after_physics()
   if debug_fms>0 then return end
+  -- (2026-12-18, notes/ATA-34-61-FMC.md §215) the parts' marks for the
+  -- hitch log (B747.68.hitch_glue.lua)
+  B747_fms_parts_start()
+  local part = B747_fms_part
   if pathsRead == nil or simDRTime - pathsRead >= PATHS_S or simDRTime < pathsRead then
     pathsRead = simDRTime
     local liv, acf = simDR_livery_path, simDR_acf_relative_path
   end
   local liveryIndex = simDR_fms_livery_index
   if not B747_fmc_navdb.ready then B747_navdb.load(B747_fmc_navdb,32768) end
+  part("navdb load")
 	
-  if hasSimConfig()==false then return end
+  -- (2026-12-18) the frames that return here or before the warm-up below
+  -- (a flight's start, a reload's navigation data load) write their parts'
+  -- line too; here hasSimConfig's time is the part "sim config"
+  if hasSimConfig()==false then part("sim config") B747_fms_parts_end() return end
   if flightInit==false then
 	do_flight_start()
 	end
 	flightInit=true
+	part("flight start")
   -- (2026-11-05) the sim's weight and balance window's load (B744.fms.pages.lua):
   -- from the start, without the FMCs' power or warm-up (the sim's, as the
   -- CDU's PAX/CARGO data)
   B747_fms_wb_update()
+  part("wb")
   -- (2026-11-25) the sim's takeoff and landing performance window's
   -- requests (B747.68.efb_glue.lua)
   B747_efb_update()
+  part("efb")
   -- (N19-CMC-02) the CMC's record of the FDEs (B747.68.cmc_glue.lua)
   B747_cmc_update()
+  part("cmc")
   -- (2026-12-15) the FMC's magnetic variation model (B747.68.magvar_glue.lua)
   B747_magvar_update()
+  part("magvar")
   -- (2026-11-13; the 2026-11-12 review C-2, case 11) a livery's simconfig
   -- that did not decode: an advisory on the CDUs while its defaults are in
   -- use (no such message in the sources: the sim's own; the wording an
@@ -7605,13 +7621,16 @@ function after_physics()
   -- the FMCs from the start (6-1/6-2 step 11d2b: fmc_ok for the NDs and the
   -- AFDS before the systems' warm-up)
   update_fmc_link()
+  part("fmc link")
   -- (step 3d) VREF for the PFDs from the start too
   update_vref()
+  part("vref")
   if systemsWarmedUp==false and simDR_startup_running == 1 and is_timer_scheduled(alignIRSs) == false then 
 	run_after_time(alignIRSs,1)
+	B747_fms_parts_end()
 	return
   end
-  if systemsWarmedUp==false then return end
+  if systemsWarmedUp==false then B747_fms_parts_end() return end
   local refreshmins=B747DR_airspeed_Vmc
   if didFlightInit==false and simDR_startup_running == 1 and simDR_xp_onGround==0 then
 	print("activate AP stuff")
@@ -7624,6 +7643,7 @@ function after_physics()
   end
   --print("FMS j="..fmsJSON)
   didFlightInit=true;
+  part("inflight ap")
 --     for i =1,24,1 do
 --       print(string.byte(fms_style,i))
 --     end
@@ -7632,48 +7652,79 @@ function after_physics()
 	cM=mm
 	cM=ss
     setNotifications()
+    part("notifications")
     update_spd_trans()
+    part("spd trans")
     update_perf()
+    part("perf")
     update_econ()
+    part("econ")
     update_preds()
+    part("preds")
     B747_fms_to_baro_update()     -- (review FMC-8) before VNAV's and the thrust limit's
+    part("to baro")
     update_vnav()
+    part("vnav")
     update_thrlim()
+    part("thrlim")
     update_navdb()
+    part("navdb")
     update_takeoff()
+    part("takeoff")
     update_appr_ref()
+    part("appr ref")
     update_flight_complete()
+    part("flight complete")
     update_fuel()
+    part("fuel")
     update_ldgalt()
+    part("ldgalt")
     update_msg_inhibit()
+    part("msg inhibit")
     update_nav_msgs()
+    part("nav msgs")
     update_altn_nav()
+    part("altn nav")
     B747_fmc_lnav_update()
+    part("lnav")
     B747_fmc_route_sync()
+    part("route sync")
     B747_fmc_nd_line()
+    part("nd line")
     B747_fmc_plan_ctr_sync()
+    part("plan ctr")
     B747_fmc_exec_lights()
+    part("exec lights")
     B747DR_FMSdata=json.encode(fmsModules["data"]["values"])--make the fms data available to other modules
+    part("fms data json")
     --print(B747DR_FMSdata)
     -- (6-1/6-2 step 12c1) PERF FACTORS' factors and margin; (step 12c2)
     -- IRS MONITOR's liftoff
     B747_fms_perf_factors_update()
+    part("perf factors")
     B747_fms_irs_monitor_update()
+    part("irs monitor")
     -- (6-1/6-2 step 12b) the automatic page changes (B744.createfms.lua)
     B747_cdu_page_changes(B747_fms_vnav_page())
+    part("page changes")
     fmsL:B747_fms_display()
+    part("cdu L")
     fmsC:B747_fms_display()
+    part("cdu C")
     fmsR:B747_fms_display()
+    part("cdu R")
     -- (1-1) by the 747's buses (notes/ATA-34-61-FMC.md §144): the IRUs'
     -- status for the CDU and the ND while an FMC's bus is powered, failed
     -- FMC or not; the navigation while an FMC works; the tuning by the
     -- selected FMC. Before, all three while X-Plane's bus 0 was above 22 V
     if B747_fms_bus_powered() then irsSystem.update() end
+    part("irs")
     if B747_fms_any_fmc() then
       update_navperf()
       update_fmcpos()
       if B747_fms_master_ok() then update_tuning() end
     end
+    part("nav, fmcpos, tuning")
     local acarsOnline=acarsSystem.provider.online()
     if acarsOnline then
       acars=1 --for radio
@@ -7687,33 +7738,47 @@ function after_physics()
     -- (6-1/6-2 step 12d1) the datalink's EICAS messages (before: ACARS
     -- MESSAGE for any message, the ACARS NO COMM memo offline); (step 12e)
     -- the ATC logon
+    part("acars")
     B747_fms_datalink_eicas(acarsOnline)
+    part("datalink eicas")
     B747_fms_atc_update()
+    part("atc")
     B747_fms_atc_uplinks_update()
+    part("atc uplinks")
     -- (step 12g2a) the requests' acknowledgements; (step 12g3b) POS
     -- REPORT's
     B747_fms_atc_requests_update()
+    part("atc requests")
     B747_fms_posrep_update()
+    part("posrep")
     -- (step 12g3c) the ATC reports; (step 12g4) the emergency reports
     B747_fms_reports_update()
+    part("reports")
     B747_fms_emergency_update()
+    part("emergency")
     -- (step 12h1) the company's flight plan uplink
     B747_fms_company_update()
+    part("company")
     -- the sim's options: the automatic step climb, the pause before the T/D
     B747_fms_simopts_update()
+    part("simopts")
 
 	--Display Waypoint ETA on ND
 	waypoint_eta_display()
+	part("wpt eta")
 
 	--Display range NM on ND
 	nd_range_display ()
+	part("nd range")
 	
 	--Display speed and wind info on ND
 	nd_speed_wind_display()
+	part("nd spd wind")
 
 	--Ensure simConfig data is fresh
 	--update FMS with any cruise altitude changes
 	monitorCRZALT()
+	part("crz alt")
 		
 	--Ensure DR's are updated in time for use in calc_CGMAC()
 	local payload_weight = B747DR_payload_weight
@@ -7723,6 +7788,8 @@ function after_physics()
 	B747_fms_xp_payload_keep()
 	local simconfig = B747DR_simconfig_data
 	throttleDataRefresh()
+	part("payload, throttle")
+	B747_fms_parts_end()
 end
 
 function aircraft_load()
