@@ -1043,11 +1043,13 @@ laminar/B747/comm/ap_R/flt_audio/vol_dn	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/flt_audio/vol_up	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/hf_L_audio/vol_dn	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/hf_L_audio/vol_up	command	obj	B747.15.com,B747.15.xt.com
+laminar/B747/comm/ap_R/hf_R_audio/vol_dn	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/hf_R_audio/vol_up	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/pa_audio/vol_dn	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/pa_audio/vol_up	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/sat_L_audio/vol_dn	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/sat_L_audio/vol_up	command	obj	B747.15.com,B747.15.xt.com
+laminar/B747/comm/ap_R/sat_R_audio/vol_dn	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/sat_R_audio/vol_up	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/spkr_audio/vol_dn	command	obj	B747.15.com,B747.15.xt.com
 laminar/B747/comm/ap_R/spkr_audio/vol_up	command	obj	B747.15.com,B747.15.xt.com
