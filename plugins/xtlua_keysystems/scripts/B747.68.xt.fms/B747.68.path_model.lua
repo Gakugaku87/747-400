@@ -715,7 +715,8 @@ end
 -- the fly-by turn from element e1 into e2 at e1's fix, flown at `gs` kt:
 -- {r (nm), d (nm before the fix), delta (degrees, right positive), dir,
 -- center, t1 (where it starts), t2 (where it ends), c1, c2 (the courses
--- in and out)}; nil when flown over the fix or straight on
+-- in and out), fix (e1's end: 2026-12-18)}; nil when flown over the fix
+-- or straight on
 -- (2026-11-20) `bank` the turn's degrees of bank, TURN_BANK unless given
 function M.turn(e1, e2, gs, bank)
     if not (e1 and e2 and e1.b and e2.a) or e1.term ~= "fix" or e1.flyover then return nil end
@@ -735,7 +736,8 @@ function M.turn(e1, e2, gs, bank)
     if d > lim then d, r = lim, lim / half end
     local t1 = M.point(e1.b, (c1 + 180) % 360, d)
     return {r = r, d = d, delta = delta, dir = delta > 0 and "R" or "L", c1 = c1, c2 = c2,
-        t1 = t1, t2 = M.point(e1.b, c2, d), center = M.point(t1, (c1 + (delta > 0 and 90 or -90)) % 360, r)}
+        t1 = t1, t2 = M.point(e1.b, c2, d), center = M.point(t1, (c1 + (delta > 0 and 90 or -90)) % 360, r),
+        fix = e1.b}
 end
 
 return M

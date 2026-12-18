@@ -1762,6 +1762,22 @@ function B747_fms_pred_input(crz, rt, rtPts)
     for n = 0, 3 do ff = ff + simDR_eng_fuel_flow_kg_sec[n] end
     lead = {t = t, fuel = ff * t}
   end
+  -- (2026-12-18, §214) on a fly-by turn's arc (B747_fms_flyby) the
+  -- airplane at its place along the path: the first fix's way the turn's
+  -- (to the turn's fix `u`; past it, the arc left and the great circle
+  -- from the arc's end), the waypoints passed counted back from the turn's
+  -- fix's place (u ahead). Before, great circles from the airplane: the
+  -- fix sequenced at the bisector 0.18 NM back from it (BAYST, 41.5
+  -- degrees at 290 kt), its constraint 0.2 NM farther from the E/D than
+  -- just before (about 1.7 NM for 90 degrees at 300 kt)
+  local fb = not rt and not hold and B747_fms_flyby() or nil
+  local fbAhead, fbPast = false, false
+  if fb then
+    local lp = r.passed[#r.passed]
+    fbAhead = r.legs[1] and B747_fms_same_pt(r.legs[1].fix, fb.fix) or false
+    fbPast = not fbAhead and fb.past and lp and B747_fms_same_pt(lp.fix, fb.fix) or false
+    if not (fbAhead or fbPast) then fb = nil end
+  end
   local from = start
   local total, lxs = 0, {}
   for i, l in ipairs(r.legs) do
@@ -1769,6 +1785,14 @@ function B747_fms_pred_input(crz, rt, rtPts)
     if l.fix then
       local _, dd = R.course(from.lat, from.lon, l.fix.lat, l.fix.lon)
       d = dd
+      if fb and from == start then
+        if fbAhead then
+          d = math.max(fb.u, 0)
+        else
+          local _, d2 = R.course(fb.t2.lat, fb.t2.lon, l.fix.lat, l.fix.lon)
+          d = fb.arc + d2
+        end
+      end
       from = l.fix
     end
     total = total + d
@@ -1834,6 +1858,8 @@ function B747_fms_pred_input(crz, rt, rtPts)
   local spdList, spdPlaced = nil, nil
   if phase == "des" then
     local lat, lon, dacc = start.lat, start.lon, 0
+    -- (§214) back from a fly-by turn's fix's place (u ahead)
+    if fb then lat, lon, dacc = fb.fix.lat, fb.fix.lon, -fb.u end
     for k = #r.passed, 1, -1 do
       local pl = r.passed[k]
       if not pl.disc then
@@ -3070,6 +3096,19 @@ local function update_vnav()
         vnavState.turn = nil
       else
         vnavState.hold_t = nil
+        -- (2026-12-18, §214) on a fly-by turn's arc (B747_fms_flyby; not
+        -- through a turn flown over its fix, below): the way along it as
+        -- the predictions count it (to the turn's fix `u`; past it, the arc
+        -- left and the great circle from its end to the next point)
+        local fb = not vnavState.turn and B747_fms_flyby()
+        if fb and g.rem and p.lat then
+          if B747_fms_same_pt(p, fb.fix) then
+            inp.d_ed = rem + fb.u
+          elseif fb.past then
+            local _, d2 = B747_route_model.course(fb.t2.lat, fb.t2.lon, p.lat, p.lon)
+            inp.d_ed = rem + d2 + fb.arc
+          end
+        end
         -- (2026-12-17) the hold the last leg passed (its level the path's
         -- ceiling before its fix a while: B747_vnav_model.update)
         local pl = st.active and st.rte and st.rte.passed[#st.rte.passed]
@@ -3363,6 +3402,41 @@ do
     end
   end
   function B747_fms_turn_of(leg) return leg and byRouteLeg[leg] or nil end
+end
+-- (2026-12-18, notes/ATA-34-61-FMC.md §214) the airplane on a fly-by
+-- turn's arc as LNAV flies it (its turn: B747.68.path_model.lua's, LNAV
+-- engaged, within a mile of the arc (half its radius when less: the
+-- bearing from its center steady), past its start and short of its end):
+-- its place along the path as the predictions count the turn (the leg out
+-- of the fix the shorter by the arc against the tangents it cuts:
+-- B747_fms_turns): `u` the way on to the fix's place (the tangent's d less
+-- the arc flown; negative past it), `arc` the arc left, `t2` its end, `fix`
+-- the turn's fix, `past` LNAV sequenced it (at the bisector: FCOM
+-- p.1237). Estimates, as section 127's (the sources join the legs with the
+-- turns, ATA34_2 p.615, p.626, and give no count of a turn's way). Before,
+-- the great circle from the airplane to the fix: in the turn longer than
+-- the way along the arc (at the bisector by r (1/cos(D/2) - 1) + r D/2 -
+-- r tan(D/2): BAYST's 41.5 degrees at 290 kt 0.14 NM), and once sequenced
+-- the great circle to the next fix shorter: VNAV's distance to go 0.166 NM
+-- down at once, the path deviation +50 ft (s273, 2026-12-17 23:05); for
+-- 90 degrees at 300 kt 0.85 NM (about 250 ft)
+function B747_fms_flyby()
+  local u = B747_fmc_lnav and B747_fmc_lnav.turn
+  if not (u and u.fix and u.center and u.t1 and u.t2) or B747DR_fms_ap_lnav_state ~= 2 then return nil end
+  local P = B747_path_model
+  local ba, da = P.course(u.center, {lat = B747_fmc_lat(), lon = B747_fmc_lon()})
+  local b1 = P.course(u.center, u.t1)
+  local th = ((ba - b1 + 540) % 360 - 180) * (u.dir == "R" and 1 or -1)
+  local dl = math.abs(u.delta)
+  if th <= 0 or th >= dl or math.abs(da - u.r) > math.min(1, u.r / 2) then return nil end
+  local rad = math.pi / 180
+  return {fix = u.fix, u = u.d - u.r * th * rad, arc = u.r * (dl - th) * rad, t2 = u.t2, past = u.past}
+end
+-- two points the same (within 0.01 NM)
+function B747_fms_same_pt(a, b)
+  if not (a and b and a.lat and b.lat) then return false end
+  local _, d = B747_route_model.course(a.lat, a.lon, b.lat, b.lon)
+  return d < 0.01
 end
 -- the active leg the path was built with (a new one not by sequencing:
 -- captured again, FCOM p.644), sequencing now, LNAV engaged a frame ago

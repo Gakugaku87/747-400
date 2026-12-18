@@ -243,4 +243,95 @@ frames(0.5)
 T.equal(seen[#seen], true, "flaps up: LNAV told so")
 LM.update = update
 
+-- (2026-12-18, §214) a fly-by turn's arc: ALPHA's, from the leg from DELTA
+-- onto ZZV's (39 degrees right), LNAV engaged: VNAV's distance to go down
+-- by the arc flown, through the sequencing at the bisector too (before,
+-- the great circle to ALPHA: 0.1 NM long at the bisector and 0.12 NM down
+-- at once there; s273's BAYST of 2026-12-17: 0.166 NM, +50 ft of path
+-- deviation), the predictions' first leg and ALPHA's window behind at
+-- their places along the path. The airplane at 291 kt TAS (250 kt at
+-- 10,000 ft: the predictions' turn about as fast as LNAV's)
+local ZZV = {lat = 35.2, lon = 140.2}
+local lnav = fms.ns.B747_fmc_lnav
+local DIST = "laminar/B747/fms/vnav/dist"
+local function fly(p, trk)
+    rt:set("sim/flightmodel/position/latitude", p.lat)
+    rt:set("sim/flightmodel/position/longitude", p.lon)
+    rt:set("sim/flightmodel/position/hpath", trk)
+    rt:set("sim/flightmodel/position/psi", trk)
+    rt:set("sim/flightmodel2/position/groundspeed", 149.7)
+    rt:set("sim/flightmodel/position/true_airspeed", 149.7)
+    frames(0.2)
+end
+local cIn = (P.course(ALPHA, DELTA) + 180) % 360
+local cOut = P.course(ALPHA, ZZV)
+for dd = 6, 0.5, -0.25 do
+    fly(P.point(ALPHA, (cIn + 180) % 360, dd), cIn)
+    if lnav.turn then break end
+end
+local u = lnav.turn
+T.check(u and u.dir == "R" and u.fix and P.course(u.fix, ALPHA) and select(2, P.course(u.fix, ALPHA)) < 0.01,
+    string.format("LNAV's fly-by turn at ALPHA (%s, %.1f degrees, r %.2f NM)", u and u.dir or "-", u and u.delta or 0, u and u.r or 0))
+local RAD = math.pi / 180
+local dl = math.abs(u.delta)
+local b1 = P.course(u.center, u.t1)
+local xL = u.r * dl * RAD - 2 * u.d
+local xP = fms.ns.B747_fms_pred_input(10000).legs[2].turn
+local function on_arc(th)
+    fly(P.point(u.center, (b1 + th) % 360, u.r), (cIn + th) % 360)
+    return rt:get(DIST)
+end
+local prev, worst, seqStep, seqAt = on_arc(1), 0, nil, nil
+local half = nil
+for th = 2, math.floor(dl) do
+    local d = on_arc(th)
+    local step = prev - d
+    local want = u.r * RAD
+    if not seqStep and st.rte.legs[1].fix and st.rte.legs[1].fix.ident ~= "ALPHA" then
+        seqStep, seqAt = step, th
+        want = want - (xL - xP)
+    end
+    worst = math.max(worst, math.abs(step - want))
+    prev = d
+    -- the predictions a quarter of the way in, and three quarters
+    if th == math.floor(dl / 4) then
+        local fb = fms.ns.B747_fms_flyby()
+        local s1 = fms.ns.B747_fms_pred_input(10000)
+        T.check(fb and not fb.past and math.abs(s1.legs[1].dist - fb.u) < 0.002 and math.abs(fb.u - (u.d - u.r * th * RAD)) < 0.002,
+            string.format("%d degrees in: the predictions' leg to ALPHA %.3f NM, the way to its place (%.3f; the great circle %.3f)",
+                th, s1.legs[1].dist, u.d - u.r * th * RAD, select(2, P.course({lat = rt:get("sim/flightmodel/position/latitude"), lon = rt:get("sim/flightmodel/position/longitude")}, ALPHA))))
+    end
+    if th == math.floor(dl * 3 / 4) then
+        half = th
+        local fb = fms.ns.B747_fms_flyby()
+        local arc = u.r * (dl - th) * RAD
+        local _, toZ = P.course(u.t2, ZZV)
+        local s3 = fms.ns.B747_fms_pred_input(10000)
+        T.check(fb and fb.past and s3.legs[1].name == "ZZV" and math.abs(s3.legs[1].dist - (arc + toZ)) < 0.002,
+            string.format("%d degrees in, sequenced: the predictions' leg to ZZV %.3f NM, the arc left and the great circle from its end %.3f",
+                th, s3.legs[1].dist, arc + toZ))
+        -- in the descent (CRZ ALT FL200: ALPHA's FL110-FL150 window kept):
+        -- ALPHA behind at its place along the path
+        local vph = fms.ns.B747_fms_vnav_phase
+        fms.ns.B747_fms_vnav_phase = function() return "DES" end
+        local sd = fms.ns.B747_fms_pred_input(20000)
+        fms.ns.B747_fms_vnav_phase = vph
+        local bl = sd.behind_list and sd.behind_list[1]
+        local _, gcA = P.course({lat = rt:get("sim/flightmodel/position/latitude"), lon = rt:get("sim/flightmodel/position/longitude")}, ALPHA)
+        T.check(bl and bl.con and math.abs(bl.x - (u.d - u.r * th * RAD)) < 0.002,
+            string.format("in the descent ALPHA's window behind at %.3f NM (its place along the path %.3f; before, the great circle's %.3f)",
+                bl and bl.x or 0, u.d - u.r * th * RAD, -gcA))
+    end
+end
+T.check(seqAt and seqAt > dl / 2 - 1 and seqAt < dl / 2 + 2, string.format("sequenced at the bisector (%s of %.1f degrees)", tostring(seqAt), dl))
+T.check(worst < 0.003, string.format("VNAV's distance to go down by the arc flown, %.4f NM at most off (at the sequencing %.4f NM a degree; the two turns' difference %.4f)",
+    worst, seqStep or -1, xL - xP))
+-- past the arc's end: the great circle to ZZV again, no step
+local dEnd = on_arc(dl - 0.5)
+local pOut = P.point(u.t2, cOut, 0.2)
+fly(pOut, cOut)
+local _, toZ = P.course(pOut, ZZV)
+local dOut = rt:get(DIST)
+T.near(dEnd - dOut, u.r * 0.5 * RAD + 0.2, 0.005, string.format("onto ZZV's leg: on by the way flown (%.3f NM)", dEnd - dOut))
+
 T.done()

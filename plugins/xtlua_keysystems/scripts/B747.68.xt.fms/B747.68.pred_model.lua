@@ -603,7 +603,11 @@ end
 --               constraint kept in the descent path)
 --   behind_list (2026-11-11) nil, or the waypoints passed in the descent
 --               with their constraints, the nearest first, each as behind:
---               all kept in the descent path (in place of behind)
+--               all kept in the descent path (in place of behind);
+--               (2026-12-18) x up to the first leg's too: a fly-by turn's
+--               fix passed at its bisector, its place along the path (the
+--               legs' count of the turn) still ahead (the glue's
+--               B747_fms_flyby)
 --   spd_behind  (FMC-08) nil, or the lowest speed constraint (CAS kt) of
 --               the waypoints passed in the descent: in force on to the E/D
 --   clb_floor   (FMC-08) nil, or the least a climb's waypoint speed
@@ -689,7 +693,7 @@ function M.predict(s)
         if s.behind_list then
             for j = #s.behind_list, 1, -1 do
                 local e = s.behind_list[j]
-                if e.con and e.x and e.x <= 0 then cons[#cons + 1] = {x = e.x, c = e.con} end
+                if e.con and e.x and (e.x <= 0 or e.x < (lx[1] or 0)) then cons[#cons + 1] = {x = e.x, c = e.con} end
             end
         elseif b and b.con and b.x and b.x <= 0 then cons[1] = {x = b.x, c = b.con} end
         for i, l in ipairs(legs) do
@@ -715,7 +719,7 @@ function M.predict(s)
         if not xed then return sp end
         if s.spd_behind_list then
             for _, e in ipairs(s.spd_behind_list) do
-                if e.spd and e.x and e.x <= 0 then sp[#sp + 1] = {x = e.x, spd = e.spd} end
+                if e.spd and e.x and (e.x <= 0 or e.x < (lx[1] or 0)) then sp[#sp + 1] = {x = e.x, spd = e.spd} end
             end
         end
         for i, l in ipairs(legs) do
