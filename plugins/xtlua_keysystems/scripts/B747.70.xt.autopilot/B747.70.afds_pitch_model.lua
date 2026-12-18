@@ -888,7 +888,17 @@ function M.update(s, inp, dt)
     end
     s.law, s.target = law, target
     if law == "FLARE" then lim = math.deg(M.FLARE_G * G / v) end
-    local r = clamp(rate, -lim + da, lim + da)
+    -- (2026-12-18, the review's) the limits shifted by the angle of
+    -- attack's rate, 0 always within them: only the limits move, never a
+    -- command of their own. Past the limit (ALPHA_RATE_MAX 0.5 against
+    -- about 0.11 to 0.22 a second) the shifted window left 0 out and moved
+    -- the command its way with the law asking for no change or the other
+    -- way: a turn's or a speed change's compensation the sources do not
+    -- have (ATA22 p.330, p.346), and the estimate's errors (the raw IAS's
+    -- rate in time acceleration or near the speed limits, the flaps moving
+    -- after UP, CL_ALPHA about 15 % low at M.86) put on the path. The law's
+    -- feedback takes such a change, the limits still wider its way
+    local r = clamp(rate, math.min(-lim + da, 0), math.max(lim + da, 0))
     -- (2026-11-26) the F/Ds alone: the attitude and FD_S of the law's rate
     -- (ATA22 p.332-333), not over the PLI in T/O and G/A (FCOM p.664)
     if fd_only then
