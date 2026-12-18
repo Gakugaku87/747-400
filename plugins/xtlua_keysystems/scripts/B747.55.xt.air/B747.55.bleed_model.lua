@@ -16,6 +16,7 @@ B747_bleed_model = M
 
 M.PRSOV_REG_PSI = 45            -- PRSOV regulates the duct side (LH36 p.64)
 M.PRSOV_MIN_PSI = 10            -- PRSOV needs 10 psi to open (LH36 p.74)
+M.PACK_MIN_PSI = 12             -- a pack's FCSOV needs 12 psi to open (ATA21 p.40-42; the pack model's)
 M.PRV_START_DELAY_S = 15        -- PRV opens 15 s after the start valve closed (LH36 p.48)
 M.OVHT_DELAY_S = 5              -- overheat switch (LH36 p.100)
 M.DISAGREE_S = 10               -- BLEED ISLN L/R, >BLEED ISLN APU (ATA30_32_35_36 p.22, p.28)
@@ -23,8 +24,6 @@ M.ASCTU_BUS, M.ASCTU_DELAY_S = {1, 3}, 20  -- BLEED ASCTU A, B (status): channel
                                 -- B on DC bus 3, 20 s without (ATA30_32_35_36 p.16; LH36 p.92)
 M.APU_N1, M.APU_DELAY_S = 95, 2 -- APU bleed valve: N1 95 % + 2 s (LH36 p.88-89)
 M.N2_RUNNING = 50               -- >BLEED n OFF with the engine above 50 % N2 (LH36 p.68)
-M.START_SL_PSI, M.START_PER_KFT = 25, 1   -- start air needed: estimate from FCOM p.183 (30 psi
-                                -- of ground air at sea level, 1 psi less per 1,000 ft)
 
 -- estimates: the sources give no numbers for these (notes/ATA-36.md §6).
 -- Flow is in "packs": one pack at high flow, as the packs run on the
@@ -44,14 +43,18 @@ M.APU_PSI, M.APU_CAP = 42, 3.2  -- the APU runs all three packs, not three packs
 -- off"): APU_START_CAP at ISA at sea level, times the outside air's
 -- apu_air_ratio, never less than APU_CAP (estimate: the sources give no
 -- figures). With demand pump 1 in AUTO, as before the start (FCOM p.119,
--- p.1483: its ADP on the APU's air, ADP_IDLE_FLOW): the packs off, two at
--- once (the duct 31 psi at sea level, 22 psi at 13,300 ft); one pack on,
--- two at once in cool air at high pressure only (at sea level up to about
--- 21 °C at 1013 hPa, 0.6 °C less a hPa below it and none under about
--- 1,002 hPa; at ISA up to about 750 ft; with the demand pumps OFF up to
--- 34 °C and 2,700 ft); two packs on and one start, yes; three packs and a
--- start, none below about 12,000 ft (FCOM p.895; above it the start's need,
--- 1 psi less a 1,000 ft, lets it open as before). Before, 3.2
+-- p.1483: its ADP on the APU's air, ADP_IDLE_FLOW), two starters on the
+-- APU's air hold the duct at 31 psi at sea level with the packs off (22 psi
+-- at 13,300 ft at ISA + 20), 25.5 psi with one pack on at ISA at sea level
+-- (24.6 psi at 25 °C, 23.9 psi at 1,000 ft); one starter with three packs on
+-- 23.5 psi (FCOM p.895: the APU's air runs all the packs except during an
+-- engine start; FCOM p.183: the crew checks 30 psi, 1 psi less a 1,000 ft,
+-- before a ground air start). Since 2026-12-18 the start valves open
+-- without waiting for the start's air (below), and these pressures set how
+-- fast X-Plane's air starters turn. Before, a valve waited for 25 psi (1
+-- psi less a 1,000 ft): two at once with one pack on in cool air at high
+-- pressure only (at sea level up to about 21 °C at 1013 hPa), three packs
+-- and a start nowhere below about 12,000 ft. Before 2026-11-11, 3.2
 -- whatever the air and the start: one start at a time even with the packs
 -- off; then (the first 2026-11-11 change) 4.3 at all times, which raised the
 -- duct's pressure on the APU's air for the packs too (the review)
@@ -215,7 +218,6 @@ local GROUPS = {
 function M.update(s, inp, dt)
     s.t = s.t + dt
     local out = s.out
-    local start_need = math.max(0, M.START_SL_PSI - M.START_PER_KFT * inp.altitude / 1000)
 
     -- isolation valves: the switch drives the motor (L on AC bus 1, R on AC
     -- bus 3); without power the valve stays where it is (LH36 p.86-87).
@@ -360,13 +362,32 @@ function M.update(s, inp, dt)
             se.last_on = on
         end
 
-        -- the start valve opens when the duct would still hold the start
-        -- pressure with this starter's flow added, and stays open until the
-        -- command ends or the duct is lost (estimate: the sources give no
-        -- starter numbers)
+        -- (2026-12-18) the start valve: a butterfly valve the upstream air
+        -- opens against its spring under its solenoid (ATA70_80 p.543-544,
+        -- the CF6's; the P&W's and RR's taken as the same: estimate),
+        -- commanded by the EEC's autostart or the START switch (FCOM p.879).
+        -- It opens on the command once the PRSOV lets the duct's air back to
+        -- it (the PRSOV's 10 psi: LH36 p.74), without waiting for the start's
+        -- air: on a weak duct the starter turns slowly (X-Plane's air
+        -- starters take the ducts' air: B747.55.xt.bleed.lua). ENG START VLV
+        -- is the valve disagreeing with its command (FCOM p.902). It opens
+        -- only when the duct would still hold the PRSOV's 10 psi with this
+        -- starter's flow added, so that its opening does not close it again
+        -- (estimate), nor take a duct whose packs take air under their
+        -- valves' 12 psi (PACK_MIN_PSI: they would close and open again;
+        -- estimate), and stays open until the command ends or the duct is
+        -- lost. Before, it waited for the duct to hold 25 psi with the
+        -- starter's flow at sea level, 1 psi less a 1,000 ft (FCOM p.183's
+        -- crew check before a ground air start, 30 psi less 1 psi a 1,000 ft,
+        -- taken as the valve's), and ENG START VLV came on a start waiting
+        -- for air (the 2026-11-11 review: the valves open and turn slowly)
         if oe.start_cmd and se.reverse then
+            local need = M.PRSOV_MIN_PSI
+            for k = 1, 3 do     -- pack k on section k
+                if s.grp[k] == s.grp[sect] and inp.pack_flow[k] > 0 then need = M.PACK_MIN_PSI end
+            end
             if not se.start_open
-                and duct_psi(s.grp_psi[sect], s.grp_cap[sect], s.grp_use[sect] + M.STARTER_FLOW) >= start_need then
+                and duct_psi(s.grp_psi[sect], s.grp_cap[sect], s.grp_use[sect] + M.STARTER_FLOW) >= need then
                 se.start_open = true
                 for k = 1, 3 do     -- another start in this frame sees this one
                     if s.grp[k] == s.grp[sect] then s.grp_use[k] = s.grp_use[k] + M.STARTER_FLOW end

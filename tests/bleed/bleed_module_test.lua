@@ -66,7 +66,10 @@ T.equal(get(AIR .. "apu/bleed_valve_pos"), 1, "the switch back in: open again")
 -- (2026-11-11 review) the wiring of the APU's air: the packs' alone without
 -- a start signalled; with START 4 pulled the APU controller's start air
 -- (ATA70_80 p.556) by the outside air from X-Plane's barometer and
--- temperature; ADP 1's air by its load from the demand pump's pressure
+-- temperature; ADP 1's air by its load from the demand pump's pressure.
+-- (2026-12-18) The start valve opens with the three packs on too (no wait
+-- for the start's air): the duct the APU's start air less the starter's
+-- flow, weak (about 24.5 psi; without the start air about 13)
 rt:set("sim/weather/aircraft/barometer_current_pas", 101325)
 rt:set("sim/weather/aircraft/temperature_ambient_deg_c", 15)
 frames(3)
@@ -85,8 +88,9 @@ rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 3, 1)
 rt:set("laminar/B747/engines/start_valve_cmd", 3, 1)
 frames(4)
 local start_isa = get(AIR .. "duct_pressure_C")
-T.check(start_isa > packs_only + 2, string.format("START 4 signalled: the APU's start air (%.1f against %.1f psi)", start_isa, packs_only))
-T.equal(get(AIR .. "engine4/bleed_start_valve_pos"), 0, "START 4 with three packs: no start (FCOM p.895)")
+T.check(start_isa > 20 and start_isa < packs_only - 3,
+    string.format("START 4 signalled: the APU's start air with the starter's flow over it (%.1f psi; the packs alone %.1f)", start_isa, packs_only))
+T.equal(get(AIR .. "engine4/bleed_start_valve_pos"), 1, "START 4 with three packs: the start valve opens (no wait for air)")
 rt:set("sim/weather/aircraft/barometer_current_pas", 90000)
 frames(4)
 T.check(get(AIR .. "duct_pressure_C") < start_isa - 0.5, "the APU's start air: less at 900 hPa (X-Plane's barometer)")
@@ -98,20 +102,24 @@ rt:set("sim/weather/aircraft/temperature_ambient_deg_c", 15)
 rt:set("laminar/B747/toggle_switch/position", 19, 0)
 rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 3, 0)
 rt:set("laminar/B747/engines/start_valve_cmd", 3, 0)
-frames(4)
+frames(6)
 T.near(get(AIR .. "duct_pressure_C"), packs_only, 0.1, "START 4 released: the packs' air again")
+T.equal(get(AIR .. "engine4/bleed_start_valve_pos"), 0, "START 4 released: the start valve closed")
 
--- START 4 with three packs on: not enough air; packs 2 and 3 OFF: it starts
--- (FCOM p.123, p.895)
+-- START 4 with three packs on: (2026-12-18) the start valve opens on a weak
+-- duct (FCOM p.895); packs 2 and 3 OFF: the start's 30 psi (FCOM p.123,
+-- p.183). Before, the valve stayed closed with three packs on
 rt:set("laminar/B747/toggle_switch/position", 19, 1)
 rt:set("laminar/B747/fuel/fuel_control/toggle_sw_pos", 3, 1)
 rt:set("laminar/B747/engines/start_valve_cmd", 3, 1)  -- the engine start model commands it (2-3)
 frames(3)
-T.equal(get(AIR .. "engine4/bleed_start_valve_pos"), 0, "START 4, three packs: start valve stays closed")
+T.equal(get(AIR .. "engine4/bleed_start_valve_pos"), 1, "START 4, three packs: start valve open (no wait for air)")
+T.check(get(AIR .. "duct_pressure_C") < 26, string.format("START 4, three packs: a weak duct (%.1f psi)", get(AIR .. "duct_pressure_C")))
 rt:set(PACK, 1, 0)
 rt:set(PACK, 2, 0)
-frames(3)
+frames(6)
 T.equal(get(AIR .. "engine4/bleed_start_valve_pos"), 1, "START 4, one pack: start valve open (the engines read it)")
+T.check(get(AIR .. "duct_pressure_C") > 30, string.format("START 4, one pack: the start's 30 psi (%.1f psi)", get(AIR .. "duct_pressure_C")))
 -- the engine comes up and START drops out; 15 s later the PRV opens
 rt:set("laminar/B747/engines/display_N2", 3, 55)
 rt:set("laminar/B747/toggle_switch/position", 19, 0)
