@@ -58,6 +58,18 @@
     { "do": "cmd", "note": "transfer で VHF C をデータに戻す", "name": "laminar/B747/rtp_C/freq_txfr/sel_switch" },
     { "do": "sleep", "seconds": 0.5 },
     { "do": "check", "note": "VHF DATA OFF が消える", "dref": "laminar/B747/CAS/memo_status[37]", "op": "==", "value": 0 },
+    { "do": "remember", "note": "（COM-16、2026-12-19）副操縦士の ACP の HF R の音量", "as": "hfr_vol", "dref": "laminar/B747/ap_R/hf_R/audio_vol" },
+    { "do": "remember", "note": "副操縦士の ACP の SAT R の音量", "as": "satr_vol", "dref": "laminar/B747/ap_R/sat_R/audio_vol" },
+    { "do": "cmd", "note": "HF R の音量をまず 1 上げる（音量は下限の 30 から始まり、下限では下がらない：B747.15.xt.acp.lua の VOL_MIN）", "name": "laminar/B747/comm/ap_R/hf_R_audio/vol_up", "duration": 0.2 },
+    { "do": "cmd", "note": "SAT R の音量をまず 1 上げる", "name": "laminar/B747/comm/ap_R/sat_R_audio/vol_up", "duration": 0.2 },
+    { "do": "sleep", "seconds": 0.5 },
+    { "do": "check", "note": "HF R の音量が 1 上がる", "dref": "laminar/B747/ap_R/hf_R/audio_vol", "op": "==", "rel": "hfr_vol", "value": 1 },
+    { "do": "check", "note": "SAT R の音量が 1 上がる", "dref": "laminar/B747/ap_R/sat_R/audio_vol", "op": "==", "rel": "satr_vol", "value": 1 },
+    { "do": "cmd", "note": "HF R の音量を下げる（3D のノブの下げは 747-400_cockpit.obj の 23229 行。前は両方向とも vol_up）", "name": "laminar/B747/comm/ap_R/hf_R_audio/vol_dn", "duration": 0.2 },
+    { "do": "cmd", "note": "SAT R の音量を下げる（同じく 23235 行）", "name": "laminar/B747/comm/ap_R/sat_R_audio/vol_dn", "duration": 0.2 },
+    { "do": "sleep", "seconds": 0.5 },
+    { "do": "check", "note": "HF R の音量が 1 下がる（始めの値に戻る）", "dref": "laminar/B747/ap_R/hf_R/audio_vol", "op": "==", "rel": "hfr_vol", "value": 0, "cite": "FCOM p.685" },
+    { "do": "check", "note": "SAT R の音量が 1 下がる（始めの値に戻る）", "dref": "laminar/B747/ap_R/sat_R/audio_vol", "op": "==", "rel": "satr_vol", "value": 0 },
     { "do": "view", "name": "forward" }
   ]
 }

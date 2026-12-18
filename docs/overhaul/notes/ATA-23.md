@@ -370,3 +370,29 @@ GAP ID 接頭辞：`COM`。2026-10-23 調査。コード・acf・obj は変更�
 - 試験：`tests/com/acp_model_test.lua`（灯と FLT CALL の 60 秒・30 秒、2 度目の呼出、FLT の送信選択・R/T・INT で消える、旅客機、ホーン 3 秒）、`tests/com/acp_module_test.lua`（コマンドから灯・FLT CALL・チャイム、60 秒、INT で消える、APU battery bus が無いと残らない、ホーンは地上だけ、旅客機）。
 - X-Plane（統合の後に親が回した。2026-12-04、`s482_n19_status_call_panel` 55/0、P&W の貨物機・地上）：CARGO の呼出で `call_pnl/cargo/call_status` と 3 席の ACP の FLT CALL が点き、GND は点かない。35 秒の後も点いたまま（貨物機の 60 秒）で、60 秒で消える。CREW REST L の呼出の後、機長の ACP の PTT を INT（FLT のインターホン）にすると FLT CALL とパネルの灯が消える。GND スイッチでホーンの dataref が立ち、5 秒以内に消える。`s212_acp` 19/0。
   - 気づいたこと（直していない）：3D の呼出パネルは `call_pnl/<局>/call_status` を使っていないので、灯は X-Plane の中では見えない（3D は対象外）。ホーンの音も `.snd` に無い。チャイムの LO と合わせて、PROGRESS.md の「利用者に確かめたいこと」の 2026-12-04 の 1。
+
+## 15. COM-16 副操縦士の ACP の音量ノブ（2026-12-19）
+
+- 前：副操縦士の ACP の HF R と SAT R の、受信の音量ノブが下げられなかった。
+  - 3D の操作子（`747-400_cockpit.obj` の 23229・23235 行の `ATTR_manip_command_knob`）が、上げにも下げにも `vol_up` を指していた。
+- 資料：FCOM p.685：受信の音量ノブは、回して音量を変える。
+- 今：
+  - 下げのコマンドを `laminar/B747/comm/ap_R/hf_R_audio/vol_dn` と `sat_R_audio/vol_dn` にした。
+    - どちらも、通信のモジュールが前から作っているコマンド。ほかの 8 つのノブと同じ形になった。
+  - OBJ はこのリポジトリの外（skip-worktree の手元の 3D 一式）。形は変えず、コマンドの名前だけを変えた。
+    - 非公開の assets リポジトリにも同じ変更を入れた。
+    - 変更前のファイルは `D:\747-400-local-assets\backup_20261219_acp_knobs\`。
+    - 利用者の「OBJが読むdatarefの変更もやっていいよ」（2026-12-15）による。12-15 の予備の気圧ノブのコマンドの変更と同じ種類。
+  - INTERFACES.tsv に、3D が使うようになった 2 つのコマンドを足した。
+- 残すもの（COM-16 の残り。形（3D）を足す必要がある）：
+  - 左の RTP の offside 灯を、OBJ が使っていない。
+  - CALL パネルに押しボタンが無い。
+- 試験：
+  - `tests/static/interfaces_test.lua`：INTERFACES.tsv のコマンドが、どれも作られている。
+  - X-Plane：`s212_acp` に足した確認。HF R と SAT R を、`vol_up` で 1 上げ、`vol_dn` で 1 下げる（始めの値に戻る）。
+    - 音量は下限の 30（`B747.15.xt.acp.lua` の `VOL_MIN`）から始まり、下限では下がらない。そのため先に上げる。
+    - 3D のノブはキットからクリックできないので、コマンドと OBJ の行で確かめる。
+- X-Plane（カスタム acf、2026-12-19）：
+  - 1 回目（07:57）：`s212` 19/4。先に下げを送ったため、音量は下限の 30 のままだった（試験の誤り）。続く上げでは 31 になった。
+  - 試験を直した 2 回目（08:33）：`s212` 23/0。HF R と SAT R とも、上げで 30 → 31、下げで 31 → 30。
+  - Lua の誤りなし、`Output/B747_xtlua_errors.txt` なし。
