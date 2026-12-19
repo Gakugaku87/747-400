@@ -23,6 +23,17 @@
 --                                 For a 747 with no route in its FMC (its
 --                                 bridge loads nothing then); leaves the
 --                                 flight plan empty
+--   FlyWithLua/B747_route/time_prefetch  (v5, 2026-12-19; notes/ATA-34-61-
+--                                 FMC.md section 224) as time, the first
+--                                 loads of 8 airport pairs X-Plane has not
+--                                 read, 4 of them after their procedure
+--                                 files (Custom Data/CIFP/<ICAO>.dat, else
+--                                 Resources/default data/CIFP/) were read
+--                                 in the frame before, the read timed too:
+--                                 whether reading the files ahead (into the
+--                                 OS's file cache) makes the load quicker
+--                                 (section 220's next). Once a start of
+--                                 X-Plane: the airports are warm after it
 -- route.txt: one entry per line, "#" starts a comment:
 --   IDENT LAT LON ALT [ACTIVE]
 -- IDENT is looked up among the airports, VORs, NDBs and fixes nearest to
@@ -37,7 +48,7 @@
 -- navaid type, 1 airport, 2 NDB, 4 VOR, 512 fix, 2048 position), then the
 -- entry being flown to and the one displayed.
 
-local VERSION = "4"
+local VERSION = "5"
 
 if not string.find(AIRCRAFT_PATH or "", "747-400", 1, true) then
     logMsg("B747 route: not the 747-400, inactive")
@@ -207,6 +218,46 @@ local TIME_STEPS = {
     {"load", "E again, warm", PLAN_E},
     {"clear", "E, left empty"},
 }
+-- (v5) the airport pairs, cold: small airports none of the scenarios fly
+-- (2026-12-19: the big ones' files were in the OS's cache already, read in
+-- 0.000 s; a cold file took 0.013 to 0.33 s on this PC's HDD), every other
+-- one with its procedure files read the frame before; ADEP and ADES only,
+-- as the warm-up's (2 rows, altitude 0), the reference points Custom
+-- Data/earth_aptmeta.dat's. Never read these files outside this test
+local function cifp_path(icao)
+    for _, d in ipairs({"Custom Data/CIFP/", "Resources/default data/CIFP/"}) do
+        local p = SYSTEM_DIRECTORY .. d .. icao .. ".dat"
+        local f = io.open(p, "rb")
+        if f then
+            f:close()
+            return p
+        end
+    end
+    return nil
+end
+local PAIRS = {
+    {{"ENTC", 69.681389, 18.917778}, {"BIEG", 65.283333, -14.401389}, true},
+    {{"CYQX", 48.936944, -54.568056}, {"LPLA", 38.761944, -27.090833}, false},
+    {{"FAGG", -34.006703, 22.374281}, {"FALE", -29.611772, 31.119314}, true},
+    {{"NZQN", -45.021236, 168.739247}, {"NZCH", -43.489444, 172.534444}, false},
+    {{"YBAS", -23.806667, 133.902222}, {"YBCS", -16.885833, 145.755278}, true},
+    {{"SCIE", -36.771389, -73.062500}, {"SCTE", -41.438889, -73.093889}, false},
+    {{"UHPP", 53.169444, 158.450556}, {"UHMA", 64.735000, 177.741667}, true},
+    {{"VOTV", 8.479444, 76.920000}, {"VOCB", 11.026911, 77.041803}, false},
+}
+local PREFETCH_STEPS = {{"clear", "what is there"}}
+for _, p in ipairs(PAIRS) do
+    local a, b, read = p[1], p[2], p[3]
+    local name = a[1] .. "-" .. b[1]
+    if read then
+        PREFETCH_STEPS[#PREFETCH_STEPS + 1] = {"read", name .. " procedure files", nil, {a[1], b[1]}}
+    end
+    PREFETCH_STEPS[#PREFETCH_STEPS + 1] = {"load", name .. ", 2 rows, cold" .. (read and ", files read" or ""),
+        fms_plan({"ADEP " .. a[1], "ADES " .. b[1]},
+            {fms_row(1, a[1], "ADEP", 0, a[2], a[3]), fms_row(1, b[1], "ADES", 0, b[2], b[3])})}
+    PREFETCH_STEPS[#PREFETCH_STEPS + 1] = {"clear", name}
+end
+local time_steps = TIME_STEPS
 local time_step, time_out = nil, nil
 local function fms_count_ids()
     local n = XPLM.XPLMCountFMSEntries()
@@ -220,11 +271,38 @@ local function fms_count_ids()
     if n > 6 then s[#s + 1] = "..." end
     return n, table.concat(s, " ")
 end
-function B747RT_time()
+local function time_start(steps, what)
     if time_step then return end
-    time_out = {"B747 route v" .. VERSION .. " timed X-Plane FMS calls " .. os.date("%Y-%m-%d %H:%M:%S")
+    time_steps = steps
+    time_out = {"B747 route v" .. VERSION .. " timed X-Plane FMS calls" .. what .. " " .. os.date("%Y-%m-%d %H:%M:%S")
         .. " (one a frame; s, entries before, at once after, the next frame)"}
     time_step = 1
+end
+function B747RT_time()
+    time_start(TIME_STEPS, "")
+end
+-- (v5) section 224
+function B747RT_time_prefetch()
+    time_start(PREFETCH_STEPS, ", procedure files read ahead")
+end
+-- (v5) a "read" step: the files read whole, as a background thread would
+local function read_files(ids)
+    local bytes, found = 0, {}
+    for _, id in ipairs(ids) do
+        local p = cifp_path(id)
+        if p then
+            local f = io.open(p, "rb")
+            if f then
+                local s = f:read("*a")
+                f:close()
+                bytes = bytes + #(s or "")
+                found[#found + 1] = p:sub(#SYSTEM_DIRECTORY + 1)
+            end
+        else
+            found[#found + 1] = id .. " none"
+        end
+    end
+    return bytes, table.concat(found, ", ")
 end
 function B747RT_time_frame()
     if not time_step then return end
@@ -232,7 +310,7 @@ function B747RT_time_frame()
         local n, ids = fms_count_ids()
         time_out[#time_out] = time_out[#time_out] .. string.format("; next frame %d: %s", n, ids)
     end
-    local st = TIME_STEPS[time_step]
+    local st = time_steps[time_step]
     if not st then
         local f = io.open(OUT_DIR .. "route_time.txt", "a")
         if f then
@@ -245,15 +323,19 @@ function B747RT_time_frame()
     end
     local before = XPLM.XPLMCountFMSEntries()
     local t0 = os.clock()
+    local read
     if st[1] == "clear" then
         for i = before - 1, 0, -1 do XPLM.XPLMClearFMSEntry(i) end
+    elseif st[1] == "read" then
+        local bytes, found = read_files(st[4])
+        read = string.format("%d bytes: %s", bytes, found)
     else
         XPLM.XPLMLoadFMSFlightPlan(0, st[3], #st[3])
     end
     local dt = os.clock() - t0
     local n, ids = fms_count_ids()
     time_out[#time_out + 1] = string.format("%2d %-5s %-52s %6.3f s  %d before, %d after: %s", time_step, st[1], st[2],
-        dt, before, n, ids)
+        dt, before, n, read or ids)
     time_step = time_step + 1
 end
 do_every_frame("B747RT_time_frame()")
@@ -263,4 +345,7 @@ create_command("FlyWithLua/B747_route/clear", "B747 test route: empty the FMS", 
 create_command("FlyWithLua/B747_route/dump", "B747 test route: write the FMS entries", "B747RT_dump()", "", "")
 create_command("FlyWithLua/B747_route/time", "B747 test route: time X-Plane's FMS calls (notes section 219)",
     "B747RT_time()", "", "")
+create_command("FlyWithLua/B747_route/time_prefetch",
+    "B747 test route: time X-Plane's first loads with the procedure files read ahead (notes section 224)",
+    "B747RT_time_prefetch()", "", "")
 logMsg("B747 route v" .. VERSION .. ": ready")
