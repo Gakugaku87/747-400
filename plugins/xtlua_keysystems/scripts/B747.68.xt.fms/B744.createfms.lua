@@ -447,6 +447,9 @@ local function doKey(fmsModule,key,phase,duration)
   if fmsO.targetCustomFMC then switchNow(fmsO) else run_after_time(switchCustomMode, 0.5) end
 end
 function keyDown(fmsModule,key,phase,duration)
+  -- (WARN-20) a CDU key: a switch action for the FMC's crew alertness
+  -- monitor (FCOM p.1559; B747.68.xt.fms.lua)
+  B747_fms_crew_action()
   local q=keyQueue[fmsModule]
   if keyWait[fmsModule] or (q and q[1]) then
     q=q or {}

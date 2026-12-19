@@ -196,7 +196,8 @@ B747_CAScautionMsg   = {
     {DRindex = 79, name = "OVHT ENG 1 NAC", status = 0},     -- FCOM p.922 (3-4)
     {DRindex = 80, name = "OVHT ENG 2 NAC", status = 0},
     {DRindex = 81, name = "OVHT ENG 3 NAC", status = 0},
-    {DRindex = 82, name = "OVHT ENG 4 NAC", status = 0}
+    {DRindex = 82, name = "OVHT ENG 4 NAC", status = 0},
+    {DRindex = 83, name = ">SMOKE CREW REST", status = 0}     -- FCOM p.922, the 570's: the GE airplane's (2026-12-19, FIRE-16)
 }
 
 B747_CASadvisoryMsg   = {
@@ -795,6 +796,13 @@ local B747_CASstatusMsg = {
 B747DR_warning_elec_stby_main     = find_dataref("laminar/B747/electrical/bus/stby_main")
 B747DR_warning_elec_xfr_capt      = find_dataref("laminar/B747/electrical/bus/xfr_capt")
 B747DR_warning_elec_xfr_fo        = find_dataref("laminar/B747/electrical/bus/xfr_fo")
+-- (2026-12-19, WARN-22) the MAWEA's two power supplies, on the AC standby
+-- (main standby) bus and the F/O instrument transfer bus, either keeping all
+-- its functions; the aural warning speakers' amplifiers on 28 V DC, the
+-- captain's on the main battery bus, the F/O's on DC bus 1 (ATA31 p.100,
+-- p.101, p.146; ATA27 p.704)
+B747DR_warning_elec_bat_main      = find_dataref("laminar/B747/electrical/bus/bat_main")
+B747DR_warning_elec_dc            = find_dataref("laminar/B747/electrical/bus/dc")
 
 simDR_startup_running               = find_dataref("sim/operation/prefs/startup_running")
 simDR_ind_airspeed_kts_pilot        = find_dataref("laminar/B747/gauges/indicators/airspeed_kts_pilot")
@@ -1098,7 +1106,12 @@ function after_physics()
 
       lastUpdate=simDRTime
     elseif powered == true then
-      B747_alerts()
+      -- (WARN-22) the master WARNING lights and the aurals are the MAWEA's
+      -- (master monitor cards, aural synthesizer cards), heard through a
+      -- powered speaker; the messages and master CAUTION stay the EIUs'
+      local mawea = B747DR_warning_elec_stby_main == 1 or B747DR_warning_elec_xfr_fo == 1
+      local speakers = B747DR_warning_elec_bat_main == 1 or B747DR_warning_elec_dc[0] == 1
+      B747_alerts(mawea, speakers)
 
       B747_warnings_EICAS_msg()
 

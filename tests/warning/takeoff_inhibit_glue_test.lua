@@ -28,7 +28,7 @@ local function setup()
     rt:load("plugins/xtlua/scripts/B747.87.xt.warning/B747.87.xt.warning.lua")
     rt:load("plugins/xtlua/scripts/B747.34.xt.nav/B747.34.xt.nav.lua")
     rt:set("sim/operation/prefs/startup_running", 1)
-    for _, b in ipairs({"stby_main", "xfr_capt", "xfr_fo"}) do rt:set("laminar/B747/electrical/bus/" .. b, 1) end
+    for _, b in ipairs({"stby_main", "xfr_capt", "xfr_fo", "bat_main"}) do rt:set("laminar/B747/electrical/bus/" .. b, 1) end
     for _, s in ipairs({"pilot", "copilot", "stby"}) do
         rt:set("sim/cockpit2/gauges/actuators/barometer_setting_in_hg_" .. s, 29.92)
     end

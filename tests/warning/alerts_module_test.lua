@@ -38,6 +38,7 @@ end
 -- EFIS control panel (without it >EFIS CONTROL R shows: 5-2 step 2)
 rt:set("laminar/B747/electrical/bus/stby_main", 1)
 rt:set("laminar/B747/electrical/bus/xfr_fo", 1)
+rt:set("laminar/B747/electrical/bus/bat_main", 1)   -- the captain's aural warning speaker (WARN-22)
 frames(5)
 rt:set(CAUTION, 40, 1)              -- HYD PRESS SYS 1
 rt:set(ADVISORY, 100, 1)            -- ELEC GEN OFF 1
@@ -156,6 +157,45 @@ T.equal(get("laminar/B747/CAS/caut_adv_display"), 1, "power back: the CANC pushe
 T.equal(line("warning", 0), "CABIN ALTITUDE", "power back: the messages are back")
 T.equal(get("laminar/B747/warning/master_warning"), 1, "power back: master WARNING for the warning still there")
 
+-- (2026-12-19, WARN-22) the MAWEA on the main standby bus or the F/O
+-- transfer bus: the master WARNING lights and the aurals; the speakers on
+-- 28 V DC, the captain's on the main battery bus, the F/O's on DC bus 1
+-- (ATA31 p.100-101, p.146). The messages and master CAUTION stay the EIUs'
+local SIREN, MW = "laminar/B747/warning/warning_siren", "laminar/B747/warning/master_warning"
+T.equal(get(SIREN), 1, "WARN-22: the siren through the captain's speaker (main battery bus)")
+rt:set("laminar/B747/electrical/bus/bat_main", 0)
+frames(0.3)
+T.equal(get(SIREN), 0, "WARN-22: neither speaker powered: no siren")
+T.equal(get(MW), 1, "WARN-22: neither speaker: master WARNING still on (the MAWEA)")
+T.equal(line("warning", 0), "CABIN ALTITUDE", "WARN-22: neither speaker: the message stays")
+rt:set("laminar/B747/electrical/bus/dc", 0, 1)     -- DC bus 1
+frames(0.3)
+T.equal(get(SIREN), 1, "WARN-22: the F/O's speaker (DC bus 1): the siren")
+-- the MAWEA unpowered (neither the main standby nor the F/O transfer bus),
+-- the centre EIU still on the CAPT transfer bus; a new caution meanwhile
+rt:set("laminar/B747/electrical/bus/xfr_capt", 1)
+rt:set("laminar/B747/electrical/bus/stby_main", 0)
+rt:set("laminar/B747/electrical/bus/xfr_fo", 0)
+rt:set(CAUTION, 43, 1)              -- HYD PRESS SYS 4
+frames(0.3)
+T.equal(line("warning", 0), "CABIN ALTITUDE", "WARN-22: the MAWEA off, the centre EIU on: the message stays")
+T.check(slot_of("caution", "HYD PRESS SYS 4") ~= nil, "WARN-22: the MAWEA off: the new caution shows")
+T.equal(get(MW), 0, "WARN-22: the MAWEA off: no master WARNING")
+T.equal(get(SIREN), 0, "WARN-22: the MAWEA off: no siren")
+T.equal(get("laminar/B747/warning/master_caution"), 1, "WARN-22: the MAWEA off: master CAUTION (the EIUs')")
+T.equal(get("laminar/B747/warning/master_caution_audio"), 0, "WARN-22: the MAWEA off: no beeper for the new caution")
+-- the MAWEA's power back (the F/O transfer bus alone): the warning, never
+-- reset, lights master WARNING and sounds the siren again
+rt:set("laminar/B747/electrical/bus/xfr_fo", 1)
+frames(1.3)
+T.equal(get(MW), 1, "WARN-22: the MAWEA back (F/O transfer bus): master WARNING again")
+T.equal(get(SIREN), 1, "WARN-22: the MAWEA back: the siren again")
+rt:set("laminar/B747/electrical/bus/stby_main", 1)
+rt:set("laminar/B747/electrical/bus/xfr_capt", 0)
+rt:set("laminar/B747/electrical/bus/bat_main", 1)
+rt:set("laminar/B747/electrical/bus/dc", 0, 0)
+frames(0.3)
+
 -- an engine start (START 2 pulled) holds new cautions back until the engine
 -- reaches idle (FCOM p.1587)
 for i = 0, 63 do rt:set(CAUTION, i, 0) end
@@ -198,6 +238,53 @@ rt:set("laminar/B747/flt_ctrls/config_gear_lever", 0)
 frames(0.5)
 T.equal(get("laminar/B747/warning/warning_siren"), 1, "the flaps a cause too (0): the siren back, not resettable")
 rt:set(WARNING, 3, 0)
+frames(0.5)
+
+-- (2026-12-19) OVERSPEED's siren by the engine type: the P&W airplane (the
+-- 109 before the SB) not silenced by the master reset (FCOM p.1551), the GE
+-- airplane (the 570) silenced (p.1552)
+rt:command("laminar/B747/button_switch/warn_caut_capt", 0.1)
+frames(1)
+rt:set("laminar/B747/engines/type", 0)
+rt:set(WARNING, 22, 1)              -- >OVERSPEED
+frames(0.5)
+T.equal(get("laminar/B747/warning/warning_siren"), 1, "P&W, OVERSPEED: the siren")
+rt:command("laminar/B747/button_switch/warn_caut_capt", 0.1)
+frames(1)
+T.equal(get("laminar/B747/warning/warning_siren"), 1, "P&W: the master reset does not silence it")
+rt:set(WARNING, 22, 0)
+frames(0.5)
+rt:set("laminar/B747/engines/type", 1)
+rt:set(WARNING, 22, 1)
+frames(0.5)
+T.equal(get("laminar/B747/warning/warning_siren"), 1, "GE, OVERSPEED: the siren")
+rt:command("laminar/B747/button_switch/warn_caut_capt", 0.1)
+frames(1)
+T.equal(get("laminar/B747/warning/warning_siren"), 0, "GE: the master reset silences it")
+rt:set(WARNING, 22, 0)
+rt:set("laminar/B747/engines/type", 0)
+frames(0.5)
+
+-- (2026-12-19, WARN-03) the FIRE/OVHT TEST's bell through the glue: >TEST
+-- IN PROG (the fire module's warning 24) with the fire lights lit (the
+-- detection powered: annunciators/engine_fires), stopped by the master
+-- reset (FCOM p.919, ATA31 p.173)
+local BELL = "laminar/B747/warning/warning_bell"
+local FIRE_LIGHTS = "laminar/B747/annunciators/engine_fires"
+rt:set(WARNING, 24, 1)              -- >TEST IN PROG
+for i = 0, 4 do rt:set(FIRE_LIGHTS, i, 1) end
+frames(0.5)
+T.equal(get(BELL), 1, "fire test: the bell")
+T.equal(get("laminar/B747/warning/master_warning"), 1, "fire test: master WARNING")
+rt:command("laminar/B747/button_switch/warn_caut_capt", 0.1)
+frames(1)
+T.equal(get(BELL), 0, "fire test: the master reset stops the bell")
+rt:set(WARNING, 24, 0)
+rt:set(WARNING, 20, 1)              -- >FIRE TEST PASS
+frames(0.5)
+T.equal(get(BELL), 0, "fire test: PASS, the bell stays off")
+rt:set(WARNING, 20, 0)
+for i = 0, 4 do rt:set(FIRE_LIGHTS, i, 0) end
 frames(0.5)
 
 T.done()

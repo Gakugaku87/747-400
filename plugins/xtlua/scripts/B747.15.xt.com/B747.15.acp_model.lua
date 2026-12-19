@@ -112,12 +112,13 @@ end
 
 -- (COM-06) a seat's PTT held from now (kind "rt" or "int"; held again, it
 -- keeps its start) and released. (WARN-08) x and xt: the transmitter it
--- keys and since when (M.radio_transmit)
+-- keys and since when (M.radio_transmit). (WARN-20) true for a new key
 M.STUCK_MIC_S = 35
 function M.key(s, seat, kind, now)
     local k = s.key[seat]
-    if k and k.kind == kind then return end
+    if k and k.kind == kind then return false end
     s.key[seat] = {kind = kind, t = now, x = s.seat[seat].xmt, xt = now}
+    return true
 end
 function M.unkey(s, seat)
     s.key[seat] = nil
@@ -166,11 +167,13 @@ end
 -- (WARN-08) the Captain's control wheel MIC switch (FCOM p.689, p.691: the
 -- user's own X-Plane PTT, COM-06) keyed from now, still held at now, and
 -- released; held without a release past WHEEL_HOLD_S, it is let go (a
--- command without its release)
+-- command without its release). (WARN-20) wheel_key true for a new key
 M.WHEEL_HOLD_S = 0.5
 function M.wheel_key(s, now)
-    if not s.wheel then s.wheel = {t = now, x = s.seat.L.xmt, xt = now} end
+    local new = s.wheel == nil
+    if new then s.wheel = {t = now, x = s.seat.L.xmt, xt = now} end
     s.wheel.seen = now
+    return new
 end
 function M.wheel_hold(s, now)
     if s.wheel then s.wheel.seen = now end
@@ -193,6 +196,14 @@ local RADIO = {vhf_L = true, vhf_C = true, vhf_R = true, hf_L = true, hf_R = tru
 local function keyed_long(k, x, now)
     if k.x ~= x then k.x, k.xt = x, now end
     return RADIO[x] ~= nil and now - k.xt >= M.RADIO_TX_S
+end
+-- (WARN-20, 2026-12-19; notes/ATA-31-warning.md §25) a key of kind
+-- ("rt", "int") at a seat keys a VHF or HF transceiver: its key event goes
+-- to the FMCs' crew alertness monitor (ATA34_2 p.481; FCOM p.1559: the
+-- VHF/HF push-to-talk switches); R/T with VHF L, C, R or HF L, R its
+-- transmitter
+function M.radio_keyed(s, seat, kind)
+    return kind == "rt" and RADIO[s.seat[seat].xmt] ~= nil
 end
 function M.radio_transmit(s, now, powered)
     local on = false

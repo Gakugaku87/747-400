@@ -37,6 +37,9 @@ simDR_alert_engine_N2           = find_dataref("sim/flightmodel/engine/ENGN_N2_"
 simDR_alert_pitch               = find_dataref("sim/flightmodel/position/theta")
 simDR_alert_radio_alt           = find_dataref("sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot")
 B747DR_alert_gpws_warning       = find_dataref("laminar/B747/gpws/warning")
+-- (2026-12-19, WARN-03) the engine and APU fire lights: the fire detection's
+-- alarms, the FIRE/OVHT TEST's too (B747.35.xt.fire.lua)
+B747DR_alert_fire_lights        = find_dataref("laminar/B747/annunciators/engine_fires")
 -- the engine type (the simconfig's: 1 GE): the 570's >AUTOPILOT DISC siren
 B747DR_alert_engine_type        = find_dataref("laminar/B747/engines/type")
 -- (2026-11-20, N19-WARN-02) CONFIG GEAR by a closed thrust lever only (the
@@ -193,9 +196,15 @@ local function read_inputs(inp, t)
     inp.pitch = simDR_alert_pitch
     inp.radio_alt = simDR_alert_radio_alt
     inp.gpws_warning = B747DR_alert_gpws_warning == 1
+    local fire_lit = false
+    for i = 0, 4 do
+        if B747DR_alert_fire_lights[i] > 0.5 then fire_lit = true end
+    end
+    inp.fire_lights = fire_lit
     local afds = B747DR_alert_afds_status
     inp.land_2_3 = afds == 3 or afds == 4          -- LAND 2, LAND 3 (autopilot init script)
     inp.ap_siren = B747DR_alert_engine_type == 1   -- the 570 (GE); PW and RR the wailer (RR: estimate)
+    inp.overspeed_reset = inp.ap_siren             -- the 570's OVERSPEED siren silenced by the master reset (FCOM p.1552)
     -- (2026-11-24, review WARN-3) 1 + the further levers closed (a new alert)
     inp.config_gear_lever = B747DR_alert_cfg_gear_lever >= 1
     inp.config_gear_lever_n = math.floor(B747DR_alert_cfg_gear_lever + 0.5)
@@ -280,20 +289,28 @@ local function write_lines(pages)
     end
 end
 
-local function write_outputs(out, t)
+-- (2026-12-19, WARN-22) mawea: the MAWEA has power (its master monitor
+-- cards light master WARNING, its aural synthesizer cards make the aurals:
+-- ATA31 p.132, p.163); speakers: an aural warning speaker has its 28 V DC
+-- (ATA31 p.146). Both from B747.87.xt.warning.lua
+local function write_outputs(out, t, mawea, speakers)
     write_lines(out.pages)
     B747DR_CAS_msg_page = out.page
     B747DR_CAS_num_msg_pages = out.num_pages
     B747DR_CAS_caut_adv_display = 1 - flag(out.cancelled)
-    B747DR_master_warning = flag(out.master_warning)
+    B747DR_master_warning = flag(out.master_warning and mawea)
     B747DR_master_caution = flag(out.master_caution)
     -- 1 s pulse for each caution that lights master CAUTION and each
     -- advisory with the beeper: the .snd beeper plays it
     if out.caution_beep then caution_audio_until = t + 1 end
-    B747DR_master_caution_audio = flag(t < caution_audio_until)
-    B747DR_warning_bell = flag(out.aural.bell)
-    B747DR_warning_siren = flag(out.aural.siren)
-    B747DR_warning_wailer = flag(out.aural.wailer)
+    -- the aurals from the MAWEA through a powered speaker (one aural
+    -- synthesizer card failing, the other drives both speakers: ATA31
+    -- p.168; one sound here for both speakers)
+    local heard = mawea and speakers
+    B747DR_master_caution_audio = flag(heard and t < caution_audio_until)
+    B747DR_warning_bell = flag(heard and out.aural.bell)
+    B747DR_warning_siren = flag(heard and out.aural.siren)
+    B747DR_warning_wailer = flag(heard and out.aural.wailer)
     write_status(out.status_pages, out.status_num_pages)
     write_nvm(false)
     B747DR_CAS_status_cue = flag(out.status_cue)
@@ -314,8 +331,9 @@ function B747_status_nvm_reset()
     for i = #erase_pending, 1, -1 do erase_pending[i] = nil end
 end
 
--- every frame while the EIUs have power
-function B747_alerts()
+-- every frame while the EIUs have power; mawea and speakers: the MAWEA's
+-- and the aural warning speakers' power (WARN-22)
+function B747_alerts(mawea, speakers)
     count_pushes("cancel", B747DR_CAS_canc_count)
     count_pushes("recall", B747DR_CAS_rcl_count)
     count_pushes("master_reset", B747DR_master_reset_count)
@@ -328,7 +346,7 @@ function B747_alerts()
     alert_time = alert_time + dt
     read_inputs(alert_inputs, alert_time)
     local out = A.update(alert_state, alert_inputs, dt)
-    write_outputs(out, alert_time)
+    write_outputs(out, alert_time, mawea, speakers)
 end
 
 -- every frame while the EIUs are not running (no power, or starting): the

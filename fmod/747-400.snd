@@ -5840,20 +5840,6 @@ BEGIN_SOUND_ATTACHMENT
 END_SOUND_ATTACHMENT
 
 BEGIN_SOUND_ATTACHMENT
-    EVENT_NAME /Boeing/747/-400/Warnings/fire bell
-    VEH_XYZ 0 4.8 -26.5
-        EVENT_START_COND laminar/B747/fire/fire_ovht/button_pos == 1
-    EVENT_END_COND laminar/B747/fire/fire_ovht/button_pos == 0
-END_SOUND_ATTACHMENT
-
-BEGIN_SOUND_ATTACHMENT
-    EVENT_NAME /Boeing/747/-400/Warnings/fire bell_old
-    VEH_XYZ 0 4.8 -26.5
-        EVENT_START_COND laminar/B747/fire/fire_ovht/button_pos == 1
-    EVENT_END_COND laminar/B747/fire/fire_ovht/button_pos == 0
-END_SOUND_ATTACHMENT
-
-BEGIN_SOUND_ATTACHMENT
     EVENT_NAME /Boeing/747/-400/Warnings/stall
     VEH_XYZ 0 4.85 -26.2
         EVENT_START_COND laminar/B747/warning/stick_shaker > 0.5
@@ -5874,6 +5860,27 @@ BEGIN_SOUND_ATTACHMENT
     EVENT_START_COND laminar/B747/flt_mgmt/iru/mode_sel_dial_pos[2] > 0
     EVENT_START_COND sim/cockpit2/electrical/bus_volts[0] < 24
     EVENT_AUTO_END_FROM_START_COND
+END_SOUND_ATTACHMENT
+
+# (2026-12-19) the APU fire warning horn on the APU ground control panel in the
+# right body gear wheel well: an APU fire on the ground, and the FIRE/OVHT TEST
+# on the ground (FCOM p.913, p.919-920); silenced by putting out the fire or
+# pulling the APU fire control switch there. The fire module's horn
+# (laminar/B747/fire/apu_horn). The bank has one horn: the ground horn's sound
+BEGIN_SOUND_ATTACHMENT
+    EVENT_NAME /Boeing/747/-400/Warnings/ground_horn
+    VEH_XYZ 1.9 -0.6 3.4
+    EVENT_START_COND laminar/B747/fire/apu_horn > 0.5
+    EVENT_END_COND laminar/B747/fire/apu_horn < 0.5
+END_SOUND_ATTACHMENT
+
+# (2026-12-19) the flight deck's GND call switch sounds a 3 s horn in the nose
+# wheel well (FCOM p.698, p.720; the call panel: laminar/B747/call_pnl/grnd/horn)
+BEGIN_SOUND_ATTACHMENT
+    EVENT_NAME /Boeing/747/-400/Warnings/ground_horn
+    VEH_XYZ 0 1.5 -24.3
+    EVENT_START_COND laminar/B747/call_pnl/grnd/horn > 0.5
+    EVENT_END_COND laminar/B747/call_pnl/grnd/horn < 0.5
 END_SOUND_ATTACHMENT
 
 BEGIN_SOUND_ATTACHMENT

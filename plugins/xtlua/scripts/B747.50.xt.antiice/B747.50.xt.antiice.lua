@@ -48,6 +48,9 @@ simDR_tat                           = find_dataref("sim/weather/aircraft/tempera
 simDR_ice_detected                  = find_dataref("sim/cockpit2/annunciators/ice")
 -- X-Plane's heat and detection, set from the model
 simDR_inlet_heat                    = find_dataref("sim/cockpit2/ice/ice_inlet_heat_on_per_engine")
+-- (2026-12-19, ICE-05) the reversers and the engine type: the GE airplane's NAI valves close in reverse
+simDR_ice_rev_deploy                = find_dataref("sim/flightmodel2/engines/thrust_reverser_deploy_ratio")
+B747DR_ice_engine_type              = find_dataref("laminar/B747/engines/type")
 simDR_wing_heat_L                   = find_dataref("sim/cockpit2/ice/ice_surfce_heat_left_on")
 simDR_wing_heat_R                   = find_dataref("sim/cockpit2/ice/ice_surfce_heat_right_on")
 simDR_window_heat                   = find_dataref("sim/cockpit2/ice/ice_window_heat_on_window")
@@ -202,7 +205,12 @@ local function inlet_failed(n)
 end
 
 local function read_inputs(inp)
+    -- (2026-12-19, ICE-05) the GE airplane (CF6, KLM's ATA30_32_35_36 p.202): a
+    -- reverser out of stow cuts its NAI valve. The P&W and RR airplanes: no
+    -- source, as before
+    local ge = B747DR_ice_engine_type == 1
     for n = 1, 4 do
+        inp.reverse[n] = ge and simDR_ice_rev_deploy[n - 1] > 0.01
         inp.nai_on[n] = B747DR_button_switch_position[NAI_SWITCH + n - 1] > 0.95
         inp.nai_psi[n] = bleed_psi(n)
         inp.engine_running[n] = simDR_engine_running[n - 1] == 1

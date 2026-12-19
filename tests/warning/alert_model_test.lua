@@ -565,6 +565,56 @@ do
     T.check(not out.aural.siren and not out.aural.wailer, "570: it stops with the message (no 1 s minimum)")
 end
 
+-- (2026-12-19) OVERSPEED's siren: the 109 before the SB not silenced by
+-- the master reset (FCOM p.1551), the 405 and 570 silenced (p.1552), and
+-- again when the message comes back
+do
+    local s, inp = flying()
+    alerts(inp, {{">OVERSPEED", "warning"}})
+    local out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "109, OVERSPEED: siren and master WARNING")
+    out = push(s, inp, "master_reset")
+    T.check(out.aural.siren and not out.master_warning, "109: the master reset puts the light out, not the siren")
+
+    s, inp = flying()
+    inp.overspeed_reset = true
+    alerts(inp, {{">OVERSPEED", "warning"}})
+    out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "570, OVERSPEED: siren and master WARNING")
+    out = push(s, inp, "master_reset")
+    T.check(not out.aural.siren and not out.master_warning, "570: the master reset silences the siren, the light out")
+    out = run(s, inp, 1)
+    T.check(not out.aural.siren, "570: silent while the overspeed goes on")
+    alerts(inp, {})
+    run(s, inp, 0.3)
+    alerts(inp, {{">OVERSPEED", "warning"}})
+    out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "570: a new overspeed sounds again")
+end
+
+-- (WARN-20, 2026-12-19) PILOT RESPONSE: the warning's siren silenced by
+-- the master reset (FCOM p.1552), the message staying; the caution's
+-- beeper and master CAUTION (p.1606)
+do
+    local s, inp = flying()
+    alerts(inp, {{">PILOT RESPONSE", "advisory"}})
+    local out = run(s, inp, 0.3)
+    T.check(not out.master_caution and not out.caution_beep, "PILOT RESPONSE advisory: no master CAUTION, no beeper")
+    alerts(inp, {{">PILOT RESPONSE", "caution"}})
+    out = A.update(s, inp, DT)
+    T.check(out.master_caution and out.caution_beep, "PILOT RESPONSE caution: master CAUTION and the beeper")
+    out = run(s, inp, 0.3)
+    T.equal(out.pages[1][1].level, "caution", "PILOT RESPONSE caution: shown as a caution")
+    alerts(inp, {{">PILOT RESPONSE", "warning"}})
+    out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "PILOT RESPONSE warning: siren and master WARNING")
+    T.equal(out.pages[1][1].level, "warning", "PILOT RESPONSE warning: shown as a warning")
+    out = push(s, inp, "master_reset")
+    T.check(not out.aural.siren and not out.master_warning, "PILOT RESPONSE: the master reset silences the siren")
+    out = run(s, inp, 1)
+    T.check(not out.aural.siren, "PILOT RESPONSE: silent while the message stays")
+end
+
 -- a fire past V1 rings when the takeoff inhibit ends (FCOM p.1594)
 do
     local s, inp = A.new(), A.inputs()
@@ -710,6 +760,48 @@ do
     inp.gpws_warning = false
     out = run(s, inp, 0.2)
     T.check(not out.master_warning, "the warning gone: out")
+end
+
+-- (2026-12-19, WARN-03) the FIRE/OVHT TEST: the bell and master WARNING
+-- while the test runs with the detection powered (a fire light lit); one
+-- master reset silences the bell for the whole test, TEST IN PROG becoming
+-- FIRE TEST PASS included; a new test rings it again; no bell without a
+-- fire light (the detection unpowered: FIRE TEST FAIL alone). FCOM p.919,
+-- ATA31 p.173
+do
+    local s, inp = flying()
+    alerts(inp, {{">TEST IN PROG", "warning"}})
+    inp.fire_lights = true
+    local out = run(s, inp, 0.5)
+    T.check(out.aural.bell and out.master_warning, "fire test: the bell and master WARNING")
+    out = push(s, inp, "master_reset")
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell and not out.master_warning, "fire test: the master reset stops the bell and the light")
+    alerts(inp, {{">FIRE TEST PASS", "warning"}})
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell, "fire test: PASS replacing TEST IN PROG, the bell stays off (the same test)")
+    T.check(out.master_warning, "fire test: PASS, a new warning message, lights master WARNING (FCOM p.1532)")
+    alerts(inp, {})
+    inp.fire_lights = false
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell and not out.master_warning, "fire test released: all off")
+    alerts(inp, {{">TEST IN PROG", "warning"}})
+    inp.fire_lights = true
+    out = run(s, inp, 0.5)
+    T.check(out.aural.bell, "a new fire test: the bell again")
+    alerts(inp, {{">FIRE TEST PASS", "warning"}})
+    out = run(s, inp, 0.5)
+    T.check(out.aural.bell, "not reset: the bell through PASS while the switch is held")
+    alerts(inp, {})
+    inp.fire_lights = false
+    run(s, inp, 0.5)
+    alerts(inp, {{">FIRE TEST FAIL", "warning"}})
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell and out.master_warning, "no fire light (the detection unpowered): no bell, FAIL lights master WARNING")
+    alerts(inp, {})
+    inp.fire_lights = true
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell, "a fire light without a test message: no bell from the test (a fire rings by its message)")
 end
 
 T.done()

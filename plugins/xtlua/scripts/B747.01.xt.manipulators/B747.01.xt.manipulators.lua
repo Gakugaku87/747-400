@@ -37,8 +37,29 @@ NUM_BTN_SW          = 89
 NUM_TOGGLE_SW       = 38
 
 
-function deferred_command(name,desc,realFunc)
-	return replace_command(name,realFunc)
+-- (WARN-20, 2026-12-19; notes/ATA-31-warning.md §25) the MCP's F/D and
+-- A/T ARM switches (FCOM p.1559: switch actions on the MCP; their handlers
+-- here) for the FMC's crew alertness monitor: each push changes
+-- laminar/B747/fms/crew_action (the FMS's, xtlua_keysystems) to 3,000,000
+-- and this module's count (B747.68.xt.fms.lua's update_alertness)
+do
+	local n = 0
+	local MCP = {["laminar/B747/toggle_switch/flight_dir_L"] = true,
+		["laminar/B747/toggle_switch/flight_dir_R"] = true, ["laminar/B747/toggle_switch/autothrottle"] = true}
+	B747DR_manip_crew_action = find_dataref("laminar/B747/fms/crew_action")
+	function deferred_command(name,desc,realFunc)
+		if realFunc and MCP[name] then
+			local f = realFunc
+			realFunc = function(phase, duration)
+				if phase == 0 then
+					n = (n + 1) % 1000000
+					B747DR_manip_crew_action = 3000000 + n
+				end
+				return f(phase, duration)
+			end
+		end
+		return replace_command(name,realFunc)
+	end
 end
 
 function deferred_dataref(name,nilType,callFunction)

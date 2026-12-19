@@ -49,8 +49,33 @@ per-frame callback you’d do fuel = fuel + 3 * SIM_PERIOD.
 --** 					            LOCAL VARIABLES                 				 **--
 --*************************************************************************************--
 
-function deferred_command(name,desc,realFunc)
-	return replace_command(name,realFunc)
+-- (WARN-20, 2026-12-19; notes/ATA-31-warning.md §25) the EFIS control
+-- panels' and the display select panel's switches the FMC's crew alertness
+-- monitor watches (FCOM p.1559: switch actions on the EFIS and EICAS
+-- control panels): each push changes laminar/B747/fms/crew_action to
+-- 2,000,000 and this module's count (B747.68.xt.fms.lua's update_alertness).
+-- The VOR/ADF switches are X-Plane's commands replaced below: wrapped with
+-- B747_fltinst_crew there
+do
+	local n = 0
+	B747DR_fltinst_crew_action = find_dataref("laminar/B747/fms/crew_action")
+	local function crew(name)
+		return string.find(name, "^laminar/B747/efis/") ~= nil or string.find(name, "^laminar/B747/nd/") ~= nil
+			or string.find(name, "^laminar/B747/dsp/") ~= nil
+	end
+	function B747_fltinst_crew(f)
+		return function(phase, duration)
+			if phase == 0 then
+				n = (n + 1) % 1000000
+				B747DR_fltinst_crew_action = 2000000 + n
+			end
+			return f(phase, duration)
+		end
+	end
+	function deferred_command(name,desc,realFunc)
+		if realFunc and crew(name) then realFunc = B747_fltinst_crew(realFunc) end
+		return replace_command(name,realFunc)
+	end
 end
 --replace deferred_dataref
 function deferred_dataref(name,nilType,callFunction)
@@ -1737,14 +1762,14 @@ end
 function B747_efis_vor_adf_r_fo_dn_CMDhandler(phase, duration)
     if phase == 0 and efis_panel_ok(1) then simDR_EFIS_2_sel_fo = math.max(simDR_EFIS_2_sel_fo - 1, 0) end
 end
-simCMD_EFIS_1_pilot_sel_up          = replace_command("sim/instruments/EFIS_1_pilot_sel_up", B747_efis_vor_adf_l_capt_up_CMDhandler)
-simCMD_EFIS_1_pilot_sel_dn          = replace_command("sim/instruments/EFIS_1_pilot_sel_dn", B747_efis_vor_adf_l_capt_dn_CMDhandler)
-simCMD_EFIS_2_pilot_sel_up          = replace_command("sim/instruments/EFIS_2_pilot_sel_up", B747_efis_vor_adf_r_capt_up_CMDhandler)
-simCMD_EFIS_2_pilot_sel_dn          = replace_command("sim/instruments/EFIS_2_pilot_sel_dn", B747_efis_vor_adf_r_capt_dn_CMDhandler)
-simCMD_EFIS_1_copilot_sel_up        = replace_command("sim/instruments/EFIS_1_copilot_sel_up", B747_efis_vor_adf_l_fo_up_CMDhandler)
-simCMD_EFIS_1_copilot_sel_dn        = replace_command("sim/instruments/EFIS_1_copilot_sel_dn", B747_efis_vor_adf_l_fo_dn_CMDhandler)
-simCMD_EFIS_2_copilot_sel_up        = replace_command("sim/instruments/EFIS_2_copilot_sel_up", B747_efis_vor_adf_r_fo_up_CMDhandler)
-simCMD_EFIS_2_copilot_sel_dn        = replace_command("sim/instruments/EFIS_2_copilot_sel_dn", B747_efis_vor_adf_r_fo_dn_CMDhandler)
+simCMD_EFIS_1_pilot_sel_up          = replace_command("sim/instruments/EFIS_1_pilot_sel_up", B747_fltinst_crew(B747_efis_vor_adf_l_capt_up_CMDhandler))
+simCMD_EFIS_1_pilot_sel_dn          = replace_command("sim/instruments/EFIS_1_pilot_sel_dn", B747_fltinst_crew(B747_efis_vor_adf_l_capt_dn_CMDhandler))
+simCMD_EFIS_2_pilot_sel_up          = replace_command("sim/instruments/EFIS_2_pilot_sel_up", B747_fltinst_crew(B747_efis_vor_adf_r_capt_up_CMDhandler))
+simCMD_EFIS_2_pilot_sel_dn          = replace_command("sim/instruments/EFIS_2_pilot_sel_dn", B747_fltinst_crew(B747_efis_vor_adf_r_capt_dn_CMDhandler))
+simCMD_EFIS_1_copilot_sel_up        = replace_command("sim/instruments/EFIS_1_copilot_sel_up", B747_fltinst_crew(B747_efis_vor_adf_l_fo_up_CMDhandler))
+simCMD_EFIS_1_copilot_sel_dn        = replace_command("sim/instruments/EFIS_1_copilot_sel_dn", B747_fltinst_crew(B747_efis_vor_adf_l_fo_dn_CMDhandler))
+simCMD_EFIS_2_copilot_sel_up        = replace_command("sim/instruments/EFIS_2_copilot_sel_up", B747_fltinst_crew(B747_efis_vor_adf_r_fo_up_CMDhandler))
+simCMD_EFIS_2_copilot_sel_dn        = replace_command("sim/instruments/EFIS_2_copilot_sel_dn", B747_fltinst_crew(B747_efis_vor_adf_r_fo_dn_CMDhandler))
 
 
 

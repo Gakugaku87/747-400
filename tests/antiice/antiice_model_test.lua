@@ -58,6 +58,23 @@ do
     inp.dc[3], inp.nai_on[3] = false, true
     out = run(s, inp, 2)
     T.check(out.nai_valve[3] == 0, "NAI 3 without its DC bus: closed (estimate: the bus)")
+    -- (2026-12-19, ICE-05) reverse thrust (the GE airplane): the valve closes
+    -- (ATA30_32_35_36 p.202); the VALVE light compares the switch (FCOM
+    -- p.625); NAI VALVE n the command, the reverser's cut in it (estimate)
+    inp.reverse[1] = true
+    out = run(s, inp, 1.2)
+    T.check(out.nai_valve[1] == 0, "NAI 1 ON in reverse: valve closed (ATA30_32_35_36 p.202)")
+    T.check(out.nai_light[1], "in reverse: the VALVE light (the switch's, FCOM p.625)")
+    out = run(s, inp, 4)
+    T.check(not out.nai_alert[1], "in reverse 5 s: no NAI VALVE 1 (the command: estimate)")
+    T.check(out.nai_valve[2] == 1, "reverser 2 stowed: NAI 2 open")
+    inp.reverse[1] = false
+    out = run(s, inp, 1.2)
+    T.check(out.nai_valve[1] == 1 and not out.nai_light[1], "stowed: NAI 1 open, light out")
+    -- the switch off in reverse: the valve stays closed, no light, no message
+    inp.reverse[1], inp.nai_on[1] = true, false
+    out = run(s, inp, 5)
+    T.check(out.nai_valve[1] == 0 and not out.nai_light[1] and not out.nai_alert[1], "NAI 1 off in reverse: closed, no light, no NAI VALVE")
 end
 
 -- WAI: in the air only, whatever the duct pressure; the VALVE light compares

@@ -32,8 +32,50 @@ per-frame callback you’d do fuel = fuel + 3 * SIM_PERIOD.
 NUM_AUTOPILOT_BUTTONS = 18
 function null_command(phase, duration)
 end
-function deferred_command(name, desc, realFunc)
-	return wrap_command(name, realFunc, null_command)
+-- (WARN-20, 2026-12-19; notes/ATA-31-warning.md §25) the MCP's switches
+-- the FMC's crew alertness monitor watches (FCOM p.1559: switch actions on
+-- the MCP): each push changes laminar/B747/fms/crew_action to 1,000,000
+-- and this module's count (B747.68.xt.fms.lua's update_alertness). Not the
+-- control wheels' A/P disengage switches, the thrust levers' A/T
+-- disconnect switches nor the stabilizer trim's disengage
+do
+	local n = 0
+	local MCP = {
+		["laminar/B747/autopilot/button_switch/thrust_mode"] = true,
+		["laminar/B747/autopilot/button_switch/speed_mode"] = true,
+		["laminar/B747/button_switch/press_airspeed"] = true,
+		["laminar/B747/button_switch/press_altitude"] = true,
+		["laminar/B747/autopilot/ias_mach/sel_button"] = true,
+		["laminar/B747/autopilot/button_switch/flch_mode"] = true,
+		["laminar/B747/autopilot/button_switch/vs_mode"] = true,
+		["laminar/B747/autopilot/button_switch/alt_hold_mode"] = true,
+		["laminar/B747/autopilot/button_switch/VNAV"] = true,
+		["laminar/B747/autopilot/button_switch/LNAV"] = true,
+		["laminar/B747/autopilot/button_switch/heading_select"] = true,
+		["laminar/B747/autopilot/button_switch/hdg_hold_mode"] = true,
+		["laminar/B747/autopilot/button_switch/cmd_L"] = true,
+		["laminar/B747/autopilot/button_switch/cmd_C"] = true,
+		["laminar/B747/autopilot/button_switch/cmd_R"] = true,
+		["laminar/B747/autopilot/slide_switch/disengage_bar"] = true,
+		["laminar/B747/autopilot/approach"] = true,
+		["laminar/B747/autopilot/button_switch/loc_mode"] = true,
+	}
+	B747DR_ap_crew_action = find_dataref("laminar/B747/fms/crew_action")
+	-- a handler counting its push first (the MCP's knobs, X-Plane's
+	-- commands replaced below, too)
+	function B747_ap_crew(func)
+		return function(phase, duration)
+			if phase == 0 then
+				n = (n + 1) % 1000000
+				B747DR_ap_crew_action = 1000000 + n
+			end
+			return func(phase, duration)
+		end
+	end
+	function deferred_command(name, desc, realFunc)
+		if MCP[name] and realFunc then realFunc = B747_ap_crew(realFunc) end
+		return wrap_command(name, realFunc, null_command)
+	end
 end
 function replace_char(pos, str, r)
 	return str:sub(1, pos - 1) .. r .. str:sub(pos + 1)
@@ -2585,19 +2627,19 @@ end]]--
 --** 				            REPLACE X-PLANE COMMANDS                  	    	 **--
 --*************************************************************************************--
 
-simCMD_ap_knots_mach_toggle = replace_command("sim/autopilot/knots_mach_toggle", B747_ap_knots_mach_toggle_CMDhandler)
+simCMD_ap_knots_mach_toggle = replace_command("sim/autopilot/knots_mach_toggle", B747_ap_crew(B747_ap_knots_mach_toggle_CMDhandler))
 
-simCMD_ap_airspeed_up = replace_command("sim/autopilot/airspeed_up", B747_ap_airspeed_up_CMDhandler)
-simCMD_ap_airspeed_down = replace_command("sim/autopilot/airspeed_down", B747_ap_airspeed_down_CMDhandler)
-simCMD_ap_heading_up = replace_command("sim/autopilot/heading_up", B747_ap_heading_up_CMDhandler)
-simCMD_ap_heading_down = replace_command("sim/autopilot/heading_down", B747_ap_heading_down_CMDhandler)
-simCMD_ap_bank_limit_up = replace_command("sim/autopilot/bank_limit_up", B747_ap_bank_limit_up_CMDhandler)
-simCMD_ap_bank_limit_down = replace_command("sim/autopilot/bank_limit_down", B747_ap_bank_limit_down_CMDhandler)
-simCMD_ap_vertical_speed_up = replace_command("sim/autopilot/vertical_speed_up", B747_ap_vertical_speed_up_CMDhandler)
+simCMD_ap_airspeed_up = replace_command("sim/autopilot/airspeed_up", B747_ap_crew(B747_ap_airspeed_up_CMDhandler))
+simCMD_ap_airspeed_down = replace_command("sim/autopilot/airspeed_down", B747_ap_crew(B747_ap_airspeed_down_CMDhandler))
+simCMD_ap_heading_up = replace_command("sim/autopilot/heading_up", B747_ap_crew(B747_ap_heading_up_CMDhandler))
+simCMD_ap_heading_down = replace_command("sim/autopilot/heading_down", B747_ap_crew(B747_ap_heading_down_CMDhandler))
+simCMD_ap_bank_limit_up = replace_command("sim/autopilot/bank_limit_up", B747_ap_crew(B747_ap_bank_limit_up_CMDhandler))
+simCMD_ap_bank_limit_down = replace_command("sim/autopilot/bank_limit_down", B747_ap_crew(B747_ap_bank_limit_down_CMDhandler))
+simCMD_ap_vertical_speed_up = replace_command("sim/autopilot/vertical_speed_up", B747_ap_crew(B747_ap_vertical_speed_up_CMDhandler))
 simCMD_ap_vertical_speed_down =
-	replace_command("sim/autopilot/vertical_speed_down", B747_ap_vertical_speed_down_CMDhandler)
-simCMD_ap_altitude_up = replace_command("sim/autopilot/altitude_up", B747_ap_altitude_up_CMDhandler)
-simCMD_ap_altitude_down = replace_command("sim/autopilot/altitude_down", B747_ap_altitude_down_CMDhandler)
+	replace_command("sim/autopilot/vertical_speed_down", B747_ap_crew(B747_ap_vertical_speed_down_CMDhandler))
+simCMD_ap_altitude_up = replace_command("sim/autopilot/altitude_up", B747_ap_crew(B747_ap_altitude_up_CMDhandler))
+simCMD_ap_altitude_down = replace_command("sim/autopilot/altitude_down", B747_ap_crew(B747_ap_altitude_down_CMDhandler))
 --B747CMD_ap_heading_up = replace_command("laminar/B747/autopilot/heading_up", B747CMD_ap_heading_up_CMDhandler)
 --B747CMD_ap_heading_down = replace_command("laminar/B747/autopilot/heading_down", B747CMD_ap_heading_down_CMDhandler)
 
@@ -2729,7 +2771,7 @@ simCMD_autopilot_gpss_mode = find_command("sim/autopilot/gpss")
 
 simCMD_autopilot_FMS_mode = find_command("sim/autopilot/FMS")
 simCMD_autopilot_heading_hold_mode =
-	replace_command("sim/autopilot/heading_hold", B747_ap_heading_hold_mode_CMDhandler)
+	replace_command("sim/autopilot/heading_hold", B747_ap_crew(B747_ap_heading_hold_mode_CMDhandler))
 simCMD_autopilot_appr_mode = find_command("sim/autopilot/approach")
 
 --*************************************************************************************--

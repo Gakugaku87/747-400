@@ -636,3 +636,113 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - 故障の窓の故障を CMCS の故障メッセージに結ぶ一覧（FIM の CMCS message index：LH_MAN p.58。相関の規則は FIM の fault code index：p.62）が資料に無い。
   - 資料にあるのは例だけ：LH_MAN p.49 の 6 つ（23004、23063、24472、29004、29101、38001）、p.67・p.69 の 36102、LH36 p.87 の 36057・36058（ISOLATION VALVE-L/R FAIL）など。文だけの一覧が一部の系統にある（FMCS：ATA34_2 p.704、p.706、W/B の計算機：ATA31 p.560）が、番号は無い。
   - 作ると、故障の窓の約 600 行のほとんどで文・番号・相関が推定になる。画面の作り（LH_MAN p.54〜71）は分かるので、一覧の資料が見つかれば作れる。
+
+## 24. GE の機体（570）の OVERSPEED のサイレンを、master リセットで止める（2026-12-19）
+
+- 前：OVERSPEED のサイレンは、どの機体でも条件が無くなるまで鳴り、master リセットでは止まらなかった（109 の SB の前の形：FCOM p.1551）。
+- 資料：
+  - FCOM p.1551（15.20.5）：109 は、OVERSPEED のサイレンは master リセットで灯だけが消える（SB の前は、リセットで止まる OVERSPEED のサイレンが無い）。
+  - FCOM p.1552（15.20.6）：405・570 は、CABIN ALTITUDE・OVERSPEED・PILOT RESPONSE のサイレンが、Master WARNING/CAUTION Reset を押すと止まる。
+- 今：
+  - 警報のモデル（`B747.87.alert_model.lua`）の入力に `overspeed_reset` を足した。真のとき、OVERSPEED のサイレンを CABIN ALTITUDE と同じく、master リセットで止める。メッセージが消えてまた出たら、新しい警報としてまた鳴る（CABIN ALTITUDE と同じ）。
+  - 警報のモジュール（`B747.87.xt.alerts.lua`）は、エンジンの型式が GE（`laminar/B747/engines/type` が 1）のとき真にする（P&W と RR は 109 に、GE は 570 に合わせる。RADIO TRANSMIT（notes/ATA-23.md §17）と同じ）。
+- 試験：
+  - `alert_model` 175 件（+6）：109 はリセットで灯だけ消える、570 はリセットでサイレンも止まる、越えている間は止まったまま、新しい OVERSPEED でまた鳴る。
+  - `alerts_module` 60 件（+4）：P&W ではリセットで止まらない、GE では止まる。
+  - 新しいシナリオ `s534_overspeed_siren_ge`（GE）。`s227` に、P&W ではリセットでサイレンが止まらないことを足した。
+- X-Plane（2026-12-19）：
+  - `s227`（P&W）25 合格・1 不合格。OVERSPEED のサイレンは master リセットでも鳴り続け、master WARNING は消えた（109）。不合格は、終わりの方の失速の手前のスティックシェーカーが、鳴り始めから 3 秒の間に一度ちらついたもの（11-04・11-21・12-04 は合格。シェーカーは最小速度のモデル `B747.60.minspeed_model.lua` で決まり、この変更とは関係しない）。
+  - `s534`（GE）の 1 回目は 12 合格・5 不合格。開始の OVERSPEED のサイレンと master WARNING が、始めから消えていた。本家の初期化（`B747.01.xt.manipulators.lua` の `B747_flight_start_DeferredInit`）が飛行の開始の 2 秒後に機長側の master リセットを 1 回押し、電源の切れない空中開始では EIU が動いたまま押されるため（P&W の `s227` でも 12-04 から、開始の master WARNING は 0 だった。docs/overhaul/TESTING.md に書いた）。後半の「もう一度越える」は、A/T の SPD が Vmo を越えない（目標が 365 kt に抑えられて 360 kt 前後）ため越えなかった（FCOM p.673、p.675 のとおり）。
+  - `s534` を、SPD 320 kt で Vmo を切ってから A/T を切り、推力を手で上げて越える形に直した。2 回目（13:43）は 18 合格・0 不合格。推力を上げて 15 秒で OVERSPEED が出て、サイレンと master WARNING。master リセットでサイレンが止まって master WARNING が消え、メッセージは残った（3 秒後も止まったまま）。Vmo を切るとメッセージが消え、また越えると新しい OVERSPEED としてサイレンと master WARNING が出た。切ると消えて止まった。Lua の誤りは 0。
+  - 回帰の試験：388 本・27,466 件（PILOT RESPONSE と合わせて、11:29）、27,519 件（この日の後の 5 つの変更も合わせて、13:22）、すべて合格。
+
+## 25. GE の機体（570）の PILOT RESPONSE（乗員の操作の監視、WARN-20）（2026-12-19）
+
+- 前：警報の表に >PILOT RESPONSE（warning 23、caution 51、advisory 257）があるだけで、出す所が無かった。
+- 資料：
+  - FCOM p.1559（15.20.13）：405・570 の機能（109 は SB の後）。FMC が、MCP・EFIS の操作パネル・EICAS の操作パネル・CDU のスイッチと、VHF・HF の送信（マイクのスイッチ）を見る。最後の操作から決まった時間が過ぎるか、最近の操作が無いまま T/D を過ぎると advisory の PILOT RESPONSE が出る。少しの間に操作が無いと caution、さらに無いと warning になる。見ているスイッチのどれを操作しても消える。20,000 ft より下では出ない。
+  - FCOM p.1606（15.30.4）：>PILOT RESPONSE は warning（サイレン）、caution（beeper）、advisory の 3 段。
+  - FCOM p.1552（15.20.6）：405・570 では、PILOT RESPONSE のサイレンは Master WARNING/CAUTION Reset で止まる。
+  - ATA34_2 p.480（34-61 p.54、KLM の整備の教材）：時間は航空会社の設定。巡航（FL200 より上）は操作が無いまま 54 分（T1）、降下は 5 分（T2）で advisory。
+  - ATA34_2 p.481（34-61 p.55）：入力は VHF・HF の送受信機の送信、CDU のボタン、EFIS のモード、EICAS のスイッチ、MCP のモード。両方の FMC に入り、FMC から EIU へ出す。
+  - advisory から caution、caution から warning までの時間は、手元の資料に無い。Boeing の特許 US5243339（1993 年登録、機種の名前は無い）は、advisory の 5 分後に音の警報を出す 2 段の作り。
+- 今：
+  - FMS のモジュール（xtlua_keysystems）に監視を作った。模型 `B747.68.alertness_model.lua`（新しい）を、`B747.68.xt.fms.lua` の `update_alertness` が毎フレーム回す。
+    - 働くのは GE の機体（`laminar/B747/engines/type` が 1。570 に合わせる）で、FMC のどちらかが働いているときだけ。P&W と RR（109 の SB の前）では出ない。
+    - 最後の操作から数える。VNAV の段階が降下（`laminar/B747/fms/vnav/phase` が 3）なら 5 分、ほかは 54 分で advisory（ATA34_2 p.480 の KLM の値）。T/D を過ぎたとき、最後の操作から 5 分を過ぎていれば、すぐ出る。
+    - advisory の 2.5 分後に caution、さらに 2.5 分後に warning（**推定**。advisory から warning までを特許の 5 分にして、caution をその半ばに置いた）。
+    - 20,000 ft（機長の気圧高度）より下では出さない。上がったときから数え直す。
+    - 段は 1 つだけ出す（advisory 257、caution 51、warning 23 のどれか）。
+  - 操作の集め方：
+    - CDU のキーは、FMS の `keyDown`（`B744.createfms.lua`）で数える。3 台とも。
+    - ほかのパネルは、そのコマンドを扱うモジュールが `laminar/B747/fms/crew_action`（FMS の init で作る）に数を書く。FMS は、値が変わったら操作とみなす。XTLua では、1 つのプラグインの中で 1 つのコマンドに付けられる処理が 1 つだけなので（XTLua の win.xpl の「there is already a ... handler installed」）、ほかのモジュールからは包めない。
+    - B747.70（MCP の 18 のボタンとスイッチ、速度・針路・バンク角・V/S・高度のノブ）：1,000,000 と数。
+    - B747.60 fltInst02（EFIS の操作パネル、ND のスイッチ、表示の選択パネル（EICAS の操作パネル：`laminar/B747/efis/`・`nd/`・`dsp/` のコマンド）、EFIS の VOR/ADF のスイッチ（置き換えた X-Plane のコマンド））：2,000,000 と数。
+    - B747.01（MCP の F/D と A/T ARM のスイッチ。もう一方の XTLua プラグイン）：3,000,000 と数。
+    - B747.15（ACP）：送信を VHF L・C・R か HF L・R にして R/T を押したとき（操縦輪のマイクのスイッチ、利用者の X-Plane の PTT も）：4,000,000 と数。
+    - 数えないもの：操縦輪の A/P の切り、推力レバーの A/T の切り、計器の源の選択、INT の送信、明るさのつまみ（特許は明るさを除く）。
+    - 機体が自分で押すもの（空中開始の ALT HOLD と F/D、自動ステップ上昇の ALT ノブ（オプション）、AI の自動始動の RCL と CANC、AutoATC の V/S）も操作として数える。
+  - 警報のモデル（`B747.87.alert_model.lua`）：
+    - `PILOT RESPONSE` を、master リセットでサイレンが止まる警報に足した（CABIN ALTITUDE と同じ。FCOM p.1552）。
+    - 同じ名前のメッセージの段が変わったら、新しいメッセージとして扱うようにした。前は最初の段の記録のままで、advisory から caution に上がっても master CAUTION と beeper が出なかった。同じ名前で段の違うメッセージは、ほかに >NO AUTOLAND、>NO LAND 3、>SMOKE LAV/COMP、>SMOKE LAVATORY、>TIRE PRESSURE、DOOR U/D FLT LK、ELEC GEN OFF 1〜4、UNABLE RNP があり、これらも同じに直る。
+- 試験：
+  - 新しい `alertness_model` 29 件：巡航の 54 分、段ごとの操作、降下の 5 分、T/D を過ぎたとき、20,000 ft より下、働いていないとき（GE でない、FMC が無い）、時計が戻ったとき。
+  - 新しい `alertness_glue` 23 件：FMS のモジュールで、54 分・2.5 分・2.5 分、CDU のキーと `crew_action` で消える、20,000 ft より下、降下の 5 分、P&W と RR、両方の FMC の故障。
+  - 新しい `alertness_inputs` 17 件：B747.70・B747.60・B747.01 が `crew_action` を書くこと（MCP のノブと EFIS の VOR/ADF のスイッチは置き換えた X-Plane のコマンド）、数えないスイッチでは書かないこと。
+  - `alert_model` 182 件（+7）：caution の beeper、段の変わり、warning のサイレン、master リセットで止まる。`acp_model` 87 件（+11）、`acp_module` 96 件（+5）：送信で数える、押し続けは 1 回、INT は数えない、HF、利用者の PTT。
+  - 新しいシナリオ `s535_pilot_response_ge`（GE、s140 と同じ空中開始で VNAV の降下）。
+- 回帰の試験の全体（tests/run.sh、X-Plane を止めて、2026-12-19 11:29）：388 本、27,466 件、すべて合格。
+- X-Plane（カスタム acf、2026-12-19、Saudia の GE の機体）：`s535` 35 件合格、0 件不合格。
+  - 4 つのモジュールが `crew_action` を書いた（B747.70 の MCP、B747.60 の EFIS、B747.01 の F/D、B747.15 の ACP の R/T）。
+  - VNAV の降下（段階 3）で、最後の操作から 299 秒で advisory の >PILOT RESPONSE（高度 25,000 ft）。その 150 秒後に caution と master CAUTION、さらに 150 秒後に warning とサイレン・master WARNING。
+  - master リセットで、サイレンと master WARNING は止まり、メッセージは残った。EFIS の FPV（監視するスイッチ）で消えた。
+  - Log.txt と B747_xtlua_errors.txt に Lua の誤りは無い。巡航の 54 分は、回帰の試験だけで確かめた（X-Plane では長すぎる）。
+
+## 26. 警報の電源：MAWEA とスピーカー（WARN-22、2026-12-19）
+
+- 問い（WARN-22、低・S）：master WARNING 灯と警報の音の電源を、実機の MAWEA とスピーカーに合わせる。前は EIU の電源（main standby bus・CAPT transfer bus・F/O transfer bus のどれか：1-1 で sim のバス 0 から直した形）だけで、メッセージ・灯・音をまとめて出していた。
+- 資料：
+  - ATA31 p.100-101（31-51 p.18-19）：MAWEA の電源 A は 115 V AC standby bus（P7 の MAWEA PWR A）、電源 B は 115 V AC F/O instrument transfer bus（MAWEA PWR B）。2 台は同じ直流を全部のカードに送る（片方で全部の機能：§2.1）。機長の警報スピーカーは 28 V DC main battery bus（AURAL WARN L）、副操縦士のは 28 V DC bus 1（AURAL WARN R）。
+  - ATA27 p.704（27-32 p.16）：MAWEA power A は standby bus、B は instrument transfer bus。
+  - ATA31 p.146（31-51 p.64）：スピーカーは 28 V DC で中のアンプを動かす。機長のスピーカーは左の ASC、副操縦士のは右の ASC の音。
+  - ATA31 p.132、p.144、p.163、p.170、p.173：master WARNING 灯は MAWEA の master monitor card が点ける。level A の音（wailer・siren・bell）は master monitor card が ASC に頼み、level B の音（owl＝beeper）は configuration warning card・crew alerting card・EIU が ASC に頼む。
+  - FCOM p.804：main standby bus は AC 3 から、AC 3 が無ければ main standby inverter から（109、570）。シムの `laminar/B747/electrical/bus/stby_main` を AC standby bus とした。
+- 作り（`B747.87.xt.warning.lua`、`B747.87.xt.alerts.lua`）：
+  - MAWEA の電源：main standby bus か F/O transfer bus。スピーカーの電源：main battery bus か DC bus 1（`laminar/B747/electrical/bus/bat_main`、`bus/dc[0]`）。
+  - EIU が動いている間（今までどおり）、master WARNING 灯は MAWEA に電源があるときだけ点ける。音（bell・siren・wailer・caution の beeper）は、MAWEA とスピーカーの両方に電源があるときだけ出す。
+  - メッセージと master CAUTION 灯は今までどおり EIU（推定：master CAUTION 灯を点けるものは資料に無い。FCOM p.1532 は新しい caution のメッセージで点くとだけ書く）。
+  - 警報の状態（ラッチ・リセット）は止めない。MAWEA の電源が戻ると、リセットしていない warning で master WARNING と音がまた出る（推定：MAWEA の電源投入のリセットの後も、条件が残れば出るとした）。
+  - 2 つのスピーカーは 1 つの音にまとめた（どちらかに電源があれば鳴る）。スピーカーごとの音量と、ASC 1 台の故障で残りが両方のスピーカーを鳴らすこと（ATA31 p.168）は作らない。
+  - 違いが出る場面：MAWEA の電源は EIU の電源の一部なので、違いが出るのは、中央の EIU だけが動くとき（STANDBY POWER OFF で AC 1・2 が無い、など）と、2 つのスピーカーの直流が無いとき（BATTERY OFF で R7224 が消勢し、DC 1 も無い、など）だけ。
+- 残す：
+  - EIU が 3 台とも故障（故障の窓）のときの、MAWEA だけの動き（level A の灯と音は MAWEA の機能なので出るはず）。警報のモジュールは EIU の故障を見ていないので、今はメッセージ・灯・音をそのまま出す（EICAS の表示は表示のモジュールが消す）。
+  - GPWS の音声（`laminar/B747/gpws/voice`・`callout`）・高度警報の音（X-Plane の `baro_altimeter_alert_lit_pilot`）・チャイム・TCAS の音声も ASC とスピーカーを通るが、今はそれぞれのモジュールと .snd の結線のまま（MAWEA とスピーカーの電源を見ない）。
+  - .snd の火災ベルは、FIRE/OVHT TEST のボタン（`laminar/B747/fire/fire_ovht/button_pos`）にも直接結んである（電源によらず鳴る）。
+  - P7 の CB（MAWEA PWR A・B、AURAL WARN L・R）は無い。
+- 試験：
+  - `alerts_module` 73 件（+13）：機長のスピーカー（main battery bus）でサイレン。両方のスピーカーに電源が無いとサイレンは無く、master WARNING とメッセージは残る。DC bus 1 だけでサイレン。MAWEA が無い（main standby・F/O transfer bus が無く、CAPT transfer bus だけ）と、メッセージ・新しい caution・master CAUTION は出て、master WARNING・サイレン・新しい caution の beeper は無い。F/O transfer bus が戻ると master WARNING とサイレンが戻る。
+  - `takeoff_inhibit_glue` 12 件：準備に main battery bus を足した。
+  - 新しいシナリオ `s536_mawea_power`（空中）：STANDBY POWER OFF と AC BUS 1・2 の故障で MAWEA の電源だけを無くし、後方貨物室の煙で FIRE CARGO AFT。メッセージは出て、master WARNING とベルは無い。STANDBY POWER を AUTO に戻すと master WARNING とベル、master リセットで止まる。
+  - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
+- X-Plane：（2026-12-19、`s536`）22 合格・0 不合格。STANDBY POWER OFF と AC BUS 1・2 の故障で main standby bus と F/O transfer bus が切れ（CAPT transfer bus と battery bus は残る）、FIRE CARGO AFT はメッセージだけが出て、master WARNING とベルは無かった。STANDBY POWER を AUTO に戻すと master WARNING とベルが出て、master リセットで止まり、メッセージは残った。Lua の誤りは 0。キットの `cas` の一覧で warning が 2 回ずつ並んだのは、EICAS が 2 ページになり、warning がどのページの上にも出るため（キットは 2 ページ分の行を読む。表示の誤りではない）。
+
+## 27. FIRE/OVHT TEST のベルを警報のモデルから鳴らし、master リセットで止める（WARN-03 の残り、2026-12-19）
+
+- 問い（WARN-03 の残り）：火災の試験のベルは、.snd が FIRE/OVHT TEST のボタン（`laminar/B747/fire/fire_ovht/button_pos`）で直に鳴らしていた。master リセットで止まらず、警報の電源（§26）にもよらなかった。
+- 資料：
+  - FCOM p.919（8.20.7）：109 の手動の試験では、ベルが鳴り、master WARNING 灯が点き、TEST IN PROG が出る。終わると FIRE TEST PASS か FAIL に置き換わる。離すと試験のメッセージは全部消える。
+  - ATA31 p.173（31-51 p.91）：火災の離散信号は master monitor card の火災の論理に入り、master WARNING 灯とベル（ASC）を出す。条件が消えるか master WARNING 灯を押すと、灯もベルも止まる。新しい火災の警報でまた出る。
+  - FCOM p.910：試験は全部の検知器に試験の信号を入れる（ノート ATA-26.md §4.7）。
+- 作り：
+  - 警報のモデル（`B747.87.alert_model.lua`）：試験のメッセージ（TEST IN PROG・FIRE TEST PASS・FIRE TEST FAIL）が出ていて、火災の灯（`laminar/B747/annunciators/engine_fires[0-4]`：エンジンと APU。試験でも点く）が 1 つでも点いている間を「試験」とし、ベルを鳴らす。新しい試験の始まりでまた鳴る。master リセットで、その試験の終わりまで止める。
+  - TEST IN PROG が FIRE TEST PASS か FAIL に変わっても同じ試験とする（検知器の試験の信号は続いている）。master WARNING 灯は今までどおりメッセージで点く（PASS・FAIL も新しい warning のメッセージなので、リセットの後にまた点く：FCOM p.1532）。
+  - 火災の灯が 1 つも点いていない（検知の電源が無い：FIRE TEST FAIL だけ）ときはベルを鳴らさない（推定：火災の信号が master monitor card に届かないため）。
+  - グルー（`B747.87.xt.alerts.lua`）：火災の灯 5 つを読み、`fire_lights` としてモデルに渡す。
+  - .snd（`fmod/747-400_custom.snd` と手元の `747-400.snd`）：試験のボタンで直に鳴らす 2 つ（`fire bell`・`fire bell_old`）を消した。ベルは `warning_bell` だけで鳴る。
+- 残す：地上の APU の火災のホーン（`laminar/B747/fire/apu_horn`）は今までどおり火災のモジュール。
+- 試験：
+  - `alert_model` 191 件（+9）：試験でベルと master WARNING、master リセットで止まる、PASS に変わっても止まったまま（master WARNING は点く）、離すと消える、新しい試験でまた鳴る、リセットしなければ PASS の間も鳴る、火災の灯が無いとベルは無い、試験のメッセージが無い火災の灯だけではベルを鳴らさない。
+  - `alerts_module` 77 件（+4）：グルーを通して、TEST IN PROG と火災の灯でベル、master リセットで止まる、PASS でも止まったまま。
+  - `s22_fire_engine_apu`：試験中のベル、master リセットで止まる、PASS でも止まったまま、を足した。
+  - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
+- X-Plane：（2026-12-19、`s22`）48 合格・0 不合格。FIRE/OVHT TEST でエンジンと APU の火災の灯が点き、TEST IN PROG と master WARNING とベル。master リセットでベルが止まり、FIRE TEST PASS に変わっても止まったまま。試験の後のエンジン 2 の火災で、ベルがまた鳴った。Lua の誤りは 0。

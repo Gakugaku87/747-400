@@ -67,6 +67,7 @@ B747DR_fire_bus_hot_bat_main                = find_dataref("laminar/B747/electri
 B747DR_fire_bus_bat_main                    = find_dataref("laminar/B747/electrical/bus/bat_main")
 B747DR_fire_bus_ac                          = find_dataref("laminar/B747/electrical/bus/ac")
 B747DR_fire_bus_dc                          = find_dataref("laminar/B747/electrical/bus/dc")
+B747DR_fire_engine_type                     = find_dataref("laminar/B747/engines/type")     -- (2026-12-19, FIRE-16) 1: GE, the 570's table
 B747DR_fire_duct_pressure_C                 = find_dataref("laminar/B747/air/duct_pressure_C")
 B747DR_fire_duct_pressure_L                 = find_dataref("laminar/B747/air/duct_pressure_L")  -- (2026-11-04) the leak's hot air
 B747DR_fire_duct_pressure_R                 = find_dataref("laminar/B747/air/duct_pressure_R")
@@ -252,6 +253,7 @@ local WARN_FIRE_CARGO = {10, 9}                                 -- FIRE CARGO FW
 local WARN_FIRE_WHEEL_WELL = 21
 local CAUT_DUCT_LEAK = {7, 6, 8}                                -- BLD DUCT LEAK L, C, R
 local CAUT_SMOKE_REST = 52                                      -- SMOKE DR 5 REST
+local CAUT_SMOKE_CREW_REST = 83                                 -- >SMOKE CREW REST (the 570's: the GE airplane)
 local ADV_CARGO_DET_AIR, ADV_CGO_BTL_DISCH, ADV_SMOKE_LAV = 49, 51, 264
 local SW_CARGO_ARM_FWD, SW_CARGO_ARM_AFT, SW_CARGO_DISCH = 84, 85, 86  -- button_switch/position
 local CARGO_AIR_PSI = 5     -- the venturi draws with the centre duct above this (estimate: the
@@ -441,7 +443,12 @@ local function write_outputs(out)
     for d = 1, 3 do put(B747DR_CAS_caution_status, CAUT_DUCT_LEAK[d], flag(out.duct_leak[d])) end
     put(B747DR_CAS_status_status, STATUS_DUCT_LEAK, flag(out.duct_leak_status[1]))
     put(B747DR_CAS_status_status, STATUS_DUCT_LEAK + 1, flag(out.duct_leak_status[2]))
-    put(B747DR_CAS_caution_status, CAUT_SMOKE_REST, flag(out.rest_smoke))
+    -- (2026-12-19, FIRE-16) the GE airplane follows the 570's table: >SMOKE CREW REST, smoke in
+    -- the upper deck crew rest (FCOM p.922, 8.30.2); the P&W and RR airplanes the 109's SMOKE DR 5
+    -- REST, the door 5 crew rest (p.923, 8.30.3). Both cautions with the beeper.
+    local ge = B747DR_fire_engine_type == 1
+    put(B747DR_CAS_caution_status, CAUT_SMOKE_REST, flag(out.rest_smoke and not ge))
+    put(B747DR_CAS_caution_status, CAUT_SMOKE_CREW_REST, flag(out.rest_smoke and ge))
     put(B747DR_CAS_advisory_status, ADV_SMOKE_LAV, flag(out.lav_smoke))
     for i = 1, 9 do put(B747DR_fire_light_squib, i - 1, flag(out.squib_light[i])) end
     -- the agent puts the cargo smoke out (estimate: like X-Plane's engine fire)
