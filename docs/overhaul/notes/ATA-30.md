@@ -275,7 +275,7 @@ ACF_DIFF.md との関係: 防氷に関わる acf 値（`_bleed_draw_dice_engn`�
 - 作り（`B747.50.antiice_model.lua`、`B747.50.xt.antiice.lua`）：
   - GE の機体（`laminar/B747/engines/type` が 1）で、逆推力が格納の位置から出ている間（X-Plane の `sim/flightmodel2/engines/thrust_reverser_deploy_ratio` が 1 % を超える：「操作」を格納でないこととした、推定）、そのエンジンのナセル防氷弁の指令を切る（弁は 1 秒で閉じる）。格納すると開く。
   - P&W と RR の機体は今までどおり（資料が無い）。
-  - VALVE 灯は今までどおりスイッチと比べるので、NAI が ON なら逆推力の間は点く（FCOM p.625 の文言どおり）。
+  - VALVE 灯は今までどおりスイッチと比べるので、NAI が ON なら逆推力の間は点く（FCOM p.625 の定義からの帰結で、**推定**：逆推力の間に VALVE 灯が点くとする資料は無い。ATA30_32_35_36 p.202 も、弁とスイッチの食い違いを EICAS へ送るとだけ書く。2026-12-19 のレビュー）。
   - NAI VALVE n は指令と比べ、逆推力による閉を指令に入れた（**推定**：p.206 の「指令」。逆推力の間に NAI VALVE が出る、とする資料は無い）。電源（28V DC）や抽気が無いときは、今までどおり出る。
   - 弁が閉じると、X-Plane の inlet heat も切れる（EICAS の N1 の NAI の表示はこれで消える）。
 - 試験：

@@ -2,11 +2,13 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 夕方（Fable のレビューの直し：RR の OVERSPEED のサイレンの試験）。その前は 2026-12-19 夕方（Fable のレビューの直し：PILOT RESPONSE の入力の表を使い回す、T/D の試験。notes/ATA-31-warning.md §25）。
+最終更新：2026-12-19 夕方（Fable のレビューの直し：notes の古い記述と推定の書き漏れ。ATA-26 §15、ATA-30 §11、ATA-36 §16）。その前は 2026-12-19 夕方（Fable のレビューの直し：RR の OVERSPEED のサイレンの試験）。
 
 ## いまどこか
 
 - **2026-12-19 の 8 コミットの Fable のレビュー（利用者の「エージェントFableに戻していいからね」）**：「高」は無し、「中」2 件・「低」数件（報告は手元にあり、コミットしない）。直したもの：
+  - 文書：APU 火災のホーンの古い記述と止め方（notes/ATA-26.md §15）、逆推力中の VALVE 灯を推定と明記（ATA-30.md §11）、読み込みの直後の `engine_rev_air`（ATA-36.md §16）。
+  - 見送ったもの：GE の始動弁が閉じて 15 秒の X-Plane での確かめ（モックだけ）。e2f67cf0 のメッセージの「Left: the APU fire horn」は fb9d1ea9 で済んでいる（コミットのメッセージは直さない）。
   - 試験：RR の機体の OVERSPEED のサイレンは master リセットで止まらない（109 の表。`alerts_module` 82 件）。
   - PILOT RESPONSE：入力の表を毎フレーム作らない。グルーの試験に、T/D を過ぎたとき 5 分を過ぎていればすぐ出ることを足した。高度の言い方（`altitude_ft_pilot`）。X-Plane：2026-12-19 の `s535`（PASS 35/35）
   - FIRE/OVHT TEST のベルを、貨物室の火災の灯でも鳴らす（notes/ATA-31-warning.md §30。X-Plane では試していない）。
