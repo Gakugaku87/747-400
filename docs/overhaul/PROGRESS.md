@@ -2,7 +2,7 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午後（GE の機体の逆推力は、ENGINE BLEED が OFF でもエンジンの抽気で動き、抽気の過熱のラッチと始動中は動かない。notes/ATA-36.md §16）。その前は 2026-12-19 午後（GE の機体のナセル防氷弁が逆推力の間は閉じる。notes/ATA-30.md §11）。
+最終更新：2026-12-19 夕方（HYD-23 を確かめた：カスタム acf の舵面ごとの油圧の割り当ては、値のある舵面をすべてプラグインが書くので効かない。notes/ATA-29.md §19）。その前は 2026-12-19 午後（GE の機体の逆推力は、ENGINE BLEED が OFF でもエンジンの抽気で動き、抽気の過熱のラッチと始動中は動かない。notes/ATA-36.md §16）。
 
 ## いまどこか
 
@@ -2279,7 +2279,7 @@ PLAN.md §3 に書いた。要点：
 | HYD-20 STATUS メッセージ | 済（HYD PRESS ENG・HYD PRESS DEM・HYD OVHT SYS・HYD RSVR PRESS・HYDIM：ATA29_32 p.137） |
 | HYD-21 スタンドパイプ | 済 |
 | HYD-22 FLT CONTROL HYD POWER | 済（操縦系統 4-1 段 4 で FCTL-20 として：遮断弁 8 個、VALVE CLOSED、>FLT CONT VLVS、舵面の門から系統を外す） |
-| HYD-23 カスタム acf の舵面別割り当て | 未（要確認） |
+| HYD-23 カスタム acf の舵面別割り当て | 済（2026-12-19 に確かめた：値のある舵面はすべてプラグインが `override_control_surfaces` で書くので効かない。manual reversion は両 acf とも 0.0（前の「1.0」は誤り）。acf の値は戻さない。コードと X-Plane の DataRefs.txt で確かめ、X-Plane では試していない。notes/ATA-29.md §19） |
 | HYD-24 故障の入力 | 済（2026-11-04、故障の窓の F0：EDP・demand pump・系統の漏れ。notes/ATA-29.md §10） |
 
 ## 空圧（1-5）の GAP の状態

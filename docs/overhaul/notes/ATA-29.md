@@ -302,7 +302,7 @@ HYD OVHT SYS       = TEMP > 104 °C
 
 - 両 acf とも X-Plane の油圧モデルは有効：エンジンポンプはエンジン 1・4 → 系統 1（A）、2・3 → 系統 2（B）（`acf/_hyd_engn_pump_0123` = 1,2,2,1）。電動ポンプ 1 台が両系統（`acf/_hyd_ele_pump_0123/0` = 3）。脚・ブレーキ・ノーズステアリング・フラップ・スラット・操縦系が油圧依存（`acf/_hyd_gear`・`_hyd_brakes`・`_hyd_nw_steer`・`_hyd_flaps`・`_hyd_slats`・`_hyd_flightcons` = 3）。油圧喪失時の操縦系とブレーキの残存比（Plane Maker の manual reversion）は 1.0（`acf/_no_hydro_force_mult_flcons`・`_brakes`）。脚の油圧故障時の振る舞いは `_hyd_gear_fail_mode` 2・`_hyd_gear_fail_speed` 200 で、「200 KIAS 未満なら下げて固定」と `推定`（Plane Maker Manual の 3 択の説明と速度値から）。これらは 2 つの acf で同じ。
 - カスタム acf だけが舵面ごとの系統（`_wing/n/_*_hyd0123`）を持つ。値は 1・2・5・6。X-Plane 12 の油圧は A/B/C の 3 系統（DataRefs.txt の `engine_pumpA/B/C`、`hydraulic_pressure_1/2/3`）なので、ビット 1=A、2=B、4=C と `推定`。C にはポンプが割り当てられていない。
-- 舵面への影響：プラグインは毎フレーム `override_control_surfaces` = 1 にし（`B747.19.xt.hydraulics_override.lua:1119`）、舵面角を自分で書く。manual reversion も 1.0。したがって、カスタム acf の舵面別割り当ては舵面の動きに効かない見込み（`推定`、要確認）。コードは acf の `_hyd*` を読まない。
+- 舵面への影響：プラグインは毎フレーム `override_control_surfaces` = 1 にし（`B747.19.xt.hydraulics_override.lua:1119`）、舵面角を自分で書く。manual reversion も 1.0。したがって、カスタム acf の舵面別割り当ては舵面の動きに効かない見込み（`推定`、要確認）。コードは acf の `_hyd*` を読まない。→ 2026-12-19 に確かめた（§19）：効かない。manual reversion は両 acf とも 0.0 で、「1.0」は誤り。
 - 舵面以外への影響（こちらが問題）：
   - `B747.20.xt.hydraulics.lua:245-280` が ENGINE pump スイッチに合わせて `sim/operation/failures/rel_hydpmp`〜`rel_hydpmp4` を毎フレーム 0/6 に書く。XP12 ではこれは「Hydraulic System 1〜4 (pump fail)」（DataRefs.txt）で、エンジン単位ではない。さらに `electric_hydraulic_pump_on` = 1 を毎フレーム書く（同 286-325）。
   - 結果：X-Plane 側の油圧はほぼ常に加圧され、X-Plane が自前で動かす脚（`B747.10.xt.gear.lua` は X-Plane の gear handle を使う）、ブレーキ、20 kt 未満のノーズステアリング（override 0 のとき）は、プラグインの 4 系統モデルと無関係に動く。
@@ -362,7 +362,7 @@ HYD OVHT SYS       = TEMP > 104 °C
 | HYD-20 | 欠落 | 低 | M | 油圧の STATUS メッセージ（ポンプ圧、過熱、リザーバ与圧、HYDIM バス）が無い。STATUS のメッセージ欄自体が固定 1 ページで未実装（ATA 31 と共通） | ATA29_32 p.136 | `B747.60.xt.fltInst02.lua:3432-3433` |
 | HYD-21 | 欠落 | 低 | S | スタンドパイプ：量 0.00 で EDP だけが吸入を失い、demand pump は残量で回る。現状は `restotal` ≤ 0.1 で系統圧を丸ごと 0 にする | ATA29_32 p.104 | `B747.19.xt.hydraulics_override.lua:95-114` |
 | HYD-22 | 欠落 | 低 | M | FLT CONTROL HYD POWER（系統ごとの TAIL/WING 遮断弁と VALVE CLOSED 灯）が無い。灯の明るさは常に 0、Lua 側にスイッチのコマンドも無い（3D の操作子の有無は未確認） | FCOM p.940、ATA22 p.18 | `B747.90.xt.lighting.lua:1381-1389` |
-| HYD-23 | 挙動の誤り | 低 | S | ACF_DIFF §3.5：カスタム acf の舵面別油圧割り当て（1・2・5・6）。`override_control_surfaces`=1 と manual reversion 1.0 のため舵面には効かない見込み。コードはこの値を読まない。ビット 4 は X-Plane の系統 C（ポンプ無し）と `推定`。要確認、必要なら 0 に戻す | ACF_DIFF §3.5、DataRefs.txt | `B747.19.xt.hydraulics_override.lua:1119` |
+| HYD-23 | 挙動の誤り | 低 | S | ACF_DIFF §3.5：カスタム acf の舵面別油圧割り当て（1・2・5・6）。`override_control_surfaces`=1 と manual reversion 1.0 のため舵面には効かない見込み。コードはこの値を読まない。ビット 4 は X-Plane の系統 C（ポンプ無し）と `推定`。要確認、必要なら 0 に戻す。→ 2026-12-19 に確かめた：効かないので戻さない（§19） | ACF_DIFF §3.5、DataRefs.txt | `B747.19.xt.hydraulics_override.lua:1119` |
 
 - 件数：高 10（HYD-01, 02, 03, 04, 05, 06, 09, 11, 14, 15）、中 5（HYD-08, 10, 12, 13, 16）、低 8（HYD-07, 17, 18, 19, 20, 21, 22, 23）。合計 23。
 - 正しく実装されている点：AP サーボ L/C/R の系統 3/1/2 依存（`B747.70.xt.autopilot.lua:2480-2497`）、昇降舵 4 枚・lower rudder・spoiler 3 群・TE flap 内外の系統の組（`B747.19.xt.hydraulics_override.lua:214-269`・`288`・`301-313`）、synoptic の数値表示の更新間隔（0.5 秒、10 psi 丸め、`B747.19.xt.hydraulicsmodel.lua:466-477`）、demand pump セレクタのコマンドと位置（系統 4 のみ AUX、`B747.20.xt.hydraulics.lua:149-191`）。
@@ -388,7 +388,7 @@ HYD OVHT SYS       = TEMP > 104 °C
 - X-Plane 側：
   - `rel_hydpmp`〜`rel_hydpmp4` = 6 で X-Plane の系統 A/B の圧（`sim/cockpit2/hydraulics/indicators/hydraulic_pressure_1/2/3`）がどう変わるか。電動ポンプ（`electric_hydraulic_pump_on`=1）で保たれるか。電動ポンプの電源（`acf/_esys_bus_bit_add/rel_hyd_pump_ele` = 0 の意味）。
   - 上が 0 になったとき、脚の「200 KIAS 未満で下げ固定」が飛行中に発動するか。ブレーキ・ノーズステアリングへの影響（manual reversion 1.0 の効き方）。
-  - `override_control_surfaces` = 1 のとき、カスタム acf の舵面別割り当て（`_hyd0123`）が舵面・スピードブレーキに本当に効かないか。`_hyd0123` のビットの意味。
+  - `override_control_surfaces` = 1 のとき、カスタム acf の舵面別割り当て（`_hyd0123`）が舵面・スピードブレーキに本当に効かないか。`_hyd0123` のビットの意味。→ 2026-12-19：効かない（§19）。ビットの意味は確かめていない。
   - `SHOW_LESS 0.0` が「< 0」か「≤ 0」か（系統 4 の DEM OFF 表示）。
 - 資料に無いもの（`推定` で決めて試験する）：
   - ADP の 10 秒タイマーの種類（立ち上がり／立ち下がり）。
@@ -496,3 +496,15 @@ MMEL（p.176–178、29-4〜29-6）の品目から、EDP の圧力スイッチ�
   - 作り：リザーバの圧を系統ごとに持つようにした（前は 1 つで、4 つ一緒に出た：HYD-18）。故障した系統は空気を受けず、抽気が無いときと同じ速さ（`RSVR_DECAY_S` 300 秒、前からの推定）で下がる。45 psi からなら約 10 分で STATUS HYD RSVR PRESS n と synoptic の RSVR PRESS n が出る。故障を消すと元の圧に戻る。
   - 推定・作っていないもの：与圧の源は、前と同じく左右のダクトの高い方 1 つ（strut ごとの源の違いは作っていない）。リザーバの圧が下がっても、ポンプには効かせない（資料に効き方が無い）。
 - 試験：`tests/hyd/hyd_model_test.lua`（EDP 2 のスイッチと EDP 2・3 の故障、AUX 4、リザーバ 2。故障と、戻したとき）、`tests/hyd/hyd_module_test.lua`（dataref を通して、ENGINE PUMP 2 OFF で灯・メッセージ・ACMP 2 が出ない、リザーバ 3 の STATUS と synoptic）。
+
+## 19. カスタム acf の舵面ごとの油圧の割り当て（HYD-23。2026-12-19 に確かめた：コードと X-Plane の DataRefs.txt で。X-Plane では試していない）
+
+- カスタム acf だけが `_wing/n/_*_hyd0123` に値を持つ（18 か所。ACF_DIFF §3.5。最初のコミット 936222b0 から同じ）。純正はすべて 0。
+- この値が効きうるのは、X-Plane が自分で動かす舵面だけ。今のプラグインは、値のある舵面をすべて自分で書いている：
+  - `B747.19.xt.hydraulics_override.lua:480` が `override_control_surfaces` を毎回 1 にする。X-Plane の DataRefs.txt では「個々の舵面（例：`sim/flightmodel/controls/lail1def`）を上書きする」。
+  - 書いている舵面：エルロン（`wing2l/r_ail1def`、`wing4l/r_ail2def`）、昇降舵（`hstab1/2_elv1/2def`）、方向舵（`vstab2_rud1/2def`）、スポイラー（`wing1`〜`wing3` の `spo*def`）、`_wing/0`・`1` の speedbrake（`sim/flightmodel2/wing/speedbrake1_deg[0]`・`[1]`：スポイラー 6・7。同 293–294 行）、フラップ。
+  - 値のある舵面（`_wing/0`・`1` の sbrk1 と spoi1、`_wing/2`・`3` と `6`・`7` のエルロン、`_wing/4`・`5` の spoi1・spoi2、`_wing/8`・`9` の昇降舵、`_wing/11` の方向舵）は、すべてこの中にある。
+- X-Plane の manual reversion（`acf/_manual_reversion_rat`）は、両 acf とも最初から 0.0。§6.1・§9 と HYD-23 の行の「1.0」は誤り。
+- X-Plane の系統 A・B は、プラグインが毎フレーム `electric_hydraulic_pump_on` = 1 を書いて加圧している（`B747.20.xt.hydraulics.lua:250`）。ポンプの故障（`rel_hydpmp*`）を書く所はコメントにしてある。X-Plane の油圧で動くのは X-Plane が自分で動かす脚・ブレーキなどで、その扱いは HYD-11・GEAR-09。
+- 結論：割り当ては舵面に効かないので、acf の値は 0 に戻さない（戻しても動きは変わらず、acf の手順の手間だけになる）。
+- 確かめていないこと：`_hyd0123` のビットの意味（1=A、2=B、4=C は §6.1 の `推定` のまま）。X-Plane での確かめ（X-Plane の油圧を抜いて舵面が動くか）はしていない。
