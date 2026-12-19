@@ -265,4 +265,26 @@ rt:set(WARNING, 22, 0)
 rt:set("laminar/B747/engines/type", 0)
 frames(0.5)
 
+-- (2026-12-19, WARN-03) the FIRE/OVHT TEST's bell through the glue: >TEST
+-- IN PROG (the fire module's warning 24) with the fire lights lit (the
+-- detection powered: annunciators/engine_fires), stopped by the master
+-- reset (FCOM p.919, ATA31 p.173)
+local BELL = "laminar/B747/warning/warning_bell"
+local FIRE_LIGHTS = "laminar/B747/annunciators/engine_fires"
+rt:set(WARNING, 24, 1)              -- >TEST IN PROG
+for i = 0, 4 do rt:set(FIRE_LIGHTS, i, 1) end
+frames(0.5)
+T.equal(get(BELL), 1, "fire test: the bell")
+T.equal(get("laminar/B747/warning/master_warning"), 1, "fire test: master WARNING")
+rt:command("laminar/B747/button_switch/warn_caut_capt", 0.1)
+frames(1)
+T.equal(get(BELL), 0, "fire test: the master reset stops the bell")
+rt:set(WARNING, 24, 0)
+rt:set(WARNING, 20, 1)              -- >FIRE TEST PASS
+frames(0.5)
+T.equal(get(BELL), 0, "fire test: PASS, the bell stays off")
+rt:set(WARNING, 20, 0)
+for i = 0, 4 do rt:set(FIRE_LIGHTS, i, 0) end
+frames(0.5)
+
 T.done()

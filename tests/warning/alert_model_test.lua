@@ -762,4 +762,46 @@ do
     T.check(not out.master_warning, "the warning gone: out")
 end
 
+-- (2026-12-19, WARN-03) the FIRE/OVHT TEST: the bell and master WARNING
+-- while the test runs with the detection powered (a fire light lit); one
+-- master reset silences the bell for the whole test, TEST IN PROG becoming
+-- FIRE TEST PASS included; a new test rings it again; no bell without a
+-- fire light (the detection unpowered: FIRE TEST FAIL alone). FCOM p.919,
+-- ATA31 p.173
+do
+    local s, inp = flying()
+    alerts(inp, {{">TEST IN PROG", "warning"}})
+    inp.fire_lights = true
+    local out = run(s, inp, 0.5)
+    T.check(out.aural.bell and out.master_warning, "fire test: the bell and master WARNING")
+    out = push(s, inp, "master_reset")
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell and not out.master_warning, "fire test: the master reset stops the bell and the light")
+    alerts(inp, {{">FIRE TEST PASS", "warning"}})
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell, "fire test: PASS replacing TEST IN PROG, the bell stays off (the same test)")
+    T.check(out.master_warning, "fire test: PASS, a new warning message, lights master WARNING (FCOM p.1532)")
+    alerts(inp, {})
+    inp.fire_lights = false
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell and not out.master_warning, "fire test released: all off")
+    alerts(inp, {{">TEST IN PROG", "warning"}})
+    inp.fire_lights = true
+    out = run(s, inp, 0.5)
+    T.check(out.aural.bell, "a new fire test: the bell again")
+    alerts(inp, {{">FIRE TEST PASS", "warning"}})
+    out = run(s, inp, 0.5)
+    T.check(out.aural.bell, "not reset: the bell through PASS while the switch is held")
+    alerts(inp, {})
+    inp.fire_lights = false
+    run(s, inp, 0.5)
+    alerts(inp, {{">FIRE TEST FAIL", "warning"}})
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell and out.master_warning, "no fire light (the detection unpowered): no bell, FAIL lights master WARNING")
+    alerts(inp, {})
+    inp.fire_lights = true
+    out = run(s, inp, 0.5)
+    T.check(not out.aural.bell, "a fire light without a test message: no bell from the test (a fire rings by its message)")
+end
+
 T.done()

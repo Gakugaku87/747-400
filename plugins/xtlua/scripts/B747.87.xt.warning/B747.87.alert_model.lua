@@ -57,6 +57,16 @@ M.LANDING_SHOWN = {["AUTOPILOT"] = true, ["AUTOTHROT DISC"] = true, ["NO AUTOLAN
 -- siren comes back when the flaps become a cause after the reset.
 M.BELL = {["FIRE APU"] = true, ["FIRE CARGO AFT"] = true, ["FIRE CARGO FWD"] = true,
     ["FIRE ENG"] = true, ["FIRE WHEEL WELL"] = true}
+-- (2026-12-19, WARN-03) the FIRE/OVHT TEST: its detectors' alarms ring the
+-- bell through the master monitor cards as a fire does (FCOM p.919: the
+-- fire bell rings and master WARNING lights; ATA31 p.173: the bell stops
+-- with a master WARNING light pushed and sounds again for a new fire
+-- warning). The test runs while a test message shows and a fire light is
+-- lit (the detection powered: `inp.fire_lights`); one master reset silences
+-- it for the rest of the test (TEST IN PROG becoming FIRE TEST PASS or FAIL
+-- is the same test). Before, the .snd rang the bell from the test switch
+-- itself, never stopped by the master reset
+M.FIRE_TEST = {["TEST IN PROG"] = true, ["FIRE TEST PASS"] = true, ["FIRE TEST FAIL"] = true}
 -- (2026-12-19) The 405 and 570 silence OVERSPEED's siren with the master
 -- reset too (FCOM p.1552; the 109 before the SB not: p.1551), the GE
 -- airplane's (`inp.overspeed_reset`); before, never (the 109's for all).
@@ -112,6 +122,7 @@ function M.inputs()
         status_active = {},                      -- the STATUS messages raised now (names)
         status_page_shown = false,               -- the STATUS page on the secondary EICAS
         gpws_warning = false,                    -- PULL UP or WINDSHEAR on the PFDs (the GPWS)
+        fire_lights = false,                     -- an engine or APU fire light lit (the fire detection)
         ap_siren = false,                        -- the 570 (GE): >AUTOPILOT DISC sounds the siren
         overspeed_reset = false,                 -- the 570 (GE): the master reset silences OVERSPEED's siren
         config_gear_lever = false,               -- CONFIG GEAR caused by a closed thrust lever only
@@ -130,6 +141,7 @@ function M.new()
         recall_s = 0,
         master_warning = false, master_caution = false,
         gpws_warning = false,
+        fire_test = false, fire_test_silenced = false,   -- the FIRE/OVHT TEST's bell (WARN-03)
         wailer_until = 0,
         takeoff_armed = false,   -- slow on the ground since the last flight
         to_caution = false, to_rotated_at = nil,
@@ -412,6 +424,15 @@ function M.update(s, inp, dt)
     -- (FCOM p.1532, p.1555; not an EICAS message, so without its inhibits)
     if inp.gpws_warning and not s.gpws_warning then s.master_warning = true end
     s.gpws_warning = inp.gpws_warning
+    -- (WARN-03) the FIRE/OVHT TEST: a new test rings the bell again
+    local fire_test = false
+    if inp.fire_lights then
+        for name, rec in pairs(s.seen) do
+            if rec.announced and not rec.hidden and M.FIRE_TEST[(M.classify(name))] then fire_test = true end
+        end
+    end
+    if fire_test and not s.fire_test then s.fire_test_silenced = false end
+    s.fire_test = fire_test
     -- (2026-11-12 review SF-6) not within the takeoff inhibits: the lights
     -- lit before them cannot be put out until they end, and what came up in
     -- them announces at their end (FCOM p.1594-1595); before, a push put the
@@ -420,6 +441,7 @@ function M.update(s, inp, dt)
     local inhibit = ph.to_caution or ph.to_warning
     if inp.master_reset and not inhibit then
         s.master_warning, s.master_caution = false, false
+        s.fire_test_silenced = true
         for _, rec in pairs(s.seen) do
             rec.pending = false
             if rec.announced then rec.silenced = true end
@@ -452,6 +474,7 @@ function M.update(s, inp, dt)
             end
         end
     end
+    if s.fire_test and not s.fire_test_silenced then bell = true end
 
     -- the list ---------------------------------------------------------------
     local warnings, memos = {}, {}

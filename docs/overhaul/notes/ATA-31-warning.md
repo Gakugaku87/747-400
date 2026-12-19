@@ -725,3 +725,24 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - 新しいシナリオ `s536_mawea_power`（空中）：STANDBY POWER OFF と AC BUS 1・2 の故障で MAWEA の電源だけを無くし、後方貨物室の煙で FIRE CARGO AFT。メッセージは出て、master WARNING とベルは無い。STANDBY POWER を AUTO に戻すと master WARNING とベル、master リセットで止まる。
   - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
 - X-Plane：（2026-12-19、`s536`）22 合格・0 不合格。STANDBY POWER OFF と AC BUS 1・2 の故障で main standby bus と F/O transfer bus が切れ（CAPT transfer bus と battery bus は残る）、FIRE CARGO AFT はメッセージだけが出て、master WARNING とベルは無かった。STANDBY POWER を AUTO に戻すと master WARNING とベルが出て、master リセットで止まり、メッセージは残った。Lua の誤りは 0。キットの `cas` の一覧で warning が 2 回ずつ並んだのは、EICAS が 2 ページになり、warning がどのページの上にも出るため（キットは 2 ページ分の行を読む。表示の誤りではない）。
+
+## 27. FIRE/OVHT TEST のベルを警報のモデルから鳴らし、master リセットで止める（WARN-03 の残り、2026-12-19）
+
+- 問い（WARN-03 の残り）：火災の試験のベルは、.snd が FIRE/OVHT TEST のボタン（`laminar/B747/fire/fire_ovht/button_pos`）で直に鳴らしていた。master リセットで止まらず、警報の電源（§26）にもよらなかった。
+- 資料：
+  - FCOM p.919（8.20.7）：109 の手動の試験では、ベルが鳴り、master WARNING 灯が点き、TEST IN PROG が出る。終わると FIRE TEST PASS か FAIL に置き換わる。離すと試験のメッセージは全部消える。
+  - ATA31 p.173（31-51 p.91）：火災の離散信号は master monitor card の火災の論理に入り、master WARNING 灯とベル（ASC）を出す。条件が消えるか master WARNING 灯を押すと、灯もベルも止まる。新しい火災の警報でまた出る。
+  - FCOM p.910：試験は全部の検知器に試験の信号を入れる（ノート ATA-26.md §4.7）。
+- 作り：
+  - 警報のモデル（`B747.87.alert_model.lua`）：試験のメッセージ（TEST IN PROG・FIRE TEST PASS・FIRE TEST FAIL）が出ていて、火災の灯（`laminar/B747/annunciators/engine_fires[0-4]`：エンジンと APU。試験でも点く）が 1 つでも点いている間を「試験」とし、ベルを鳴らす。新しい試験の始まりでまた鳴る。master リセットで、その試験の終わりまで止める。
+  - TEST IN PROG が FIRE TEST PASS か FAIL に変わっても同じ試験とする（検知器の試験の信号は続いている）。master WARNING 灯は今までどおりメッセージで点く（PASS・FAIL も新しい warning のメッセージなので、リセットの後にまた点く：FCOM p.1532）。
+  - 火災の灯が 1 つも点いていない（検知の電源が無い：FIRE TEST FAIL だけ）ときはベルを鳴らさない（推定：火災の信号が master monitor card に届かないため）。
+  - グルー（`B747.87.xt.alerts.lua`）：火災の灯 5 つを読み、`fire_lights` としてモデルに渡す。
+  - .snd（`fmod/747-400_custom.snd` と手元の `747-400.snd`）：試験のボタンで直に鳴らす 2 つ（`fire bell`・`fire bell_old`）を消した。ベルは `warning_bell` だけで鳴る。
+- 残す：地上の APU の火災のホーン（`laminar/B747/fire/apu_horn`）は今までどおり火災のモジュール。
+- 試験：
+  - `alert_model` 191 件（+9）：試験でベルと master WARNING、master リセットで止まる、PASS に変わっても止まったまま（master WARNING は点く）、離すと消える、新しい試験でまた鳴る、リセットしなければ PASS の間も鳴る、火災の灯が無いとベルは無い、試験のメッセージが無い火災の灯だけではベルを鳴らさない。
+  - `alerts_module` 77 件（+4）：グルーを通して、TEST IN PROG と火災の灯でベル、master リセットで止まる、PASS でも止まったまま。
+  - `s22_fire_engine_apu`：試験中のベル、master リセットで止まる、PASS でも止まったまま、を足した。
+  - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
+- X-Plane：（2026-12-19、`s22`）48 合格・0 不合格。FIRE/OVHT TEST でエンジンと APU の火災の灯が点き、TEST IN PROG と master WARNING とベル。master リセットでベルが止まり、FIRE TEST PASS に変わっても止まったまま。試験の後のエンジン 2 の火災で、ベルがまた鳴った。Lua の誤りは 0。

@@ -37,6 +37,9 @@ simDR_alert_engine_N2           = find_dataref("sim/flightmodel/engine/ENGN_N2_"
 simDR_alert_pitch               = find_dataref("sim/flightmodel/position/theta")
 simDR_alert_radio_alt           = find_dataref("sim/cockpit2/gauges/indicators/radio_altimeter_height_ft_pilot")
 B747DR_alert_gpws_warning       = find_dataref("laminar/B747/gpws/warning")
+-- (2026-12-19, WARN-03) the engine and APU fire lights: the fire detection's
+-- alarms, the FIRE/OVHT TEST's too (B747.35.xt.fire.lua)
+B747DR_alert_fire_lights        = find_dataref("laminar/B747/annunciators/engine_fires")
 -- the engine type (the simconfig's: 1 GE): the 570's >AUTOPILOT DISC siren
 B747DR_alert_engine_type        = find_dataref("laminar/B747/engines/type")
 -- (2026-11-20, N19-WARN-02) CONFIG GEAR by a closed thrust lever only (the
@@ -193,6 +196,11 @@ local function read_inputs(inp, t)
     inp.pitch = simDR_alert_pitch
     inp.radio_alt = simDR_alert_radio_alt
     inp.gpws_warning = B747DR_alert_gpws_warning == 1
+    local fire_lit = false
+    for i = 0, 4 do
+        if B747DR_alert_fire_lights[i] > 0.5 then fire_lit = true end
+    end
+    inp.fire_lights = fire_lit
     local afds = B747DR_alert_afds_status
     inp.land_2_3 = afds == 3 or afds == 4          -- LAND 2, LAND 3 (autopilot init script)
     inp.ap_siren = B747DR_alert_engine_type == 1   -- the 570 (GE); PW and RR the wailer (RR: estimate)
