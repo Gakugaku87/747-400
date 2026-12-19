@@ -2,10 +2,14 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午後（警告の WARN-03：FIRE/OVHT TEST のベルを .snd の直結から警報のモデルに移し、master リセットで止まるようにした。notes/ATA-31-warning.md §27）。その前は 2026-12-19 午後（警告の WARN-22：master WARNING 灯と警報の音を MAWEA の電源（main standby bus か F/O transfer bus）で、音はさらにスピーカーの 28 V DC（main battery bus か DC bus 1）で出すようにした。notes/ATA-31-warning.md §26）。
+最終更新：2026-12-19 午後（APU 火災のホーンと地上呼出のホーンの音を .snd に結んだ。notes/ATA-26.md §15）。その前は 2026-12-19 午後（警告の WARN-03：FIRE/OVHT TEST のベルを .snd の直結から警報のモデルに移し、master リセットで止まるようにした。notes/ATA-31-warning.md §27）。
 
 ## いまどこか
 
+- **APU 火災のホーンと地上呼出のホーンの音（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-26.md §15。
+  - 前：`laminar/B747/fire/apu_horn` と `laminar/B747/call_pnl/grnd/horn` は dataref だけで、音が無かった。
+  - 今：音のバンクの唯一のホーン（`ground_horn`。IRS がバッテリーで動くときのホーンと同じ音）を、右の胴体脚の脚格納部（APU 火災：FCOM p.913）と前脚室（GND の呼出 3 秒：FCOM p.698、p.720）で鳴らす。`747-400_custom.snd` と手元の `747-400.snd`。
+  - X-Plane：Log.txt に音の誤りは無し（6 回の読み込み）。音そのものは利用者が耳で確かめる。
 - **警告の WARN-03：FIRE/OVHT TEST のベル（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §27。
   - 前：.snd が試験のボタンで直にベルを鳴らしていた。master リセットで止まらず、警報の電源（WARN-22）にもよらなかった。
   - 今：試験のメッセージ（TEST IN PROG・FIRE TEST PASS・FAIL）と火災の灯で警報のモデルがベルを鳴らし、master リセットでその試験の終わりまで止める（FCOM p.919、ATA31 p.173）。.snd の試験のボタンのベル 2 つは消した。
@@ -1403,7 +1407,7 @@
 1. 承認済みのパネル（カスタム acf）の変更：全部済。3-1 の ECS synoptic の上半分と流れの線（AIR-15、PNEU-11）が最後。PNEU-09（主 EICAS のダクト圧の表示条件）は 3-1 段 1 の data block の条件（FCOM p.585 と ATA21 p.451）で済。承認の一覧に無い 2 件（客室高度の赤い数字の桁、data block の LDG ALT の消去。AIR-18）も、2026-10-24 に利用者の承認を得て入れた。済：`.snd` の警報音、1-3 の PG と 3〜10 ページ、1-3 の STATUS ページと cue、1-4 の HYD synoptic（HYD-19。記号の色と不作動項目の絵は 2026-10-23 夕方に新しい画像で）と RSVR PRESS（HYD-18）、1-1 の synoptic の ISLN・DRIVE の枠・UTILITY と GALLEY の色、STAT のバッテリーの値と CHG/DIS、1-5 のダクト圧の色（PNEU-10）。変更の一覧は ACF_DIFF.md §5、画像は `docs/overhaul/tools/make_synoptic_images.ps1` で作る。
 2. 3-1（空調・与圧・機器冷却）：段 1（パックと与圧、機器冷却と ER 開始のスイッチ）、段 2（温度制御と貨物室の温度・暖房）、段 3（ECS synoptic のパネル）は済。故障の入れ方（パック・ファン・機器冷却・温度制御）も 2026-11-04 に済（notes/ATA-21.md §10。CPC は前から `air/fail/cpc`）。AIR-18 のパネルの 2 件も済。
 3. 3-2（防氷・防雨）：済（下の「防氷・防雨（3-2）の GAP の状態」）。残りは逆推力中の NAI 弁の閉（ICE-05）、ウォッシャー・防雨剤・WSHLD AIR（ICE-10。ウォッシャーは 3D のスイッチがあり効果が要る。防雨剤と WSHLD AIR は 3D の操作子が要る）。防氷の推力補正（ICE-11）は EEC の定格の表で済（2026-10-23〜11-14。2026-12-04 にこの行を直した）。3-3（酸素）：済（下の「酸素（3-3）の GAP の状態」）。
-4. 3-4（火災防護）：段 1・2 は済。残りは M869（脚格納部の APU 火災パネル）と APU のホーンの音、クルーレストの煙での空調の停止、貨物機の主デッキ（FIRE-19）。ダクトリークの抽気への影響（PNEU-03）は 2026-11-04 に済。
+4. 3-4（火災防護）：段 1・2 は済。残りは M869（脚格納部の APU 火災パネル）、クルーレストの煙での空調の停止、貨物機の主デッキ（FIRE-19）。ダクトリークの抽気への影響（PNEU-03）は 2026-11-04 に済。APU 火災のホーンの音は 2026-12-19 に .snd に結んだ（notes/ATA-26.md §15）。
 5. 4-1（操縦系統）：小さな修正（FCTL-04・14・19・23）、段 1（フラップの FCU：`B747.45.fcu_model.lua`）、段 2a（SRM のうち外側エルロンのロックアウトとラダー比変換器：`B747.45.srm_model.lua`）、段 2b（SRM の安定板トリム：手動・ALTN・オートトリム・cutout と自動遮断・制限・速さ・column cutout・AP との関係・メッセージ。AP が外れても AP の昇降舵の指令が残る誤りも）、段 2c（speed trim と STAB SPEED TRIM、グリーンバンドの 3 帯と CONFIG STAB の帯：`B747.45.greenband_model.lua`）、段 3（スピードブレーキ：自動展開と格納、SPEEDBRAKE AUTO、>SPEEDBRAKES EXT、空中の CONFIG SPOILERS を貨物機だけに、CONFIG GEAR の着陸フラップ：`B747.45.speedbrake_model.lua`）は済。段 4（横操縦：エルロンのプログラマ、スポイラーの横操縦とミキサー、スピードブレーキの段、スポイラー 6・7 と主翼 2 の X-Plane の面、エルロントリムの権限：`B747.19.lateral_model.lua`。後半で FLT CONTROL HYD POWER とヨーダンパーの INOP）も済。フラップの拡大・代替の表示（FCTL-12）も 2026-11-04 に済。4-1 の残りは、空力の項目で扱う昇降舵の舵角（FCTL-18）、acf の値の確認（FCTL-22）、FCTL-10 の前脚の圧力スイッチの設定値（資料に無い。>STAB GREENBAND と STATUS の STAB GREENBAND は 2026-11-04 に入れた：c2c8554a、`B747.45.greenband_model.lua:49`。故障の窓でスイッチが FWD・AFT を読むときだけ出る）。4-2（脚・ブレーキ・ステアリング）は済（下の 5a）。着陸の試験は `tests/flight/tools/landing.sh`（RJAA 34L、TESTING.md §4.2）で回せる。舵面への書き出し（controlObject）は残す。下の「操縦系統（4-1）の GAP の状態」。2026-12-04 にこの行を直した。
 5a. 4-2（脚・ブレーキ・ステアリング）：段 1〜5 は済。tiller の軸が無い利用者のための「ペダルを tiller に」はそのまま、逆推力の hold コマンドは離したら reverse idle（利用者、2026-10-25）。残りはドアの箱の空箱（AIR/GND SYSTEM と STATUS の A/G DISAGREE・GEAR MONITOR・GEAR TILT は 2026-11-04 に済：GEAR-22。PARK BRK VALVE は資料に見つからない。CONFIG GEAR の保持と GND PROX GEAR OVRD（GEAR-17）も 2026-11-04 に済。保持はその後やめた：フラップの分は 2026-11-13、レバーの分は 2026-11-24 から保持しない：GEAR-17）。段階 4 の区切りの全シナリオは合格（2026-10-25：日誌）。2026-12-04 にこの行を直した。
 5b. 5-1（航法センサーと無線）：段 1（エアデータ）、段 2（IRS・GPS）、段 4（電波高度計・GPWS。音声は 405 の組）、段 5（トランスポンダ・TCAS Ver 7.0、ND の TCAS 表示）、段 5c（気象レーダー：570 型のパネルの論理、R/T と電源、安定化の IRU、ND の注記）、段 5d（PFD の TCAS RA の表示、トランスポンダのコード表示、ND の気象レーダーの故障とゲインの注記）は済。段 3（無線の同調）は、FMC の段 10b・10c（VOR・ADF の同調と NAV RADIO、ILS の同調と PFD の ILS の目盛）として 2026-11-01 に済（df075e47・9fd532a6、`B747.68.tune_model.lua:146`・`:252`）。2026-12-04 にこの行を直した。
@@ -2707,7 +2711,7 @@ PLAN.md §3 に書いた。要点：
 | COM-12 RTP の OFF | 済（7-1a） |
 | COM-13 受信の自動 ON と 121.5 | 済（7-1b） |
 | COM-14 コピーの誤りと初期化 | 済（7-1b） |
-| COM-15 interphone・PA・呼出パネル | 一部（2026-12-04、N19-COM-01、notes/ATA-23.md §14：貨物機の呼出パネル。GND・CARGO・CREW REST L・R からの呼出（コマンド `laminar/B747/call_pnl/<st>/call_in`：シムに地上員はいない）でその灯が 60 秒、全部の ACP の FLT CALL とチャイム、FLT の MIC（R/T・INT）で FLT CALL と灯が消える（どの灯が消えるかは資料に無く全部：推定）、GND スイッチ（コマンド `call_pnl/grnd/call_switch`）で前脚室のホーン 3 秒（`call_pnl/grnd/horn`。音は無い）。電源は APU battery bus（COMM p.7、p.8）。FCOM p.697-698、p.720、COMM p.12。旅客機は地上員の呼出の FLT CALL だけ。チャイムは今の hi chime（COMM は LO CHIME：.snd の変更が要り、利用者の判断）。3D の呼出パネルはこの灯の dataref を使っていないので、操縦室では見えない（3D は対象外）。interphone と PA は残り。X-Plane `s482`・`s212`） |
+| COM-15 interphone・PA・呼出パネル | 一部（2026-12-04、N19-COM-01、notes/ATA-23.md §14：貨物機の呼出パネル。GND・CARGO・CREW REST L・R からの呼出（コマンド `laminar/B747/call_pnl/<st>/call_in`：シムに地上員はいない）でその灯が 60 秒、全部の ACP の FLT CALL とチャイム、FLT の MIC（R/T・INT）で FLT CALL と灯が消える（どの灯が消えるかは資料に無く全部：推定）、GND スイッチ（コマンド `call_pnl/grnd/call_switch`）で前脚室のホーン 3 秒（`call_pnl/grnd/horn`。音は 2026-12-19 から .snd の `ground_horn`：notes/ATA-26.md §15）。電源は APU battery bus（COMM p.7、p.8）。FCOM p.697-698、p.720、COMM p.12。旅客機は地上員の呼出の FLT CALL だけ。チャイムは今の hi chime（COMM は LO CHIME：.snd の変更が要り、利用者の判断）。3D の呼出パネルはこの灯の dataref を使っていないので、操縦室では見えない（3D は対象外）。interphone と PA は残り。X-Plane `s482`・`s212`） |
 | COM-16 F/O の ACP の音量ノブ（3D） | 済（2026-12-19、notes/ATA-23.md §15：OBJ の下げのコマンドを vol_dn に。RTP の offside 灯と CALL パネルの押しボタンは 3D の形が要り、残す） |
 
 ## 照明（7-2）の段取りと GAP の状態
