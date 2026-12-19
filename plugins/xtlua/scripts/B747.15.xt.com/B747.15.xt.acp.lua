@@ -96,11 +96,24 @@ for _, ch in ipairs(AM.CALLS) do
         if phase == 0 then B747_acp_call(ch) end
     end)
 end
+-- (WARN-20, 2026-12-19; notes/ATA-31-warning.md §25) a VHF or HF
+-- transceiver keyed through a powered panel (ATA34_2 p.481: its key event
+-- to the FMCs' crew alertness monitor): laminar/B747/fms/crew_action (the
+-- FMS's, xtlua_keysystems) changed to 4,000,000 and this module's count
+-- (B747.68.xt.fms.lua's update_alertness)
+B747DR_acp_crew_action = find_dataref("laminar/B747/fms/crew_action")
+local crewKeys = 0
+local function crew_key(seat, kind)
+    if AM.radio_keyed(acpState, seat, kind) and seat_powered(seat) then
+        crewKeys = (crewKeys + 1) % 1000000
+        B747DR_acp_crew_action = 4000000 + crewKeys
+    end
+end
 -- a PTT keyed (the com module's PTT handlers): R/T or INT resets a call;
 -- (COM-06) the microphone keyed until released
 function B747_acp_ptt(seat, kind)
     AM.ptt(acpState, seat, kind)
-    AM.key(acpState, seat, kind, simDR_acp_time)
+    if AM.key(acpState, seat, kind, simDR_acp_time) then crew_key(seat, kind) end
 end
 function B747_acp_ptt_hold(seat, kind)
     AM.key(acpState, seat, kind, simDR_acp_time)
@@ -129,7 +142,7 @@ local OWN_S = 1
 wrap_command("sim/operation/contact_atc_ptt", function(phase, duration)
     if phase == 0 and xpAtcSeat == nil and simDR_acp_time - ownAtcT > OWN_S then
         AM.ptt(acpState, "L", "rt")
-        AM.wheel_key(acpState, simDR_acp_time)
+        if AM.wheel_key(acpState, simDR_acp_time) then crew_key("L", "rt") end
     elseif phase == 1 then
         AM.wheel_hold(acpState, simDR_acp_time)
     elseif phase == 2 then

@@ -2,10 +2,17 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午後（警告の WARN-02・15：GE の機体（570）では、OVERSPEED のサイレンが master リセットで止まるようにした。notes/ATA-31-warning.md §24）。その前は 2026-12-19 午前（FMS ブリッジが、計画の出発と到着の空港の手順のファイルを別のスレッドで先に読み、読み終わってから X-Plane に読み込ませるようにした。notes/ATA-34-61-FMC.md §225）。
+最終更新：2026-12-19 午後（警告の WARN-20：GE の機体（570）の PILOT RESPONSE を作った。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、巡航で 54 分、降下で 5 分操作が無いと出す。notes/ATA-31-warning.md §25）。その前は 2026-12-19 午後（警告の WARN-02・15：GE の機体（570）では、OVERSPEED のサイレンが master リセットで止まるようにした。notes/ATA-31-warning.md §24）。
 
 ## いまどこか
 
+- **警告の WARN-20：GE の機体（570）の PILOT RESPONSE（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §25。
+  - 前：警報の表に >PILOT RESPONSE があるだけで、出す所が無かった。
+  - 今：FMC（FMS のモジュール）が、MCP・EFIS と EICAS の操作パネル・CDU のスイッチと、VHF・HF の送信を見る（FCOM p.1559）。GE の機体で、最後の操作から巡航は 54 分、降下（VNAV の段階が DES）は 5 分で advisory の PILOT RESPONSE を出す（ATA34_2 p.480 の KLM の値）。2.5 分後に caution（beeper）、さらに 2.5 分後に warning（サイレン）。見ているスイッチのどれかで消える。20,000 ft より下では出さない。サイレンは master リセットで止まる（FCOM p.1552）。P&W と RR（109 の SB の前）では出ない。
+  - 操作の集め方：CDU のキーは FMS が数える。MCP・EFIS・表示の選択パネルの各モジュールと ACP は、`laminar/B747/fms/crew_action` に数を書く（XTLua では、1 つのコマンドの処理は 1 つのプラグインに 1 つだけなので）。
+  - 警報のモデルの直し：同じ名前のメッセージの段が変わったら、新しいメッセージとして master の灯と音を出す（前は最初の段のままで、advisory から caution に上がっても beeper が鳴らなかった。>NO AUTOLAND・ELEC GEN OFF など 11 種類も同じに直る）。
+  - 推定：advisory から caution、caution から warning の時間（それぞれ 2.5 分。資料に無い。Boeing の特許 US5243339 は advisory の 5 分後に音）。
+  - X-Plane（2026-12-19）：`s535`（Saudia の GE の機体、VNAV の降下）35 件合格、0 件不合格。最後の操作から 299 秒で advisory、150 秒後に caution、さらに 150 秒後に warning とサイレン。master リセットでサイレンが止まり、EFIS の FPV で消えた。回帰の試験の全体は 388 本、27,466 件、すべて合格。
 - **警告の WARN-02・15：GE の機体（570）の OVERSPEED のサイレンを master リセットで止める（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §24。
   - 前：OVERSPEED のサイレンは、どの機体でも速度が下がるまで鳴り、master リセットでは止まらなかった（109 の SB の前の形：FCOM p.1551）。
   - 今：GE の機体（`laminar/B747/engines/type` が 1：570）では、CABIN ALTITUDE と同じく master リセットでサイレンが止まる（FCOM p.1552）。メッセージが消えてまた出たら、新しい警報としてまた鳴る。P&W と RR（109）は前のまま。
@@ -38,7 +45,7 @@
     - 利用者の X-Plane の PTT は、機長の操縦輪のスイッチとして CALL を消す（ATA23 p.31・p.112）。
     - provider は読むだけにした。
   - 推定：副操縦士が押した間だけ X-Plane の pilot の送信の選択を切り替えて送る写し方、2 席が同時に押したときは先の席、地上の時間の数え始め。
-  - 残す：スピーカーの消音（ATA23 p.60）、PILOT RESPONSE への入力、stuck mic の警告音。
+  - 残す：スピーカーの消音（ATA23 p.60）、stuck mic の警告音。PILOT RESPONSE への入力は、同じ日の WARN-20 で足した（notes/ATA-31-warning.md §25）。
   - X-Plane（09:43〜09:49）：
     - `s532` は 17/3。R/T で ATC の PTT、INT で intercom、副操縦士の R/T の間は COM2、利用者の PTT で CALL が消える。R/T を押している間、X-Plane の ATC の窓が出た。
     - 落ちた 3 件は stuck mic の段。Web API はコマンドを 10 秒までしか押し続けられず、40 秒の押し続けが HTTP 400 で始まらなかった。FlyWithLua の新しい道具 `B747_cmd_hold.lua`（`Scripts/` に置いた）で押すように直した。回し直し（2026-12-19 10:55）は 22/0：30 秒では押されたまま、37 秒で離れた（notes/ATA-23.md §17）。
@@ -2211,7 +2218,7 @@ PLAN.md §3 に書いた。要点：
 | WARN-15 OVERSPEED | 済（5-1 段 1：ADC の Vmo/Mmo だけ、フラップ・脚の制限では出さない。2026-12-19 から、GE の機体（570）ではサイレンが master リセットで止まる：FCOM p.1552、notes/ATA-31-warning.md §24、試験 `s534`。P&W・RR は 109 のまま止まらない：`s227`） |
 | WARN-16 高度警報 | 済（5-1 段 1：ALTITUDE ALERT と PFD の枠。2026-12-04 から ALT ALERT SYS は STATUS（機長側か副操縦士側の ADC のバスに有効な ADC が無いとき：推定。ATA34_1 p.194、p.196、N19-WARN-04。X-Plane `s482`）。前は advisory の >ALT ALERT SYS で、出す条件が無かった） |
 | WARN-19 GPWS の警報 | 済（5-1 段 4：PULL UP・WINDSHEAR で master WARNING） |
-| WARN-20 PILOT RESPONSE | 未（405/570 と SB 後の 109 の機能。FMC 側で操作の監視が要る） |
+| WARN-20 PILOT RESPONSE | 済（2026-12-19、notes/ATA-31-warning.md §25：GE の機体（570）だけ。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、最後の操作から巡航 54 分・降下 5 分で advisory（ATA34_2 p.480）、2.5 分ごとに caution・warning（推定）。20,000 ft より下では出さない。P&W・RR は 109 の SB の前なので無し。試験 `s535`） |
 | WARN-21 チャイム | 済（7-1c：CALL 灯とチャイム、COM-05） |
 | WARN-17 STATUS | 済。STATUS メッセージ（新しい順、11 行ずつ、STAT でページ送り）と STATUS cue（エンジン始動からリフトオフ 30 分後まで（2026-11-24 から地上でも 30 分で終わる：746e279c）、着陸の RA 800 ft〜75 kt は出さない）。カスタム acf の STATUS ページにメッセージ行と PG、主 EICAS に cue（ACF_DIFF.md §5）。メッセージは資料に出てくる分から、各系統の段で足した（油圧・空圧・電源のほか、空調・防氷・酸素・火災・操縦系統・脚など）。2026-11-20 から EIU の記憶（NVM）と CMC の ERASE>（5012a8fb、N19-WARN-03）。secondary engine exceedance cue は 2026-10-26 に 5-2 段 6b で作り（8856c12d）、出ている間はカスタム acf のパネルが STATUS cue を隠して同じ所に出す（FCOM p.839–840。前は cue が無く、これによる抑止は未だった）。2026-12-04 に資料に名前のある STATUS を枠 154〜171 に足した（N19-WARN-04・05、notes/ATA-31-warning.md §20：ALT ALERT SYS（前は advisory の >ALT ALERT SYS）、ELEC GEN SYS 1〜4、ELEC IDG 1〜4 VALVE、RADIO ALT LEFT・CENTER・RIGHT、NO LAND 3・NO AUTOLAND、ENG 1〜4 REVERSER。X-Plane `s482`・`s483`・`s12`）。STATUS BRAKE SOURCE（N19-WARN-06）は条件が資料に無いので作らない。同じ日に CMC の PRESENT LEG FAULTS を全部の FDE の記録にした（N19-CMC-02 の段 1、§21：storable な phase（空中か地上の 50 kt 超：推定）で active になったもの、分かるものは 8 桁の故障コード。EXISTING FAULTS・FAULT HISTORY・相関・REPORT> などの段 2 以降は残り）。2026-12-04 にこの行を直した |
 | WARN-22 警報系統の電源 | 一部。EIU は新しい電源のバス（1-1）。MAWEA とスピーカーの電源は分けていない |
@@ -2679,7 +2686,7 @@ PLAN.md §3 に書いた。要点：
 | COM-03 VHF C と HF | 済（7-1a：Lua の中の無線機。X-Plane に COM3 が無く音は出ない） |
 | COM-04 AM スイッチ | 済（7-1a：選んだ HF の AM・USB） |
 | COM-05 CALL 灯とチャイム | 済（7-1c：呼び出しはコマンドで立てる。FLT CALL は旅客機 30 秒・貨物機 60 秒（FCOM p.719、p.720）。呼出パネル `call_pnl/*` は 2026-12-04 に作った：COM-15） |
-| COM-06 PTT | 済（2026-12-19、notes/ATA-23.md §16：R/T で X-Plane の ATC の PTT（VHF L・R）、INT と FLT で intercom の PTT、地上の stuck mic、利用者の X-Plane の PTT で CALL を消す。スピーカーの消音・PILOT RESPONSE・警告音は残す。X-Plane の stuck mic の段は 2026-12-19 に FlyWithLua の押し続けで回し直し、22/0：37 秒で X-Plane の PTT が離れた） |
+| COM-06 PTT | 済（2026-12-19、notes/ATA-23.md §16：R/T で X-Plane の ATC の PTT（VHF L・R）、INT と FLT で intercom の PTT、地上の stuck mic、利用者の X-Plane の PTT で CALL を消す。スピーカーの消音・警告音は残す（PILOT RESPONSE への入力は 2026-12-19 に WARN-20 で足した）。X-Plane の stuck mic の段は 2026-12-19 に FlyWithLua の押し続けで回し直し、22/0：37 秒で X-Plane の PTT が離れた） |
 | COM-07 航法受信の音声 | 済（7-1b：VOR は NAV3/4、APP は NAV1/2 とマーカー、フィルター） |
 | COM-08 電源 | 済（7-1a・7-1c：RTP、ACP、COM1/2） |
 | COM-09 通信の EICAS | 済（FMC 段 12d1 のデータリンクの EICAS と、7-1c の VHF DATA OFF） |

@@ -592,6 +592,29 @@ do
     T.check(out.aural.siren and out.master_warning, "570: a new overspeed sounds again")
 end
 
+-- (WARN-20, 2026-12-19) PILOT RESPONSE: the warning's siren silenced by
+-- the master reset (FCOM p.1552), the message staying; the caution's
+-- beeper and master CAUTION (p.1606)
+do
+    local s, inp = flying()
+    alerts(inp, {{">PILOT RESPONSE", "advisory"}})
+    local out = run(s, inp, 0.3)
+    T.check(not out.master_caution and not out.caution_beep, "PILOT RESPONSE advisory: no master CAUTION, no beeper")
+    alerts(inp, {{">PILOT RESPONSE", "caution"}})
+    out = A.update(s, inp, DT)
+    T.check(out.master_caution and out.caution_beep, "PILOT RESPONSE caution: master CAUTION and the beeper")
+    out = run(s, inp, 0.3)
+    T.equal(out.pages[1][1].level, "caution", "PILOT RESPONSE caution: shown as a caution")
+    alerts(inp, {{">PILOT RESPONSE", "warning"}})
+    out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "PILOT RESPONSE warning: siren and master WARNING")
+    T.equal(out.pages[1][1].level, "warning", "PILOT RESPONSE warning: shown as a warning")
+    out = push(s, inp, "master_reset")
+    T.check(not out.aural.siren and not out.master_warning, "PILOT RESPONSE: the master reset silences the siren")
+    out = run(s, inp, 1)
+    T.check(not out.aural.siren, "PILOT RESPONSE: silent while the message stays")
+end
+
 -- a fire past V1 rings when the takeoff inhibit ends (FCOM p.1594)
 do
     local s, inp = A.new(), A.inputs()

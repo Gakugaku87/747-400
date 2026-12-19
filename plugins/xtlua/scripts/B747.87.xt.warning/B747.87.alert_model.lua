@@ -60,7 +60,9 @@ M.BELL = {["FIRE APU"] = true, ["FIRE CARGO AFT"] = true, ["FIRE CARGO FWD"] = t
 -- (2026-12-19) The 405 and 570 silence OVERSPEED's siren with the master
 -- reset too (FCOM p.1552; the 109 before the SB not: p.1551), the GE
 -- airplane's (`inp.overspeed_reset`); before, never (the 109's for all).
-M.SIREN_RESETTABLE = {["CABIN ALTITUDE"] = true}
+-- (WARN-20, 2026-12-19) PILOT RESPONSE's too (FCOM p.1552; the 405's and
+-- 570's message only: the FMC writes it on the GE airplane)
+M.SIREN_RESETTABLE = {["CABIN ALTITUDE"] = true, ["PILOT RESPONSE"] = true}
 M.SIREN = {["CONFIG FLAPS"] = true, ["CONFIG GEAR"] = true, ["CONFIG GEAR CTR"] = true,
     ["CONFIG PARK BRK"] = true, ["CONFIG SPOILERS"] = true, ["CONFIG STAB"] = true,
     ["OVERSPEED"] = true}
@@ -322,6 +324,15 @@ function M.update(s, inp, dt)
     end
     for name, level in pairs(now) do
         local rec = s.seen[name]
+        -- (WARN-20, 2026-12-19) a message of the same text at another
+        -- level (the tables' PILOT RESPONSE, NO AUTOLAND, ELEC GEN OFF n,
+        -- ...: each level its own message, FCOM p.1606): the other one,
+        -- new. Before, it kept the first one's level (PILOT RESPONSE's
+        -- warning neither the master WARNING nor the siren)
+        if rec and rec.level ~= level then
+            s.seen[name] = nil
+            rec = nil
+        end
         if not rec then
             local held = start_held(name, level)
             rec = {level = level, since = s.t, new = true, held = held, cancelled = false}

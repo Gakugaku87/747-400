@@ -7575,6 +7575,51 @@ dofile("B747.68.hitch_glue.lua")
 -- fetched at the read before it (the first ""), and B747_fms_livery_file
 -- reads them on an event (the CDU's SAVE, POS INIT's LAST POS, the unload)
 local PATHS_S, pathsRead = 5, nil
+-- (WARN-20, 2026-12-19; notes/ATA-31-warning.md §25) the FMC's crew
+-- alertness monitor (B747.68.alertness_model.lua; FCOM p.1559, p.1606;
+-- ATA34_2 p.480-481): the 570's (laminar/B747/engines/type 1, GE; the 109
+-- has none before its SB), with an FMC working. Its switch actions: this
+-- module's CDU keys (keyDown, B744.createfms.lua) and
+-- laminar/B747/fms/crew_action, which the modules handling the other
+-- switches it watches change at each push (XTLua takes one handler a
+-- command in a plugin): the MCP's B747.70, the EFIS control panels' and
+-- the display select panel's B747.60, the F/D and A/T ARM switches'
+-- B747.01, the audio control panels' VHF and HF keying B747.15. Past the
+-- top of descent: the FMC's VNAV phase DES (laminar/B747/fms/vnav/phase
+-- 3). The level as PILOT RESPONSE: advisory 257, caution 51, warning 23,
+-- one at a time (written at a change and each second: the warning
+-- module's arrays)
+do
+dofile("B747.68.alertness_model.lua")
+local AL=B747_alertness_model
+local alertness=nil
+local crewSeen=nil
+local alertShown,alertWritten=AL.NONE,nil
+local PR_ADV,PR_CAUT,PR_WARN=257,51,23
+B747DR_fms_crew_action=find_dataref("laminar/B747/fms/crew_action")
+B747DR_fms_pr_warning=find_dataref("laminar/B747/CAS/warning_status")
+function B747_fms_crew_action()
+  if alertness then AL.activity(alertness,simDRTime) end
+end
+function update_alertness()
+  local now=simDRTime
+  if alertness==nil then alertness=AL.new(now) end
+  local c=B747DR_fms_crew_action
+  if c~=crewSeen then
+    if crewSeen~=nil then AL.activity(alertness,now) end
+    crewSeen=c
+  end
+  local lvl=AL.update(alertness,{on=B747DR_fms_engine_type==1 and B747_fms_any_fmc(),
+    alt_ft=simDR_pressureAlt1,descent=B747DR_fms_vnav_phase==3,now=now})
+  if lvl~=alertShown or alertWritten==nil or now-alertWritten>=1 or now<alertWritten then
+    alertShown,alertWritten=lvl,now
+    B747DR_CAS_advisory_status[PR_ADV]=lvl==AL.ADVISORY and 1 or 0
+    B747DR_CAS_caution_status[PR_CAUT]=lvl==AL.CAUTION and 1 or 0
+    B747DR_fms_pr_warning[PR_WARN]=lvl==AL.WARNING and 1 or 0
+  end
+end
+end
+
 function after_physics()
   if debug_fms>0 then return end
   -- (2026-12-18, notes/ATA-34-61-FMC.md §215) the parts' marks for the
@@ -7622,6 +7667,9 @@ function after_physics()
   -- AFDS before the systems' warm-up)
   update_fmc_link()
   part("fmc link")
+  -- (WARN-20) the crew alertness monitor from the start too
+  update_alertness()
+  part("alertness")
   -- (step 3d) VREF for the PFDs from the start too
   update_vref()
   part("vref")

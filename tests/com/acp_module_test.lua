@@ -369,6 +369,42 @@ T.equal(get(ADV, RTX), 0, "released: gone")
 rt:command(ATC)
 for _ = 1, 31 * 30 do rt:frame(1 / 30) end
 T.equal(get(ADV, RTX), 0, "a one-shot press of the user's PTT: not keyed on")
+-- (WARN-20, 2026-12-19) the VHF and HF key events for the FMCs' crew
+-- alertness monitor (ATA34_2 p.481): laminar/B747/fms/crew_action changed
+-- (4,000,000 and the module's count) at each new key of a VHF or HF
+-- transmitter, R/T or the user's PTT as the Captain's wheel switch; not
+-- for INT, nor while held
+local CREW = "laminar/B747/fms/crew_action"
+rt:set(CREW, 0)
+cmd("laminar/B747/ap_L/vhf_L/xmt_sel_switch")
+rt:frame(1.1)
+ph(LUP, 0)
+hold_for(LUP, 0.2)
+local c1 = get(CREW)
+T.check(c1 > 4000000 and c1 < 5000000, "R/T with VHF L: crew_action 4,000,000 and a count")
+hold_for(LUP, 0.5)
+T.equal(get(CREW), c1, "held: no new key event")
+ph(LUP, 2)
+rt:frame(1 / 30)
+ph(LDN, 0)
+hold_for(LDN, 0.2)
+T.equal(get(CREW), c1, "INT: no radio keyed, no key event")
+ph(LDN, 2)
+rt:frame(1 / 30)
+cmd("laminar/B747/ap_L/hf_L/xmt_sel_switch")
+ph(LUP, 0)
+hold_for(LUP, 0.2)
+local c2 = get(CREW)
+T.check(c2 ~= c1 and c2 > 4000000 and c2 < 5000000, "R/T with HF L: a new key event")
+ph(LUP, 2)
+rt:frame(1 / 30)
+cmd("laminar/B747/ap_L/vhf_L/xmt_sel_switch")
+rt:frame(1.1)
+rt:command(ATC)
+rt:frame(1 / 30)
+local c3 = get(CREW)
+T.check(c3 ~= c2 and c3 > 4000000 and c3 < 5000000, "the user's PTT with VHF L (the Captain's wheel switch): a new key event")
+rt:frame(1.1)
 -- the aircraft unloaded while keyed: let go
 n0 = #rt.command_log + 1
 ph(LUP, 0)

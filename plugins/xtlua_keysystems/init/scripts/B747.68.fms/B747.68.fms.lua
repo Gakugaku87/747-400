@@ -40,6 +40,9 @@ B747DR_fms_vref30=deferred_dataref("laminar/B747/fms/vref30", "number")
 B747DR_fms_fail=deferred_dataref("laminar/B747/fms/fail", "array[2]")
 B747DR_fms_fmc_ok=deferred_dataref("laminar/B747/fms/fmc_ok", "array[2]")
 B747DR_fms_cdu_link=deferred_dataref("laminar/B747/fms/cdu_link", "array[3]")
+-- (WARN-20, 2026-12-19) a switch action the FMC's crew alertness monitor watches: changed at each push by
+-- the module handling it (its id x 1,000,000 + its count; B747.68.xt.fms.lua's update_alertness)
+B747DR_fms_crew_action=deferred_dataref("laminar/B747/fms/crew_action", "number")
 -- (N19-FAIL-01, the failure window) a CDU failed, 1: [0] L, [1] C, [2] R
 -- (ATA34_2 p.696: a CDU's test failure blanks its screen; B744.createfms.lua)
 B747DR_fms_cdu_fail=deferred_dataref("laminar/B747/fms/cdu_fail", "array[3]")

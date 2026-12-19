@@ -655,3 +655,45 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - `s534`（GE）の 1 回目は 12 合格・5 不合格。開始の OVERSPEED のサイレンと master WARNING が、始めから消えていた。本家の初期化（`B747.01.xt.manipulators.lua` の `B747_flight_start_DeferredInit`）が飛行の開始の 2 秒後に機長側の master リセットを 1 回押し、電源の切れない空中開始では EIU が動いたまま押されるため（P&W の `s227` でも 12-04 から、開始の master WARNING は 0 だった。docs/overhaul/TESTING.md に書いた）。後半の「もう一度越える」は、A/T の SPD が Vmo を越えない（目標が 365 kt に抑えられて 360 kt 前後）ため越えなかった（FCOM p.673、p.675 のとおり）。
   - `s534` を、SPD 320 kt で Vmo を切ってから A/T を切り、推力を手で上げて越える形に直した。2 回目（13:43）は 18 合格・0 不合格。推力を上げて 15 秒で OVERSPEED が出て、サイレンと master WARNING。master リセットでサイレンが止まって master WARNING が消え、メッセージは残った（3 秒後も止まったまま）。Vmo を切るとメッセージが消え、また越えると新しい OVERSPEED としてサイレンと master WARNING が出た。切ると消えて止まった。Lua の誤りは 0。
   - 回帰の試験：388 本・27,466 件（PILOT RESPONSE と合わせて、11:29）、27,519 件（この日の後の 5 つの変更も合わせて、13:22）、すべて合格。
+
+## 25. GE の機体（570）の PILOT RESPONSE（乗員の操作の監視、WARN-20）（2026-12-19）
+
+- 前：警報の表に >PILOT RESPONSE（warning 23、caution 51、advisory 257）があるだけで、出す所が無かった。
+- 資料：
+  - FCOM p.1559（15.20.13）：405・570 の機能（109 は SB の後）。FMC が、MCP・EFIS の操作パネル・EICAS の操作パネル・CDU のスイッチと、VHF・HF の送信（マイクのスイッチ）を見る。最後の操作から決まった時間が過ぎるか、最近の操作が無いまま T/D を過ぎると advisory の PILOT RESPONSE が出る。少しの間に操作が無いと caution、さらに無いと warning になる。見ているスイッチのどれを操作しても消える。20,000 ft より下では出ない。
+  - FCOM p.1606（15.30.4）：>PILOT RESPONSE は warning（サイレン）、caution（beeper）、advisory の 3 段。
+  - FCOM p.1552（15.20.6）：405・570 では、PILOT RESPONSE のサイレンは Master WARNING/CAUTION Reset で止まる。
+  - ATA34_2 p.480（34-61 p.54、KLM の整備の教材）：時間は航空会社の設定。巡航（FL200 より上）は操作が無いまま 54 分（T1）、降下は 5 分（T2）で advisory。
+  - ATA34_2 p.481（34-61 p.55）：入力は VHF・HF の送受信機の送信、CDU のボタン、EFIS のモード、EICAS のスイッチ、MCP のモード。両方の FMC に入り、FMC から EIU へ出す。
+  - advisory から caution、caution から warning までの時間は、手元の資料に無い。Boeing の特許 US5243339（1993 年登録、機種の名前は無い）は、advisory の 5 分後に音の警報を出す 2 段の作り。
+- 今：
+  - FMS のモジュール（xtlua_keysystems）に監視を作った。模型 `B747.68.alertness_model.lua`（新しい）を、`B747.68.xt.fms.lua` の `update_alertness` が毎フレーム回す。
+    - 働くのは GE の機体（`laminar/B747/engines/type` が 1。570 に合わせる）で、FMC のどちらかが働いているときだけ。P&W と RR（109 の SB の前）では出ない。
+    - 最後の操作から数える。VNAV の段階が降下（`laminar/B747/fms/vnav/phase` が 3）なら 5 分、ほかは 54 分で advisory（ATA34_2 p.480 の KLM の値）。T/D を過ぎたとき、最後の操作から 5 分を過ぎていれば、すぐ出る。
+    - advisory の 2.5 分後に caution、さらに 2.5 分後に warning（**推定**。advisory から warning までを特許の 5 分にして、caution をその半ばに置いた）。
+    - 20,000 ft（機長の気圧高度）より下では出さない。上がったときから数え直す。
+    - 段は 1 つだけ出す（advisory 257、caution 51、warning 23 のどれか）。
+  - 操作の集め方：
+    - CDU のキーは、FMS の `keyDown`（`B744.createfms.lua`）で数える。3 台とも。
+    - ほかのパネルは、そのコマンドを扱うモジュールが `laminar/B747/fms/crew_action`（FMS の init で作る）に数を書く。FMS は、値が変わったら操作とみなす。XTLua では、1 つのプラグインの中で 1 つのコマンドに付けられる処理が 1 つだけなので（XTLua の win.xpl の「there is already a ... handler installed」）、ほかのモジュールからは包めない。
+    - B747.70（MCP の 18 のボタンとスイッチ、速度・針路・バンク角・V/S・高度のノブ）：1,000,000 と数。
+    - B747.60 fltInst02（EFIS の操作パネル、ND のスイッチ、表示の選択パネル（EICAS の操作パネル：`laminar/B747/efis/`・`nd/`・`dsp/` のコマンド）、EFIS の VOR/ADF のスイッチ（置き換えた X-Plane のコマンド））：2,000,000 と数。
+    - B747.01（MCP の F/D と A/T ARM のスイッチ。もう一方の XTLua プラグイン）：3,000,000 と数。
+    - B747.15（ACP）：送信を VHF L・C・R か HF L・R にして R/T を押したとき（操縦輪のマイクのスイッチ、利用者の X-Plane の PTT も）：4,000,000 と数。
+    - 数えないもの：操縦輪の A/P の切り、推力レバーの A/T の切り、計器の源の選択、INT の送信、明るさのつまみ（特許は明るさを除く）。
+    - 機体が自分で押すもの（空中開始の ALT HOLD と F/D、自動ステップ上昇の ALT ノブ（オプション）、AI の自動始動の RCL と CANC、AutoATC の V/S）も操作として数える。
+  - 警報のモデル（`B747.87.alert_model.lua`）：
+    - `PILOT RESPONSE` を、master リセットでサイレンが止まる警報に足した（CABIN ALTITUDE と同じ。FCOM p.1552）。
+    - 同じ名前のメッセージの段が変わったら、新しいメッセージとして扱うようにした。前は最初の段の記録のままで、advisory から caution に上がっても master CAUTION と beeper が出なかった。同じ名前で段の違うメッセージは、ほかに >NO AUTOLAND、>NO LAND 3、>SMOKE LAV/COMP、>SMOKE LAVATORY、>TIRE PRESSURE、DOOR U/D FLT LK、ELEC GEN OFF 1〜4、UNABLE RNP があり、これらも同じに直る。
+- 試験：
+  - 新しい `alertness_model` 29 件：巡航の 54 分、段ごとの操作、降下の 5 分、T/D を過ぎたとき、20,000 ft より下、働いていないとき（GE でない、FMC が無い）、時計が戻ったとき。
+  - 新しい `alertness_glue` 23 件：FMS のモジュールで、54 分・2.5 分・2.5 分、CDU のキーと `crew_action` で消える、20,000 ft より下、降下の 5 分、P&W と RR、両方の FMC の故障。
+  - 新しい `alertness_inputs` 17 件：B747.70・B747.60・B747.01 が `crew_action` を書くこと（MCP のノブと EFIS の VOR/ADF のスイッチは置き換えた X-Plane のコマンド）、数えないスイッチでは書かないこと。
+  - `alert_model` 182 件（+7）：caution の beeper、段の変わり、warning のサイレン、master リセットで止まる。`acp_model` 87 件（+11）、`acp_module` 96 件（+5）：送信で数える、押し続けは 1 回、INT は数えない、HF、利用者の PTT。
+  - 新しいシナリオ `s535_pilot_response_ge`（GE、s140 と同じ空中開始で VNAV の降下）。
+- 回帰の試験の全体（tests/run.sh、X-Plane を止めて、2026-12-19 11:29）：388 本、27,466 件、すべて合格。
+- X-Plane（カスタム acf、2026-12-19、Saudia の GE の機体）：`s535` 35 件合格、0 件不合格。
+  - 4 つのモジュールが `crew_action` を書いた（B747.70 の MCP、B747.60 の EFIS、B747.01 の F/D、B747.15 の ACP の R/T）。
+  - VNAV の降下（段階 3）で、最後の操作から 299 秒で advisory の >PILOT RESPONSE（高度 25,000 ft）。その 150 秒後に caution と master CAUTION、さらに 150 秒後に warning とサイレン・master WARNING。
+  - master リセットで、サイレンと master WARNING は止まり、メッセージは残った。EFIS の FPV（監視するスイッチ）で消えた。
+  - Log.txt と B747_xtlua_errors.txt に Lua の誤りは無い。巡航の 54 分は、回帰の試験だけで確かめた（X-Plane では長すぎる）。
