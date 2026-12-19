@@ -2,10 +2,17 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午後（警告の WARN-20：GE の機体（570）の PILOT RESPONSE を作った。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、巡航で 54 分、降下で 5 分操作が無いと出す。notes/ATA-31-warning.md §25）。その前は 2026-12-19 午後（警告の WARN-02・15：GE の機体（570）では、OVERSPEED のサイレンが master リセットで止まるようにした。notes/ATA-31-warning.md §24）。
+最終更新：2026-12-19 午後（警告の WARN-22：master WARNING 灯と警報の音を MAWEA の電源（main standby bus か F/O transfer bus）で、音はさらにスピーカーの 28 V DC（main battery bus か DC bus 1）で出すようにした。notes/ATA-31-warning.md §26）。その前は 2026-12-19 午後（警告の WARN-20：GE の機体（570）の PILOT RESPONSE を作った。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、巡航で 54 分、降下で 5 分操作が無いと出す。notes/ATA-31-warning.md §25）。
 
 ## いまどこか
 
+- **警告の WARN-22：警報の電源を MAWEA とスピーカーに（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §26。
+  - 前：EIU の電源（main standby・CAPT transfer・F/O transfer bus のどれか）だけで、メッセージ・master の灯・音をまとめて出していた。
+  - 今：master WARNING 灯は MAWEA（電源 A：AC standby bus、B：F/O instrument transfer bus。ATA31 p.100-101）に電源があるときだけ。bell・siren・wailer・caution の beeper は、MAWEA とスピーカー（機長：28 V DC main battery bus、副操縦士：DC bus 1。ATA31 p.101、p.146）の両方に電源があるときだけ。メッセージと master CAUTION は今までどおり EIU。
+  - 推定：master CAUTION 灯を EIU のものとしたこと（資料に無い）。MAWEA の電源が戻ると、リセットしていない warning の灯と音がまた出ること。
+  - 違いが出るのは、中央の EIU だけが動くとき（STANDBY POWER OFF で AC 1・2 が無い）と、2 つのスピーカーの直流が無いときだけ。
+  - 残す：EIU が 3 台とも故障のときの MAWEA だけの警報、GPWS・高度警報・チャイム・TCAS の音の電源、.snd の火災ベルの試験ボタンの結線、P7 の CB。
+  - X-Plane：`s536` 22 合格・0 不合格（MAWEA の電源が無い間はメッセージだけ、電源が戻ると master WARNING とベル、リセットで止まる）。
 - **警告の WARN-20：GE の機体（570）の PILOT RESPONSE（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §25。
   - 前：警報の表に >PILOT RESPONSE があるだけで、出す所が無かった。
   - 今：FMC（FMS のモジュール）が、MCP・EFIS と EICAS の操作パネル・CDU のスイッチと、VHF・HF の送信を見る（FCOM p.1559）。GE の機体で、最後の操作から巡航は 54 分、降下（VNAV の段階が DES）は 5 分で advisory の PILOT RESPONSE を出す（ATA34_2 p.480 の KLM の値）。2.5 分後に caution（beeper）、さらに 2.5 分後に warning（サイレン）。見ているスイッチのどれかで消える。20,000 ft より下では出さない。サイレンは master リセットで止まる（FCOM p.1552）。P&W と RR（109 の SB の前）では出ない。
@@ -2221,7 +2228,7 @@ PLAN.md §3 に書いた。要点：
 | WARN-20 PILOT RESPONSE | 済（2026-12-19、notes/ATA-31-warning.md §25：GE の機体（570）だけ。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、最後の操作から巡航 54 分・降下 5 分で advisory（ATA34_2 p.480）、2.5 分ごとに caution・warning（推定）。20,000 ft より下では出さない。P&W・RR は 109 の SB の前なので無し。試験 `s535`） |
 | WARN-21 チャイム | 済（7-1c：CALL 灯とチャイム、COM-05） |
 | WARN-17 STATUS | 済。STATUS メッセージ（新しい順、11 行ずつ、STAT でページ送り）と STATUS cue（エンジン始動からリフトオフ 30 分後まで（2026-11-24 から地上でも 30 分で終わる：746e279c）、着陸の RA 800 ft〜75 kt は出さない）。カスタム acf の STATUS ページにメッセージ行と PG、主 EICAS に cue（ACF_DIFF.md §5）。メッセージは資料に出てくる分から、各系統の段で足した（油圧・空圧・電源のほか、空調・防氷・酸素・火災・操縦系統・脚など）。2026-11-20 から EIU の記憶（NVM）と CMC の ERASE>（5012a8fb、N19-WARN-03）。secondary engine exceedance cue は 2026-10-26 に 5-2 段 6b で作り（8856c12d）、出ている間はカスタム acf のパネルが STATUS cue を隠して同じ所に出す（FCOM p.839–840。前は cue が無く、これによる抑止は未だった）。2026-12-04 に資料に名前のある STATUS を枠 154〜171 に足した（N19-WARN-04・05、notes/ATA-31-warning.md §20：ALT ALERT SYS（前は advisory の >ALT ALERT SYS）、ELEC GEN SYS 1〜4、ELEC IDG 1〜4 VALVE、RADIO ALT LEFT・CENTER・RIGHT、NO LAND 3・NO AUTOLAND、ENG 1〜4 REVERSER。X-Plane `s482`・`s483`・`s12`）。STATUS BRAKE SOURCE（N19-WARN-06）は条件が資料に無いので作らない。同じ日に CMC の PRESENT LEG FAULTS を全部の FDE の記録にした（N19-CMC-02 の段 1、§21：storable な phase（空中か地上の 50 kt 超：推定）で active になったもの、分かるものは 8 桁の故障コード。EXISTING FAULTS・FAULT HISTORY・相関・REPORT> などの段 2 以降は残り）。2026-12-04 にこの行を直した |
-| WARN-22 警報系統の電源 | 一部。EIU は新しい電源のバス（1-1）。MAWEA とスピーカーの電源は分けていない |
+| WARN-22 警報系統の電源 | 済（2026-12-19、notes/ATA-31-warning.md §26：EIU は新しい電源のバス（1-1）。master WARNING 灯は MAWEA の電源（main standby bus か F/O transfer bus：ATA31 p.100-101）、音はさらにスピーカーの 28 V DC（main battery bus か DC bus 1：ATA31 p.101、p.146）。残す：EIU 3 台の故障のときの MAWEA だけの警報、GPWS・高度警報・チャイム・TCAS の音の電源） |
 | WARN-23 quick start の未定義の global | 済（2026-11-04。NO SMOKING・SEAT BELTS は安全のモジュールがエンジン運転中の開始で AUTO にしている。警報のモジュールの、束ねていない global への代入を消した） |
 | WARN-24 新しい advisory の位置 | 済（2026-10-24。新しいメッセージを見ているページの先頭に入れていたので、新しい advisory が古い caution の上に出た。caution はページの先頭、advisory は caution の下に入れる：FCOM p.1548。4-1 段 2b の s28 の写真で見つけた） |
 

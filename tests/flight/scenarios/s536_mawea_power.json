@@ -1,0 +1,68 @@
+{
+  "name": "s536_mawea_power",
+  "description": "警報の電源（WARN-22、2026-12-19）の X-Plane での確認、空中。MAWEA（master WARNING 灯と警報音）は AC standby（main standby）bus と F/O instrument transfer bus の 2 台の電源で動き（ATA31 p.100-101、ATA27 p.704）、警報のスピーカーは 28 V DC（機長は main battery bus、副操縦士は DC bus 1：ATA31 p.101、p.146）。STANDBY POWER を OFF にして AC BUS 1・2 を故障にし、MAWEA の電源だけを無くす（中央の EIU は CAPT XFR で動く）。後方貨物室の煙で FIRE CARGO AFT を出し、メッセージは出るが master WARNING とベルは無いこと、STANDBY POWER を AUTO に戻すと master WARNING とベルが出ることを見る。",
+  "reload": true,
+  "flight": {
+    "lle_air_start": { "latitude": 35.40, "longitude": 141.30, "elevation_in_meters": 3048.0, "heading_true": 0, "speed_in_meters_per_second": 148.0 },
+    "engine_status": { "all_engines": { "running": true } },
+    "local_time": { "day_of_year": 295, "time_in_24_hours": 10.0 },
+    "weather": {
+      "definition": "vfr_few_clouds",
+      "vertical_speed_in_thermal_in_feet_per_minute": 0,
+      "wave_height_in_meters": 0.5,
+      "wave_direction_in_degrees": 0,
+      "terrain_state": "dry",
+      "variation_across_region_percentage": 0,
+      "evolution_over_time_enum": "static"
+    }
+  },
+  "steps": [
+    { "do": "record_start" },
+    { "do": "wait", "note": "空中開始の初期化が A/P を入れる", "dref": "laminar/B747/autopilot/servos_on", "op": "==", "value": 1, "timeout": 40 },
+    { "do": "sleep", "seconds": 3 },
+    { "do": "snapshot", "note": "始まりの電源", "drefs": [
+      "laminar/B747/electrical/bus/stby_main", "laminar/B747/electrical/bus/xfr_capt", "laminar/B747/electrical/bus/xfr_fo",
+      "laminar/B747/electrical/bus/bat_main", "laminar/B747/electrical/bus/dc[0]", "laminar/B747/electrical/bus/bat_apu" ] },
+    { "do": "check", "note": "main standby bus（MAWEA の電源 A）", "dref": "laminar/B747/electrical/bus/stby_main", "op": "==", "value": 1 },
+    { "do": "check", "note": "F/O transfer bus（MAWEA の電源 B）", "dref": "laminar/B747/electrical/bus/xfr_fo", "op": "==", "value": 1 },
+    { "do": "check", "note": "main battery bus（機長のスピーカー）", "dref": "laminar/B747/electrical/bus/bat_main", "op": "==", "value": 1 },
+    { "do": "check", "note": "FIRE CARGO AFT なし", "dref": "laminar/B747/CAS/warning_status[9]", "op": "==", "value": 0 },
+
+    { "do": "mark", "note": "MAWEA の電源を無くす" },
+    { "do": "set", "note": "STANDBY POWER を OFF", "dref": "laminar/B747/electrical/standby_power/sel_dial_pos", "value": 0 },
+    { "do": "set", "note": "AC BUS 1 の故障", "dref": "laminar/B747/electrical/fail/bus[0]", "value": 1 },
+    { "do": "set", "note": "AC BUS 2 の故障", "dref": "laminar/B747/electrical/fail/bus[1]", "value": 1 },
+    { "do": "wait", "note": "F/O transfer bus が落ちる（AC 2 も AC 1 も無い）", "dref": "laminar/B747/electrical/bus/xfr_fo", "op": "==", "value": 0, "timeout": 10, "cite": "FCOM p.800" },
+    { "do": "check", "note": "main standby bus も無い（STANDBY POWER OFF）", "dref": "laminar/B747/electrical/bus/stby_main", "op": "==", "value": 0, "cite": "FCOM p.804" },
+    { "do": "check", "note": "CAPT transfer bus は AC 3 から（中央の EIU）", "dref": "laminar/B747/electrical/bus/xfr_capt", "op": "==", "value": 1, "cite": "FCOM p.800" },
+    { "do": "check", "note": "main battery bus は DC 3 から（機長のスピーカー）", "dref": "laminar/B747/electrical/bus/bat_main", "op": "==", "value": 1 },
+    { "do": "check", "note": "APU battery bus（貨物室の煙の検知）", "dref": "laminar/B747/electrical/bus/bat_apu", "op": "==", "value": 1, "cite": "FCOM p.820" },
+    { "do": "sleep", "seconds": 2 },
+    { "do": "set", "note": "後方貨物室 zone 3 の煙", "dref": "laminar/B747/fire/fail/cargo_smoke[2]", "value": 1 },
+    { "do": "wait", "note": "FIRE CARGO AFT", "dref": "laminar/B747/CAS/warning_status[9]", "op": "==", "value": 1, "timeout": 5, "cite": "FCOM p.921" },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "check", "note": "EICAS の行（中央の EIU）", "dref": "laminar/B747/CAS/gen_warning_msg_000", "op": "contains", "value": "FIRE CARGO AFT" },
+    { "do": "check", "note": "MAWEA が無い：master WARNING は点かない", "dref": "laminar/B747/warning/master_warning", "op": "==", "value": 0, "cite": "ATA31 p.144, p.173" },
+    { "do": "check", "note": "MAWEA が無い：ベルは鳴らない", "dref": "laminar/B747/warning/warning_bell", "op": "<", "value": 0.5, "cite": "ATA31 p.163, p.173" },
+    { "do": "check", "note": "サイレンも鳴らない", "dref": "laminar/B747/warning/warning_siren", "op": "<", "value": 0.5 },
+    { "do": "check", "note": "wailer も鳴らない", "dref": "laminar/B747/warning/warning_wailer", "op": "<", "value": 0.5 },
+    { "do": "cas", "note": "MAWEA なし" },
+
+    { "do": "mark", "note": "MAWEA の電源を戻す" },
+    { "do": "set", "note": "STANDBY POWER を AUTO（main standby bus は AC 3 から）", "dref": "laminar/B747/electrical/standby_power/sel_dial_pos", "value": 1 },
+    { "do": "wait", "note": "main standby bus", "dref": "laminar/B747/electrical/bus/stby_main", "op": "==", "value": 1, "timeout": 10, "cite": "FCOM p.804" },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "check", "note": "リセットしていない FIRE CARGO AFT で master WARNING", "dref": "laminar/B747/warning/master_warning", "op": "==", "value": 1, "cite": "ATA31 p.173" },
+    { "do": "check", "note": "ベル", "dref": "laminar/B747/warning/warning_bell", "op": ">", "value": 0.5, "cite": "ATA31 p.173" },
+    { "do": "cmd", "note": "master リセット（機長側）", "name": "laminar/B747/button_switch/warn_caut_capt", "duration": 0.2 },
+    { "do": "sleep", "seconds": 1 },
+    { "do": "check", "note": "master リセットでベルが止まる", "dref": "laminar/B747/warning/warning_bell", "op": "<", "value": 0.5, "cite": "ATA31 p.173" },
+    { "do": "check", "note": "master WARNING も消える", "dref": "laminar/B747/warning/master_warning", "op": "==", "value": 0 },
+    { "do": "check", "note": "FIRE CARGO AFT は残る", "dref": "laminar/B747/CAS/warning_status[9]", "op": "==", "value": 1 },
+
+    { "do": "set", "note": "煙を消す", "dref": "laminar/B747/fire/fail/cargo_smoke[2]", "value": 0 },
+    { "do": "set", "note": "AC BUS 1 の故障を消す", "dref": "laminar/B747/electrical/fail/bus[0]", "value": 0 },
+    { "do": "set", "note": "AC BUS 2 の故障を消す", "dref": "laminar/B747/electrical/fail/bus[1]", "value": 0 },
+    { "do": "record_stop" }
+  ]
+}

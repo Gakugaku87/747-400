@@ -281,20 +281,28 @@ local function write_lines(pages)
     end
 end
 
-local function write_outputs(out, t)
+-- (2026-12-19, WARN-22) mawea: the MAWEA has power (its master monitor
+-- cards light master WARNING, its aural synthesizer cards make the aurals:
+-- ATA31 p.132, p.163); speakers: an aural warning speaker has its 28 V DC
+-- (ATA31 p.146). Both from B747.87.xt.warning.lua
+local function write_outputs(out, t, mawea, speakers)
     write_lines(out.pages)
     B747DR_CAS_msg_page = out.page
     B747DR_CAS_num_msg_pages = out.num_pages
     B747DR_CAS_caut_adv_display = 1 - flag(out.cancelled)
-    B747DR_master_warning = flag(out.master_warning)
+    B747DR_master_warning = flag(out.master_warning and mawea)
     B747DR_master_caution = flag(out.master_caution)
     -- 1 s pulse for each caution that lights master CAUTION and each
     -- advisory with the beeper: the .snd beeper plays it
     if out.caution_beep then caution_audio_until = t + 1 end
-    B747DR_master_caution_audio = flag(t < caution_audio_until)
-    B747DR_warning_bell = flag(out.aural.bell)
-    B747DR_warning_siren = flag(out.aural.siren)
-    B747DR_warning_wailer = flag(out.aural.wailer)
+    -- the aurals from the MAWEA through a powered speaker (one aural
+    -- synthesizer card failing, the other drives both speakers: ATA31
+    -- p.168; one sound here for both speakers)
+    local heard = mawea and speakers
+    B747DR_master_caution_audio = flag(heard and t < caution_audio_until)
+    B747DR_warning_bell = flag(heard and out.aural.bell)
+    B747DR_warning_siren = flag(heard and out.aural.siren)
+    B747DR_warning_wailer = flag(heard and out.aural.wailer)
     write_status(out.status_pages, out.status_num_pages)
     write_nvm(false)
     B747DR_CAS_status_cue = flag(out.status_cue)
@@ -315,8 +323,9 @@ function B747_status_nvm_reset()
     for i = #erase_pending, 1, -1 do erase_pending[i] = nil end
 end
 
--- every frame while the EIUs have power
-function B747_alerts()
+-- every frame while the EIUs have power; mawea and speakers: the MAWEA's
+-- and the aural warning speakers' power (WARN-22)
+function B747_alerts(mawea, speakers)
     count_pushes("cancel", B747DR_CAS_canc_count)
     count_pushes("recall", B747DR_CAS_rcl_count)
     count_pushes("master_reset", B747DR_master_reset_count)
@@ -329,7 +338,7 @@ function B747_alerts()
     alert_time = alert_time + dt
     read_inputs(alert_inputs, alert_time)
     local out = A.update(alert_state, alert_inputs, dt)
-    write_outputs(out, alert_time)
+    write_outputs(out, alert_time, mawea, speakers)
 end
 
 -- every frame while the EIUs are not running (no power, or starting): the

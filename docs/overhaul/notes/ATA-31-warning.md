@@ -697,3 +697,31 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - VNAV の降下（段階 3）で、最後の操作から 299 秒で advisory の >PILOT RESPONSE（高度 25,000 ft）。その 150 秒後に caution と master CAUTION、さらに 150 秒後に warning とサイレン・master WARNING。
   - master リセットで、サイレンと master WARNING は止まり、メッセージは残った。EFIS の FPV（監視するスイッチ）で消えた。
   - Log.txt と B747_xtlua_errors.txt に Lua の誤りは無い。巡航の 54 分は、回帰の試験だけで確かめた（X-Plane では長すぎる）。
+
+## 26. 警報の電源：MAWEA とスピーカー（WARN-22、2026-12-19）
+
+- 問い（WARN-22、低・S）：master WARNING 灯と警報の音の電源を、実機の MAWEA とスピーカーに合わせる。前は EIU の電源（main standby bus・CAPT transfer bus・F/O transfer bus のどれか：1-1 で sim のバス 0 から直した形）だけで、メッセージ・灯・音をまとめて出していた。
+- 資料：
+  - ATA31 p.100-101（31-51 p.18-19）：MAWEA の電源 A は 115 V AC standby bus（P7 の MAWEA PWR A）、電源 B は 115 V AC F/O instrument transfer bus（MAWEA PWR B）。2 台は同じ直流を全部のカードに送る（片方で全部の機能：§2.1）。機長の警報スピーカーは 28 V DC main battery bus（AURAL WARN L）、副操縦士のは 28 V DC bus 1（AURAL WARN R）。
+  - ATA27 p.704（27-32 p.16）：MAWEA power A は standby bus、B は instrument transfer bus。
+  - ATA31 p.146（31-51 p.64）：スピーカーは 28 V DC で中のアンプを動かす。機長のスピーカーは左の ASC、副操縦士のは右の ASC の音。
+  - ATA31 p.132、p.144、p.163、p.170、p.173：master WARNING 灯は MAWEA の master monitor card が点ける。level A の音（wailer・siren・bell）は master monitor card が ASC に頼み、level B の音（owl＝beeper）は configuration warning card・crew alerting card・EIU が ASC に頼む。
+  - FCOM p.804：main standby bus は AC 3 から、AC 3 が無ければ main standby inverter から（109、570）。シムの `laminar/B747/electrical/bus/stby_main` を AC standby bus とした。
+- 作り（`B747.87.xt.warning.lua`、`B747.87.xt.alerts.lua`）：
+  - MAWEA の電源：main standby bus か F/O transfer bus。スピーカーの電源：main battery bus か DC bus 1（`laminar/B747/electrical/bus/bat_main`、`bus/dc[0]`）。
+  - EIU が動いている間（今までどおり）、master WARNING 灯は MAWEA に電源があるときだけ点ける。音（bell・siren・wailer・caution の beeper）は、MAWEA とスピーカーの両方に電源があるときだけ出す。
+  - メッセージと master CAUTION 灯は今までどおり EIU（推定：master CAUTION 灯を点けるものは資料に無い。FCOM p.1532 は新しい caution のメッセージで点くとだけ書く）。
+  - 警報の状態（ラッチ・リセット）は止めない。MAWEA の電源が戻ると、リセットしていない warning で master WARNING と音がまた出る（推定：MAWEA の電源投入のリセットの後も、条件が残れば出るとした）。
+  - 2 つのスピーカーは 1 つの音にまとめた（どちらかに電源があれば鳴る）。スピーカーごとの音量と、ASC 1 台の故障で残りが両方のスピーカーを鳴らすこと（ATA31 p.168）は作らない。
+  - 違いが出る場面：MAWEA の電源は EIU の電源の一部なので、違いが出るのは、中央の EIU だけが動くとき（STANDBY POWER OFF で AC 1・2 が無い、など）と、2 つのスピーカーの直流が無いとき（BATTERY OFF で R7224 が消勢し、DC 1 も無い、など）だけ。
+- 残す：
+  - EIU が 3 台とも故障（故障の窓）のときの、MAWEA だけの動き（level A の灯と音は MAWEA の機能なので出るはず）。警報のモジュールは EIU の故障を見ていないので、今はメッセージ・灯・音をそのまま出す（EICAS の表示は表示のモジュールが消す）。
+  - GPWS の音声（`laminar/B747/gpws/voice`・`callout`）・高度警報の音（X-Plane の `baro_altimeter_alert_lit_pilot`）・チャイム・TCAS の音声も ASC とスピーカーを通るが、今はそれぞれのモジュールと .snd の結線のまま（MAWEA とスピーカーの電源を見ない）。
+  - .snd の火災ベルは、FIRE/OVHT TEST のボタン（`laminar/B747/fire/fire_ovht/button_pos`）にも直接結んである（電源によらず鳴る）。
+  - P7 の CB（MAWEA PWR A・B、AURAL WARN L・R）は無い。
+- 試験：
+  - `alerts_module` 73 件（+13）：機長のスピーカー（main battery bus）でサイレン。両方のスピーカーに電源が無いとサイレンは無く、master WARNING とメッセージは残る。DC bus 1 だけでサイレン。MAWEA が無い（main standby・F/O transfer bus が無く、CAPT transfer bus だけ）と、メッセージ・新しい caution・master CAUTION は出て、master WARNING・サイレン・新しい caution の beeper は無い。F/O transfer bus が戻ると master WARNING とサイレンが戻る。
+  - `takeoff_inhibit_glue` 12 件：準備に main battery bus を足した。
+  - 新しいシナリオ `s536_mawea_power`（空中）：STANDBY POWER OFF と AC BUS 1・2 の故障で MAWEA の電源だけを無くし、後方貨物室の煙で FIRE CARGO AFT。メッセージは出て、master WARNING とベルは無い。STANDBY POWER を AUTO に戻すと master WARNING とベル、master リセットで止まる。
+  - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
+- X-Plane：（2026-12-19、`s536`）22 合格・0 不合格。STANDBY POWER OFF と AC BUS 1・2 の故障で main standby bus と F/O transfer bus が切れ（CAPT transfer bus と battery bus は残る）、FIRE CARGO AFT はメッセージだけが出て、master WARNING とベルは無かった。STANDBY POWER を AUTO に戻すと master WARNING とベルが出て、master リセットで止まり、メッセージは残った。Lua の誤りは 0。キットの `cas` の一覧で warning が 2 回ずつ並んだのは、EICAS が 2 ページになり、warning がどのページの上にも出るため（キットは 2 ページ分の行を読む。表示の誤りではない）。
