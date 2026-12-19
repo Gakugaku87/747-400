@@ -636,9 +636,20 @@ local B747_fuel_temp_init_flag = 0
 -- sign is an estimate (the sources show no zero)
 local fuel_temp_c = 0
 local function fuel_temp_display(c) return math.floor(c + 0.5) end
+-- (2026-12-19, FUEL-20, notes/ATA-28.md §20) the tank's skin and the fuel
+-- (the fuel model's temperature: about 3 C an hour, 12 at most, FCTM
+-- p.131), in X-Plane's time of the frame (B747_fuel_system's, before this);
+-- the model's table set after its load (below). Before, one lag of 0.0001
+-- a SIM_PERIOD toward the TAT (no source; XTLua's frames, not X-Plane's
+-- time: 2.8 h at 50 frames a second, 22 C the first hour at a 72 C
+-- difference)
+local fuel_temp_state = {skin = 0, fuel = 0}
+local fuel_temp_dt = 0
+local fuel_temp_model = nil
 
 function B747_init_fuel_temp()
     fuel_temp_c = simDR_TAT
+    fuel_temp_state.skin, fuel_temp_state.fuel = fuel_temp_c, fuel_temp_c
     B747DR_fuel_temperature = fuel_temp_display(fuel_temp_c)
     B747_fuel_temp_init_flag = 1
 end
@@ -654,7 +665,7 @@ function B747_fuel_temp()
             run_after_time(B747_init_fuel_temp, 1.0)
         end
     else
-        fuel_temp_c = B747_set_anim_value(fuel_temp_c, simDR_TAT, -47.0, 99.0, 0.0001)
+        fuel_temp_c = fuel_temp_model.temperature(fuel_temp_state, simDR_TAT, fuel_temp_dt)
         B747DR_fuel_temperature = fuel_temp_display(fuel_temp_c)
     end
 
@@ -934,6 +945,7 @@ end
 -- totaliser and the EICAS messages (docs/overhaul/notes/ATA-28.md).
 dofile("B747.28.fuel_model.lua")
 local F = B747_fuel_model
+fuel_temp_model = F   -- (2026-12-19, FUEL-20) the fuel temperature's (above)
 -- (2026-11-09's audit) the synoptic's pump symbols by pump id: in the
 -- jettison's flow (magenta with flow). (2026-12-16) the override/jettison
 -- pumps' flow bars come from the model's oj_line
@@ -1358,6 +1370,7 @@ end
 function B747_fuel_system()
     local inp = fuel_inputs
     local dt = fuel_frame_dt()
+    fuel_temp_dt = dt   -- (2026-12-19, FUEL-20) B747_fuel_temp's, after this
     fuel_age = fuel_age + dt
     read_inputs(inp)
     fuel_auto_on = B747DR_opt_auto_fuel == 1

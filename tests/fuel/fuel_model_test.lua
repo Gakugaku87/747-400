@@ -796,4 +796,48 @@ do
         "synoptic: jettison, CWT empty: the lines from override/jettison 2 and 3 to the manifold green")
 end
 
+-- (2026-12-19, FUEL-20, notes/ATA-28.md §20) the fuel temperature: FCTM
+-- p.131 (4.9): cooling about 3 C an hour, 12 C at most in the most extreme
+-- conditions; 15 minutes to an hour to stabilize once the TAT is raised
+do
+    local function temp_after(t, tat, seconds, step)
+        step = step or 1
+        for _ = 1, math.floor(seconds / step + 0.5) do F.temperature(t, tat, step) end
+        return t.fuel
+    end
+    local t = {skin = 10, fuel = 10}
+    T.equal(temp_after(t, 10, 3600), 10, "temperature: fuel, skin and TAT alike stay")
+    t = {skin = -3, fuel = 15}
+    local c1 = 15 - temp_after(t, -3, 3600)
+    T.check(c1 > 2.5 and c1 < 3.0, string.format("temperature: 18 C over the skin: about 3 C the first hour (%.2f)", c1))
+    t = {skin = -57, fuel = 15}
+    local r = (15 - temp_after(t, -57, 60)) * 60
+    T.check(r > 11.8 and r <= 12.0, string.format("temperature: 72 C over the skin: 12 C an hour (%.2f)", r))
+    t = {skin = 15, fuel = 15}
+    local c2 = 15 - temp_after(t, -57, 3600)
+    T.check(c2 > 6.2 and c2 < 6.6, string.format("temperature: the TAT 72 C under at once: the skin's lag, %.2f C the first hour", c2))
+    t = {skin = 15, fuel = 15}
+    local before = 15 - 72 * (1 - math.exp(-3600 * 0.0001))   -- the old lag
+    T.check(before < 15 - 21, string.format("... the old one lag (0.0001/s): %.1f C the first hour, over 12", 15 - before))
+    -- the TAT raised over the fuel at -36 (cooling in a -45 C TAT): the fuel
+    -- goes on cooling until the skin is warmer, then warms
+    t = {skin = -45, fuel = -36}
+    local low, at, prev = t.fuel, 0, t.fuel
+    for s = 1, 7200 do
+        F.temperature(t, -30, 1)
+        if t.fuel < low then low, at = t.fuel, s end
+        prev = t.fuel
+    end
+    T.check(at >= 15 * 60 and at <= 60 * 60, string.format("temperature: the TAT raised to -30: the fuel lowest %.0f min after (%.2f C)", at / 60, low))
+    T.check(prev > low, "... and warming after it")
+    t = {skin = 0, fuel = 5}
+    T.equal(F.temperature(t, -40, 0), 5, "temperature: no time (a pause): no change")
+    T.equal(t.skin, 0, "... the skin neither")
+    t = {skin = -60, fuel = -46}
+    T.equal(temp_after(t, -70, 36000, 10), F.TEMP_MIN, "temperature: never under -47 (TEMP_MIN, as before)")
+    t = {skin = 15, fuel = 15}
+    T.near(temp_after(t, -30, 3600, 0.02), temp_after({skin = 15, fuel = 15}, -30, 3600, 1), 0.001,
+        "temperature: the same with 50 frames a second and one")
+end
+
 T.done()

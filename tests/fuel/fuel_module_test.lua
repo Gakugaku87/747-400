@@ -420,4 +420,24 @@ do
     T.equal(rtN:get("laminar/B747/fuel/temperature"), -20, "a new flight at TAT -20: -20 (before: about 30)")
 end
 
+-- (2026-12-19, FUEL-20, notes/ATA-28.md §20) the fuel temperature in
+-- X-Plane's time with the model's two lags (FCTM p.131: about 3 C an hour,
+-- 12 at most): an hour at a TAT 72 C under the fuel's cools it 6 C (the
+-- skin's lag first; before, one lag of 0.0001 a SIM_PERIOD: 22 C)
+do
+    local rtC = aircraft({20000, 11000, 25000, 25000, 11000, 3000, 3000, 0})
+    local TATREF = "sim/cockpit2/temperature/outside_air_LE_temp_degc"
+    rtC:set(TATREF, 15)
+    frames(rtC, 2)
+    T.equal(rtC:get("laminar/B747/fuel/temperature"), 15, "temperature: the flight's TAT, 15")
+    rtC:set(TATREF, -57)
+    for _ = 1, 3600 do rtC:frame(1) end
+    T.equal(rtC:get("laminar/B747/fuel/temperature"), 9, "temperature: an hour at TAT -57: 9 C (8.6; before -7)")
+    for _ = 1, 300 do rtC:frame(0) end
+    T.equal(rtC:get("laminar/B747/fuel/temperature"), 9, "temperature: no X-Plane time (a pause): still 9")
+    for _ = 1, 5 * 3600 do rtC:frame(1) end
+    local c = rtC:get("laminar/B747/fuel/temperature")
+    T.check(c >= -29 and c <= -27, "temperature: six hours at TAT -57: about -28 C (" .. tostring(c) .. ")")
+end
+
 T.done()

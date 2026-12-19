@@ -64,6 +64,13 @@ M.TANK_ENG_GROUND = 500          -- on the ground, FQIS BLK B (FCOM p.1478)
 M.LOAD_CHANGE_KG = 0.01          -- a tank changed between updates by more than this: a new load (float noise is far less)
 M.CLIMB_PITCH = 5                -- climb or cruise by pitch (FCOM NP p.133-134)
 M.TEMP_LOW = -37
+-- (2026-12-19, FUEL-20, notes/ATA-28.md §20) the fuel temperature: two lags
+-- toward the TAT (M.temperature). Estimates from FCTM p.131 (4.9): cooling
+-- about 3 C an hour, at most 12 C in the most extreme conditions (the fuel
+-- 6 h: 3 C an hour at an 18 C difference, 12 C at 72 C); 15 minutes to an
+-- hour to stabilize once the TAT is raised (the skin 30 min)
+M.TEMP_SKIN_TAU_S, M.TEMP_FUEL_TAU_S = 1800, 21600
+M.TEMP_MIN, M.TEMP_MAX = -47, 99 -- kept within (the display's as before)
 -- the synoptic (FCOM p.1447-1449; ATA26_28 p.421-422): the pump symbols'
 -- states, white (off), cyan (armed for the logic), green (pressure), amber
 -- (pressure low), magenta (jettison) and magenta with flow
@@ -743,6 +750,22 @@ function M.update(s, inp, dt)
     for _, t in ipairs(M.TANKS) do last[t] = q[t] end
     s.last_qty = last
     return out
+end
+
+-- (2026-12-19, FUEL-20, notes/ATA-28.md §20) the fuel temperature at main
+-- tank 1's bulb (ATA26_28 p.410 (28-41 p.28): the one bulb; FCOM p.1453):
+-- "Fuel temperature changes relative to total air temperature" (FCTM
+-- p.131 (4.9)). The tank's skin goes toward the TAT, the fuel toward the
+-- skin (two lags: the 15 minutes to an hour after the TAT is raised),
+-- both with X-Plane's time `dt` (s). `t` = {skin =, fuel =} (degrees C),
+-- set to the TAT at a new flight; its fuel temperature is returned
+function M.temperature(t, tat, dt)
+    if dt > 0 then
+        t.skin = t.skin + (tat - t.skin) * (1 - math.exp(-dt / M.TEMP_SKIN_TAU_S))
+        t.fuel = t.fuel + (t.skin - t.fuel) * (1 - math.exp(-dt / M.TEMP_FUEL_TAU_S))
+        t.fuel = math.max(M.TEMP_MIN, math.min(M.TEMP_MAX, t.fuel))
+    end
+    return t.fuel
 end
 
 return M
