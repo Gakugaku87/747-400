@@ -56,6 +56,7 @@ function M.inputs()
         ac = four(true),                -- AC bus 1-4
         dc = four(true),                -- DC bus 1-4
         nai_failed = four(false),       -- failure: an NAI valve (cowl overheat: closed, latched)
+        reverse = four(false),          -- (2026-12-19, ICE-05) the thrust reverser operated (the glue: the GE airplane)
         wai_failed = {false, false},    -- failure: a WAI valve (stays where it is)
         window_failed = {false, false}, -- failure: a windshield's heat
         probe_failed = eight(false),    -- failure: a probe's heater (M.PROBES)
@@ -91,17 +92,24 @@ function M.update(s, inp, dt)
     -- the valve; an overheat closes it latched until the switch goes off
     -- (estimate: the sources say the switch off briefly). VALVE light: the
     -- valve not where the switch is; NAI VALVE n after 3.5 s with the
-    -- engine running
+    -- engine running.
+    -- (2026-12-19, ICE-05) during reverse thrust the valve closes: the
+    -- reverser cuts the solenoid's 28V DC (ATA30_32_35_36 p.202, KLM's CF6:
+    -- the glue sets it on the GE airplane only). The VALVE light still
+    -- compares the switch (FCOM p.625); NAI VALVE n compares the command
+    -- (ATA30_32_35_36 p.206), taken to include the reverser's cut (estimate)
     for n = 1, 4 do
         if inp.nai_failed[n] then s.nai_latch[n] = true end
         if not inp.nai_on[n] and not inp.nai_failed[n] then s.nai_latch[n] = false end
-        local cmd = inp.nai_on[n] and inp.dc[n] and not s.nai_latch[n]
+        local cmd = inp.nai_on[n] and inp.dc[n] and not s.nai_latch[n] and not inp.reverse[n]
         local target = (cmd and inp.nai_psi[n] >= M.NAI_MIN_PSI) and 1 or 0
         if s.first then s.nai[n] = target else s.nai[n] = travel(s.nai[n], target, M.NAI_TRAVEL_S, dt) end
         out.nai_valve[n] = s.nai[n]
         local disagree = (inp.nai_on[n] and s.nai[n] < 1) or (not inp.nai_on[n] and s.nai[n] > 0)
         out.nai_light[n] = disagree
-        if disagree and inp.engine_running[n] then s.nai_t[n] = s.nai_t[n] + dt else s.nai_t[n] = 0 end
+        local want = inp.nai_on[n] and not inp.reverse[n]
+        local off_command = (want and s.nai[n] < 1) or (not want and s.nai[n] > 0)
+        if off_command and inp.engine_running[n] then s.nai_t[n] = s.nai_t[n] + dt else s.nai_t[n] = 0 end
         out.nai_alert[n] = s.nai_t[n] >= M.NAI_ALERT_S
     end
 

@@ -100,6 +100,34 @@ frames(2)
 T.equal(get(ICE .. "nacelle/valve_pos", 2), 1, "NAI 3 off and ON: the valve opens again")
 T.equal(get(ADVISORY, 244), 0, "NAI 3 open: NAI VALVE 3 cleared")
 
+-- (2026-12-19, ICE-05) the reversers: on the P&W airplane (engine type 0) the
+-- NAI valves stay open; on the GE airplane a reverser out of stow closes its
+-- valve (ATA30_32_35_36 p.202), the VALVE light on (the switch's, FCOM
+-- p.625), no NAI VALVE (the command: estimate); stowed: open again
+local REV = "sim/flightmodel2/engines/thrust_reverser_deploy_ratio"
+rt:set("laminar/B747/engines/type", 0)
+rt:set(REV, 0, 1)
+frames(2)
+T.equal(get(ICE .. "nacelle/valve_pos", 0), 1, "P&W, reverser 1 deployed: NAI 1 stays open (no source)")
+rt:set("laminar/B747/engines/type", 2)
+frames(2)
+T.equal(get(ICE .. "nacelle/valve_pos", 0), 1, "RR, reverser 1 deployed: NAI 1 stays open (no source)")
+rt:set("laminar/B747/engines/type", 1)
+frames(2)
+T.equal(get(ICE .. "nacelle/valve_pos", 0), 0, "GE, reverser 1 deployed: NAI 1 closed (ATA30_32_35_36 p.202)")
+T.equal(get(ICE .. "light/nai_valve", 0), 1, "GE in reverse: VALVE light 1 (the switch's, FCOM p.625)")
+T.equal(get(XICE .. "ice_inlet_heat_on_per_engine", 0), 0, "GE in reverse: X-Plane's inlet heat 1 off (the EICAS NAI)")
+T.equal(get(ICE .. "nacelle/valve_pos", 1), 1, "GE, reverser 2 stowed: NAI 2 open")
+frames(4)
+T.equal(get(ADVISORY, 242), 0, "GE in reverse 6 s: no NAI VALVE 1 (the command: estimate)")
+rt:set(REV, 0, 0.005)
+frames(2)
+T.equal(get(ICE .. "nacelle/valve_pos", 0), 1, "GE, stowed: NAI 1 open again")
+T.equal(get(ICE .. "light/nai_valve", 0), 0, "GE, stowed: VALVE light 1 out")
+rt:set(REV, 0, 0)
+rt:set("laminar/B747/engines/type", 0)
+frames(1)
+
 -- the probes with the engines running, on the ground: pitot-static and AOA
 -- heated, TAT not (FCOM p.634)
 for _, name in ipairs({"ice_pitot_heat_on_pilot", "ice_static_heat_on_pilot", "ice_pitot_heat_on_copilot",

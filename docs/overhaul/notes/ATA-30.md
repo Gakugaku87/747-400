@@ -263,3 +263,24 @@ ACF_DIFF.md との関係: 防氷に関わる acf 値（`_bleed_draw_dice_engn`�
   - HEAT L/R AOA は警報の表にあるので残した（ATA30_32_35_36 p.216–232 の電流センサー）。
 - X-Plane の故障の受け方：`rel_ice_inlet_heat`〜`4` → NAI の過熱（閉、スイッチを切るまでラッチ）、`rel_ice_surf_heat`・`2` → WAI 弁の固着、`rel_ice_window_heat`・`_cop` → 風防 L・R の制御器の故障、`rel_ice_pitot_heat1`・`rel_ice_static_heat` → P/S CAPT、`…2` → P/S F/O、`rel_ice_pitot_heat_stby` → P/S L AUX、`rel_ice_static_heat_stby` → P/S R AUX（推定の割り当て）、`rel_ice_AOA_heat`・`2`、`rel_ice_TAT_heat`・`2`、`rel_ice_detect` → 検知器 2 個とも。
 - 試験：`tests/antiice/antiice_model_test.lua`（47 件）、`tests/antiice/antiice_module_test.lua`（174 件）、`tests/lighting/lighting_module_test.lua`（防氷の灯）、X-Plane の `s18_antiice_ground`・`s19_antiice_air`。X-Plane で着氷させる試験（>ICING を X-Plane の着氷で出す）はしていない。
+
+## 11. 逆推力中のナセル防氷弁の閉（ICE-05 の残り、2026-12-19）
+
+- 前：ナセル防氷弁は、スイッチ・28V DC・過熱のラッチ・抽気の圧だけで開いた。逆推力中の閉（§4 の 4、§7 の ICE-05）は無かった。
+- 資料：
+  - ATA30_32_35_36 p.202（30-00 p.52、KLM の E&M。KLM の機体は CF6）：逆推力の操作中は、ナセル防氷弁が閉じる。逆推力が操作されていなければ、28V DC が弁のソレノイドに来る。
+  - FCOM p.625（3.10.1）：VALVE 灯は、弁の位置がスイッチの位置と食い違うと点く。逆推力中の閉は FCOM に書かれていない。
+  - ATA30_32_35_36 p.206（30-00 p.56）：NAI VALVE n は、弁が指令と食い違い、エンジンが運転中で 3.5 秒。
+  - P&W（LH36）と RR の資料には、逆推力中の閉が無い。
+- 作り（`B747.50.antiice_model.lua`、`B747.50.xt.antiice.lua`）：
+  - GE の機体（`laminar/B747/engines/type` が 1）で、逆推力が格納の位置から出ている間（X-Plane の `sim/flightmodel2/engines/thrust_reverser_deploy_ratio` が 1 % を超える：「操作」を格納でないこととした、推定）、そのエンジンのナセル防氷弁の指令を切る（弁は 1 秒で閉じる）。格納すると開く。
+  - P&W と RR の機体は今までどおり（資料が無い）。
+  - VALVE 灯は今までどおりスイッチと比べるので、NAI が ON なら逆推力の間は点く（FCOM p.625 の文言どおり）。
+  - NAI VALVE n は指令と比べ、逆推力による閉を指令に入れた（**推定**：p.206 の「指令」。逆推力の間に NAI VALVE が出る、とする資料は無い）。電源（28V DC）や抽気が無いときは、今までどおり出る。
+  - 弁が閉じると、X-Plane の inlet heat も切れる（EICAS の N1 の NAI の表示はこれで消える）。
+- 試験：
+  - `antiice_model` 53 件（+6）：逆推力で閉、VALVE 灯、5 秒で NAI VALVE 無し、ほかのエンジンは開いたまま、格納で開く、スイッチ OFF の逆推力。
+  - `antiice_module` 183 件（+9）：P&W と RR は開いたまま、GE は閉・VALVE 灯・inlet heat 切れ・NAI VALVE 無し、格納で開く。
+  - 新しいシナリオ `s538_nai_reverse_ge`（Saudia の GE の機体、RJAA の地上でエンジン運転中。NAI 1 ON で逆推力（全エンジン）を出し、格納する）。
+  - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
+- X-Plane：（2026-12-19、`s538`）15 合格・0 不合格。Saudia の GE の機体で NAI 1 を ON にすると、弁は 0.6 秒で開いた。逆推力が出きったとき（2.8 秒）には弁はもう閉じていて、VALVE 灯が点き、エンジン 1 の inlet heat が切れていた。5 秒後も NAI VALVE は無かった（>ANTI-ICE は出ていた：スイッチ ON で TAT +15 °C、FCOM p.635）。格納すると弁はまた開き（0.6 秒）、VALVE 灯は消えた。Lua の誤りは 0。

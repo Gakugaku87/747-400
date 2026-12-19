@@ -2,10 +2,14 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午後（GE の機体（570）のクルーレストの煙を >SMOKE CREW REST で出す。notes/ATA-26.md §16）。その前は 2026-12-19 午後（APU 火災のホーンと地上呼出のホーンの音を .snd に結んだ。notes/ATA-26.md §15）。
+最終更新：2026-12-19 午後（GE の機体のナセル防氷弁が逆推力の間は閉じる。notes/ATA-30.md §11）。その前は 2026-12-19 午後（GE の機体（570）のクルーレストの煙を >SMOKE CREW REST で出す。notes/ATA-26.md §16）。
 
 ## いまどこか
 
+- **逆推力中のナセル防氷弁の閉（ICE-05、2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-30.md §11。
+  - 前：逆推力の間もナセル防氷弁は開いたままだった。
+  - 今：GE の機体（KLM の CF6 の E&M：ATA30_32_35_36 p.202）では、逆推力が格納から出ている間、そのエンジンのナセル防氷弁が閉じる。VALVE 灯はスイッチと比べるので点く（FCOM p.625）。NAI VALVE n は出さない（推定）。P&W と RR は資料が無いので今までどおり。
+  - X-Plane：`s538` 15 合格・0 不合格（逆推力の間は弁が閉じ、VALVE 灯が点く。NAI VALVE は無い）。
 - **GE の機体のクルーレストの煙：>SMOKE CREW REST（FIRE-16・WARN-08、2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-26.md §16。
   - 前：クルーレストの煙は、どの機体でも 109 の SMOKE DR 5 REST だった。570 の >SMOKE CREW REST は表に無かった。
   - 今：GE の機体（570 の表）は caution 83 の >SMOKE CREW REST（FCOM p.922）、P&W と RR の機体は今までどおり SMOKE DR 5 REST（p.923）。故障の窓の名前は「CREW REST SMOKE (DOOR 5, GE UPPER DECK)」。
@@ -1410,7 +1414,7 @@
 
 1. 承認済みのパネル（カスタム acf）の変更：全部済。3-1 の ECS synoptic の上半分と流れの線（AIR-15、PNEU-11）が最後。PNEU-09（主 EICAS のダクト圧の表示条件）は 3-1 段 1 の data block の条件（FCOM p.585 と ATA21 p.451）で済。承認の一覧に無い 2 件（客室高度の赤い数字の桁、data block の LDG ALT の消去。AIR-18）も、2026-10-24 に利用者の承認を得て入れた。済：`.snd` の警報音、1-3 の PG と 3〜10 ページ、1-3 の STATUS ページと cue、1-4 の HYD synoptic（HYD-19。記号の色と不作動項目の絵は 2026-10-23 夕方に新しい画像で）と RSVR PRESS（HYD-18）、1-1 の synoptic の ISLN・DRIVE の枠・UTILITY と GALLEY の色、STAT のバッテリーの値と CHG/DIS、1-5 のダクト圧の色（PNEU-10）。変更の一覧は ACF_DIFF.md §5、画像は `docs/overhaul/tools/make_synoptic_images.ps1` で作る。
 2. 3-1（空調・与圧・機器冷却）：段 1（パックと与圧、機器冷却と ER 開始のスイッチ）、段 2（温度制御と貨物室の温度・暖房）、段 3（ECS synoptic のパネル）は済。故障の入れ方（パック・ファン・機器冷却・温度制御）も 2026-11-04 に済（notes/ATA-21.md §10。CPC は前から `air/fail/cpc`）。AIR-18 のパネルの 2 件も済。
-3. 3-2（防氷・防雨）：済（下の「防氷・防雨（3-2）の GAP の状態」）。残りは逆推力中の NAI 弁の閉（ICE-05）、ウォッシャー・防雨剤・WSHLD AIR（ICE-10。ウォッシャーは 3D のスイッチがあり効果が要る。防雨剤と WSHLD AIR は 3D の操作子が要る）。防氷の推力補正（ICE-11）は EEC の定格の表で済（2026-10-23〜11-14。2026-12-04 にこの行を直した）。3-3（酸素）：済（下の「酸素（3-3）の GAP の状態」）。
+3. 3-2（防氷・防雨）：済（下の「防氷・防雨（3-2）の GAP の状態」）。残りは P&W・RR の逆推力中の NAI 弁（資料が無い。GE は 2026-12-19 に済：notes/ATA-30.md §11）、ウォッシャー・防雨剤・WSHLD AIR（ICE-10。ウォッシャーは 3D のスイッチがあり効果が要る。防雨剤と WSHLD AIR は 3D の操作子が要る）。防氷の推力補正（ICE-11）は EEC の定格の表で済（2026-10-23〜11-14。2026-12-04 にこの行を直した）。3-3（酸素）：済（下の「酸素（3-3）の GAP の状態」）。
 4. 3-4（火災防護）：段 1・2 は済。残りは M869（脚格納部の APU 火災パネル）、クルーレストの煙での空調の停止、貨物機の主デッキ（FIRE-19）。ダクトリークの抽気への影響（PNEU-03）は 2026-11-04 に済。APU 火災のホーンの音は 2026-12-19 に .snd に結んだ（notes/ATA-26.md §15）。
 5. 4-1（操縦系統）：小さな修正（FCTL-04・14・19・23）、段 1（フラップの FCU：`B747.45.fcu_model.lua`）、段 2a（SRM のうち外側エルロンのロックアウトとラダー比変換器：`B747.45.srm_model.lua`）、段 2b（SRM の安定板トリム：手動・ALTN・オートトリム・cutout と自動遮断・制限・速さ・column cutout・AP との関係・メッセージ。AP が外れても AP の昇降舵の指令が残る誤りも）、段 2c（speed trim と STAB SPEED TRIM、グリーンバンドの 3 帯と CONFIG STAB の帯：`B747.45.greenband_model.lua`）、段 3（スピードブレーキ：自動展開と格納、SPEEDBRAKE AUTO、>SPEEDBRAKES EXT、空中の CONFIG SPOILERS を貨物機だけに、CONFIG GEAR の着陸フラップ：`B747.45.speedbrake_model.lua`）は済。段 4（横操縦：エルロンのプログラマ、スポイラーの横操縦とミキサー、スピードブレーキの段、スポイラー 6・7 と主翼 2 の X-Plane の面、エルロントリムの権限：`B747.19.lateral_model.lua`。後半で FLT CONTROL HYD POWER とヨーダンパーの INOP）も済。フラップの拡大・代替の表示（FCTL-12）も 2026-11-04 に済。4-1 の残りは、空力の項目で扱う昇降舵の舵角（FCTL-18）、acf の値の確認（FCTL-22）、FCTL-10 の前脚の圧力スイッチの設定値（資料に無い。>STAB GREENBAND と STATUS の STAB GREENBAND は 2026-11-04 に入れた：c2c8554a、`B747.45.greenband_model.lua:49`。故障の窓でスイッチが FWD・AFT を読むときだけ出る）。4-2（脚・ブレーキ・ステアリング）は済（下の 5a）。着陸の試験は `tests/flight/tools/landing.sh`（RJAA 34L、TESTING.md §4.2）で回せる。舵面への書き出し（controlObject）は残す。下の「操縦系統（4-1）の GAP の状態」。2026-12-04 にこの行を直した。
 5a. 4-2（脚・ブレーキ・ステアリング）：段 1〜5 は済。tiller の軸が無い利用者のための「ペダルを tiller に」はそのまま、逆推力の hold コマンドは離したら reverse idle（利用者、2026-10-25）。残りはドアの箱の空箱（AIR/GND SYSTEM と STATUS の A/G DISAGREE・GEAR MONITOR・GEAR TILT は 2026-11-04 に済：GEAR-22。PARK BRK VALVE は資料に見つからない。CONFIG GEAR の保持と GND PROX GEAR OVRD（GEAR-17）も 2026-11-04 に済。保持はその後やめた：フラップの分は 2026-11-13、レバーの分は 2026-11-24 から保持しない：GEAR-17）。段階 4 の区切りの全シナリオは合格（2026-10-25：日誌）。2026-12-04 にこの行を直した。
@@ -2428,7 +2432,7 @@ PLAN.md §3 に書いた。要点：
 | ICE-02 WAI 弁 | 済（空中でスイッチ ON と DC bus 2 の指令、AC bus 2 のモーターで 2.5 秒（推定）、ダクト圧は見ない。VALVE 灯は指令と比べる。WAI VALVE LEFT・RIGHT は 5 秒） |
 | ICE-03 >ANTI-ICE | 済（防氷 ON、TAT 12°C 超、氷を検知していない） |
 | ICE-04 NAI VALVE・WAI VALVE | 済（エンジン運転中に 3.5 秒、5 秒） |
-| ICE-05 NAI 弁の条件 | 一部（PRV の下流の抽気（抽気のモデル：過熱ラッチ、始動弁閉の 15 秒後、火災スイッチ、ENGINE BLEED off でも NAI で PRV が開く）、28V DC、過熱のラッチ（X-Plane の inlet heat の故障で受ける）。逆推力中の閉（E&M）と NAI ダクトのリークは無い） |
+| ICE-05 NAI 弁の条件 | 一部（PRV の下流の抽気（抽気のモデル：過熱ラッチ、始動弁閉の 15 秒後、火災スイッチ、ENGINE BLEED off でも NAI で PRV が開く）、28V DC、過熱のラッチ（X-Plane の inlet heat の故障で受ける）。逆推力中の閉は GE の機体で 2026-12-19 から（notes/ATA-30.md §11、試験 `s538`。P&W・RR は資料が無い）。NAI ダクトのリークは無い） |
 | ICE-06 プローブの加熱 | 済（ピトー静圧・AOA はエンジン運転中、TAT は空中。X-Plane の AOA・TAT の加熱も書く。HEAT P/S CAPT・F/O・L AUX・R AUX、L/R AOA、L/R TAT（15 秒）。X-Plane の故障で受ける。NAV-09 もこれで済） |
 | ICE-07 窓の加熱 | 済（L・R を別々に、電源が無い・スイッチ OFF・故障で INOP と HEAT WINDOW、故障は 10 秒切って入れ直すまで保持、側窓は AC で加熱）。STATUS の WINDOW HEAT 1L/1R/2L/2R は無い |
 | ICE-08 氷検知 | 済（空中だけ、AC bus 1・3、>ICING・>NO ICING・>ICE DETECTORS（2 秒）・STATUS ICE DETECTOR L/R（12 秒））。氷の検知は X-Plane の ice の表示灯を使う |
