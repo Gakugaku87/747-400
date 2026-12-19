@@ -208,6 +208,9 @@ static int ofp_file_get(void *ref, void *out, int offset, int max) { (void)ref; 
    of its own (company_scan.c, 2026-12-19) */
 #include "company_scan.c"
 #include "xp_warm.c"
+/* a plan's airports' procedure files read ahead on a thread of its own
+   (xp_prefetch.c, 2026-12-19, notes/ATA-34-61-FMC.md §225) */
+#include "xp_prefetch.c"
 static HANDLE sb_thread = NULL;
 
 /* the user's aircraft's folder's simbrief folder, then its newest files
@@ -335,7 +338,10 @@ static float loop(float since_call, float since_loop, int counter, void *ref)
     (void)since_call; (void)since_loop; (void)counter; (void)ref;
     hl_frame();
     if (xpw_due) xpw_run(plan_new);
-    if (plan_new) {
+    /* (2026-12-19, notes/ATA-34-61-FMC.md §225) a plan naming an airport
+       not read ahead yet this session waits for its procedure files' read
+       (0.8 s at most; X-Plane's warm-up waits with it) */
+    if (plan_new && xpf_ready(plan, (unsigned int)plan_len)) {
         double hl_t0 = hl_now();
         plan_new = 0;
         const char *text = plan;
@@ -361,11 +367,13 @@ static float loop(float since_call, float since_loop, int counter, void *ref)
         set_entry(XPLMSetDestinationFMSEntry, plan_current);
         hl_plan(hl_t0, hl_t1, hl_now(), before, XPLMCountFMSEntries());
     }
-    if (current_new) {
+    /* a plan waiting for its airports' files (§225): the current and
+       displayed entries written since set after its load, in their order */
+    if (current_new && !plan_new) {
         current_new = 0;
         set_entry(XPLMSetDestinationFMSEntry, current);
     }
-    if (displayed_new) {
+    if (displayed_new && !plan_new) {
         displayed_new = 0;
         set_entry(XPLMSetDisplayedFMSEntry, displayed);
     }
@@ -574,6 +582,7 @@ PLUGIN_API void XPluginStop(void)
     ndl_stop();
     hl_stop();
     cs_stop();
+    xpf_stop();
     /* a fetch under way: told to stop, waited for (its code goes with us) */
     if (sb_thread) {
         InterlockedExchange(&sb_cancel, 1);

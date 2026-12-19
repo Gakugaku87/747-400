@@ -112,6 +112,18 @@ static void hl_once(const char *what, double t0, int count)
     hl_force = 1;
 }
 
+/* (2026-12-19, notes/ATA-34-61-FMC.md §225) work of the bridge's own
+   threads since t0, said once (the X-Plane FMS plan's airport files read
+   ahead, xp_prefetch.c): kept whatever its time, without entries, its
+   frame's line written whatever the gap */
+static void hl_note(const char *what, double t0)
+{
+    size_t n = strlen(hl_did);
+    if (n + strlen(what) + 24 >= sizeof hl_did) return;
+    snprintf(hl_did + n, sizeof hl_did - n, "%s%s %.3f s", n ? ", " : "", what, hl_now() - t0);
+    hl_force = 1;
+}
+
 /* (2026-12-19, notes/ATA-34-61-FMC.md §219, §220) the X-Plane FMS plan
    load in its parts, kept like hl_work's: from t0 X-Plane's load of the new
    plan over the `before` entries there (it replaces them: no clearing since

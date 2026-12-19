@@ -171,6 +171,15 @@ int main(int argc, char **argv)
         "its frame's line written though 0.03 s after the one before");
     hl_did[0] = 0;
     hl_force = 0;
+    /* (2026-12-19, notes §225) a thread's work said once (the plan's
+       airport files read ahead, hl_note): its time without entries, its
+       frame forced */
+    hl_note("X-Plane FMS plan files read ahead (RJAA RJBB, 5000 bytes)", hl_now() - 0.05);
+    check(strncmp(hl_did, "X-Plane FMS plan files read ahead (RJAA RJBB, 5000 bytes) 0.05", 62) == 0
+        && strstr(hl_did, "entries") == NULL && hl_force == 1,
+        "a thread's work: its time without entries, its frame forced");
+    hl_did[0] = 0;
+    hl_force = 0;
     remove(p2);
 
     /* no lines-a-session cap (before: 300) */

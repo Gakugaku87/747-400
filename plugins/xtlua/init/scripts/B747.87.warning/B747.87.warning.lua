@@ -450,7 +450,8 @@ B747_CASadvisoryMsg   = {
     {DRindex = 324, name = "ENG 1 OIL FILT", status = 0},      -- ATA70_80 p.522, FCOM p.891 (2026-11-04)
     {DRindex = 325, name = "ENG 2 OIL FILT", status = 0},
     {DRindex = 326, name = "ENG 3 OIL FILT", status = 0},
-    {DRindex = 327, name = "ENG 4 OIL FILT", status = 0}
+    {DRindex = 327, name = "ENG 4 OIL FILT", status = 0},
+    {DRindex = 328, name = "RADIO TRANSMIT", status = 0}       -- FCOM p.775, the 570's: the GE airplane's (2026-12-19, WARN-08)
 }
 
 B747_CASmemoMsg   = {

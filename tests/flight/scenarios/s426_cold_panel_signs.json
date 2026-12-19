@@ -53,6 +53,8 @@
     { "do": "sleep", "seconds": 15, "note": "EIU と表示が立ち上がる" },
     { "do": "snapshot", "note": "温度", "drefs": [ "sim/cockpit2/temperature/outside_air_temp_degc", "laminar/B747/fuel/temperature", "laminar/B747/hydraulics/temp_1", "laminar/B747/hydraulics/temp_2", "laminar/B747/hydraulics/temp_3", "laminar/B747/hydraulics/temp_4", "laminar/B747/air/temp/zone_actual[0]", "laminar/B747/air/temp/zone_actual[2]", "laminar/B747/air/temp/zone_actual[6]", "laminar/B747/air/temp/cargo[0]", "laminar/B747/air/temp/cargo[1]", "sim/cockpit2/electrical/APU_EGT_c" ] },
     { "do": "check", "note": "作動油は負（写真の前提。基準へ 600 秒の遅れで下がる途中で、まだ 1 桁）", "dref": "laminar/B747/hydraulics/temp_1", "op": "<", "value": -0.5 },
+    { "do": "check", "note": "(2026-12-19, FUEL-20) 燃料温度は始まりの TAT から（外は約 -25 ℃）。外板 30 分・燃料 6 時間の遅れなので、1 分ほどでは動かない（notes/ATA-28.md §20）", "dref": "laminar/B747/fuel/temperature", "op": "<", "value": -15 },
+    { "do": "check", "note": "(FUEL-20) 下は -47 ℃ まで（前と同じ）", "dref": "laminar/B747/fuel/temperature", "op": ">", "value": -35 },
     { "do": "check", "note": "ゾーンも負", "dref": "laminar/B747/air/temp/zone_actual[2]", "op": "<", "value": -5 },
     { "do": "check", "note": "貨物室も負", "dref": "laminar/B747/air/temp/cargo[1]", "op": "<", "value": -5 },
     { "do": "set", "note": "操縦輪を隠す（撮影のため）", "dref": "sim/graphics/view/hide_yoke", "value": 0 },

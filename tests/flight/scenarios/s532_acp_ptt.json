@@ -48,6 +48,8 @@
     { "do": "sleep", "seconds": 7 },
     { "do": "check", "note": "35 秒を超えると X-Plane の PTT が離れる", "dref": "sim/cockpit/switches/PTT_ATC_or_intercom", "op": "==", "value": 0, "cite": "FCOM p.715" },
     { "do": "check", "note": "スイッチは押されたまま", "dref": "laminar/B747/ap/toggle_sw_pos[0]", "op": ">", "value": 0.5 },
+    { "do": "check", "note": "P&W（エンジンの型式 0）", "dref": "laminar/B747/engines/type", "op": "==", "value": 0 },
+    { "do": "check", "note": "P&W（109）は 37 秒押しても RADIO TRANSMIT を出さない（FCOM p.775 は 570 だけ。GE は s533）", "dref": "laminar/B747/CAS/advisory_status[328]", "op": "==", "value": 0 },
     { "do": "cmd", "note": "放す（FlyWithLua）", "name": "FlyWithLua/B747_hold/capt_rt/end", "duration": 0.2 },
     { "do": "sleep", "seconds": 1.5 },
     { "do": "check", "note": "スイッチが戻った", "dref": "laminar/B747/ap/toggle_sw_pos[0]", "op": "<", "value": 0.5 },

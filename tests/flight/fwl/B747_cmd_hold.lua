@@ -11,10 +11,12 @@
 --   FlyWithLua/B747_hold/<name>/begin   hold it (again while held: nothing)
 --   FlyWithLua/B747_hold/<name>/end     let it go (not held: nothing)
 -- <name>: capt_rt (the Captain's ACP R/T, laminar/B747/ap_L/ptt/sel_switch_up),
--- fo_rt (the F/O's, laminar/B747/ap_R/ptt/sel_switch_up). What is held is
+-- fo_rt (the F/O's, laminar/B747/ap_R/ptt/sel_switch_up), user_ptt (v2:
+-- X-Plane's sim/operation/contact_atc_ptt, as the user's own PTT hardware
+-- keys it: RADIO TRANSMIT, notes/ATA-23.md section 17). What is held is
 -- let go when the script stops (the aircraft's unload, a reload of scripts).
 
-local VERSION = "1"
+local VERSION = "2"
 
 if not string.find(AIRCRAFT_PATH or "", "747-400", 1, true) then
     logMsg("B747 command hold: not the 747-400, inactive")
@@ -24,6 +26,7 @@ end
 B747CH_HOLDS = {
     capt_rt = "laminar/B747/ap_L/ptt/sel_switch_up",
     fo_rt = "laminar/B747/ap_R/ptt/sel_switch_up",
+    user_ptt = "sim/operation/contact_atc_ptt",
 }
 B747CH_held = {}
 

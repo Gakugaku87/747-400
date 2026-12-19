@@ -111,12 +111,13 @@ function M.ptt(s, seat, kind)
 end
 
 -- (COM-06) a seat's PTT held from now (kind "rt" or "int"; held again, it
--- keeps its start) and released
+-- keeps its start) and released. (WARN-08) x and xt: the transmitter it
+-- keys and since when (M.radio_transmit)
 M.STUCK_MIC_S = 35
 function M.key(s, seat, kind, now)
     local k = s.key[seat]
     if k and k.kind == kind then return end
-    s.key[seat] = {kind = kind, t = now}
+    s.key[seat] = {kind = kind, t = now, x = s.seat[seat].xmt, xt = now}
 end
 function M.unkey(s, seat)
     s.key[seat] = nil
@@ -160,6 +161,56 @@ function M.xp_intercom(s, powered)
         end
     end
     return nil
+end
+
+-- (WARN-08) the Captain's control wheel MIC switch (FCOM p.689, p.691: the
+-- user's own X-Plane PTT, COM-06) keyed from now, still held at now, and
+-- released; held without a release past WHEEL_HOLD_S, it is let go (a
+-- command without its release)
+M.WHEEL_HOLD_S = 0.5
+function M.wheel_key(s, now)
+    if not s.wheel then s.wheel = {t = now, x = s.seat.L.xmt, xt = now} end
+    s.wheel.seen = now
+end
+function M.wheel_hold(s, now)
+    if s.wheel then s.wheel.seen = now end
+end
+function M.wheel_unkey(s)
+    s.wheel = nil
+end
+
+-- (WARN-08, 2026-12-19, notes/ATA-23.md §17) RADIO TRANSMIT (FCOM p.775
+-- (5.40.1), the 570's advisory): a VHF or HF radio keyed 30 s or longer.
+-- Keyed: a seat's R/T held with a VHF (L, C, R) or HF (L, R) its
+-- transmitter, or the Captain's control wheel switch with the Captain's;
+-- counted from when that switch keyed that transmitter (another selected
+-- while held starts its count again: estimate). Kept while keyed after the
+-- stuck microphone protection too (FCOM p.715: the VHF disabled, its
+-- microphone switch still keyed: estimate). powered(seat), if given, false
+-- for a panel without power (nothing keyed through it)
+M.RADIO_TX_S = 30
+local RADIO = {vhf_L = true, vhf_C = true, vhf_R = true, hf_L = true, hf_R = true}
+local function keyed_long(k, x, now)
+    if k.x ~= x then k.x, k.xt = x, now end
+    return RADIO[x] ~= nil and now - k.xt >= M.RADIO_TX_S
+end
+function M.radio_transmit(s, now, powered)
+    local on = false
+    for _, seat in ipairs(M.SEATS) do
+        local k = s.key[seat]
+        if k and k.kind == "rt" and keyed_long(k, s.seat[seat].xmt, now)
+            and (powered == nil or powered(seat)) then
+            on = true
+        end
+    end
+    local w = s.wheel
+    if w and now - w.seen > M.WHEEL_HOLD_S then
+        s.wheel, w = nil, nil
+    end
+    if w and keyed_long(w, s.seat.L.xmt, now) and (powered == nil or powered("L")) then
+        on = true
+    end
+    return on
 end
 
 -- (N19-COM-01) a call from a station to the flight deck (grnd, cargo,
