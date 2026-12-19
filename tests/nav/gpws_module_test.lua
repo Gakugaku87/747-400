@@ -24,6 +24,10 @@ local function ra(ft)
     rt:set(I .. "radio_altimeter_height_ft_pilot", ft + 3.3)
     rt:set(I .. "radio_altimeter_height_ft_copilot", ft + 3.3)
 end
+-- (2026-12-19, notes/ATA-34.md §32) the GPWS's vertical speed is the L IRU's
+-- inertial one: X-Plane's local y velocity (m/s; the earth's curve term 0 at
+-- the local origin), not the Captain's static system's vh_ind_fpm
+local function vs(fpm) rt:set("sim/flightmodel/position/local_vy", fpm / 196.850394) end
 for i = 0, 3 do
     rt:set("laminar/B747/electrical/bus/ac", i, 1)
     rt:set("laminar/B747/electrical/bus/dc", i, 1)
@@ -103,7 +107,7 @@ local h = 1200
 for _ = 1, 30 * 140 do
     h = h - 600 / 60 / 30
     ra(math.max(h, -8))
-    rt:set("sim/flightmodel/position/vh_ind_fpm", -600)
+    vs(-600)
     rt:set("sim/flightmodel/position/elevation", math.max(h, 0) / 3.28084)
     rt:frame(1 / 30)
     local c = rt:get(GP .. "callout")
@@ -115,7 +119,7 @@ T.equal(rt:get(GP .. "last_callout"), 10, "the last callout held (for the flight
 -- the CDU's options in the sound bank's order: gpws[3] is 500
 rt:set("laminar/B747/gear/air_ground/pri_air", 1)
 ra(1200)
-rt:set("sim/flightmodel/position/vh_ind_fpm", 0)
+vs(0)
 frames(2)
 rt:set("laminar/B747/fmod/options/gpws", 3, 1)
 rt:set("sim/cockpit2/gauges/actuators/radio_altimeter_bug_ft_pilot", 200)
@@ -123,7 +127,7 @@ heard, last, h = {}, 0, 1200
 for _ = 1, 30 * 67 do
     h = h - 1000 / 60 / 30
     ra(h)
-    rt:set("sim/flightmodel/position/vh_ind_fpm", -1000)
+    vs(-1000)
     rt:frame(1 / 30)
     local c = rt:get(GP .. "callout")
     if c ~= 0 and c ~= last then heard[#heard + 1] = c end
@@ -134,19 +138,19 @@ rt:set("laminar/B747/fmod/options/gpws", 3, 0)
 
 -- mode 1: SINK RATE, PULL UP, the lights
 ra(1000)
-rt:set("sim/flightmodel/position/vh_ind_fpm", 0)
+vs(0)
 frames(2)
-rt:set("sim/flightmodel/position/vh_ind_fpm", -3000)
+vs(-3000)
 frames(0.2)
 T.equal(rt:get(GP .. "voice"), 1, "3,000 fpm at 1,000 ft: SINK RATE (voice 1)")
 T.equal(rt:get(GP .. "gnd_prox_light"), 1, "GND PROX light")
 T.equal(rt:get(GP .. "pull_up"), 0, "no PULL UP")
-rt:set("sim/flightmodel/position/vh_ind_fpm", -4500)
+vs(-4500)
 frames(0.2)
 T.equal(rt:get(GP .. "voice"), 2, "4,500 fpm: PULL UP (voice 2)")
 T.equal(rt:get(GP .. "pull_up"), 1, "PULL UP on the PFDs")
 T.equal(rt:get(GP .. "warning"), 1, "the warning (master WARNING)")
-rt:set("sim/flightmodel/position/vh_ind_fpm", 0)
+vs(0)
 frames(0.2)
 T.equal(rt:get(GP .. "warning"), 0, "over")
 
@@ -222,4 +226,31 @@ T.equal(rt:get(GP .. "voice"), 10, "the voice (10)")
 rt:set("sim/cockpit2/annunciators/windshear_warning_systems", 0)
 frames(6)
 T.equal(rt:get(GP .. "windshear"), 0, "over after 5 s")
+
+-- (2026-12-19, notes/ATA-34.md §32) mode 1 on the L IRU's inertial vertical
+-- speed: a blocked Captain's static port (its rates 0) leaves SINK RATE;
+-- the static system's rate alone does not make it; with the L IRU not at
+-- NAV the L ADC's rate (X-Plane's Captain's VSI) does (FCOM p.1581)
+ra(1000)
+vs(0)
+frames(2)
+rt:set("sim/flightmodel/position/vh_ind_fpm", 0)
+rt:set(I .. "vvi_fpm_pilot", 0)
+vs(-3000)
+frames(0.2)
+T.equal(rt:get(GP .. "voice"), 1, "the Captain's static blocked (its rates 0), the IRU's 3,000 fpm down: SINK RATE")
+vs(0)
+rt:set("sim/flightmodel/position/vh_ind_fpm", -3000)
+rt:set(I .. "vvi_fpm_pilot", -3000)
+frames(0.2)
+T.equal(rt:get(GP .. "voice"), 0, "the static system's 3,000 fpm with the IRU's 0: no SINK RATE")
+rt:set("laminar/B747/flt_mgmt/iru/mode_sel_dial_pos", 0, 0)
+frames(3)
+T.equal(rt:get("laminar/B747/irs/nav_valid", 0), 0, "the L IRU off: not at NAV")
+frames(0.2)
+T.equal(rt:get(GP .. "voice"), 1, "then the L ADC's 3,000 fpm: SINK RATE")
+rt:set(I .. "vvi_fpm_pilot", 0)
+rt:set("sim/flightmodel/position/vh_ind_fpm", 0)
+frames(0.2)
+T.equal(rt:get(GP .. "voice"), 0, "over")
 T.done()
