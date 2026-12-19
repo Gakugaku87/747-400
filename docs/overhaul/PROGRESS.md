@@ -2,10 +2,18 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 夕方（下の EICAS の GE の燃料投入の印を N2 の 15 % に（1 px 下げた）。振動計の high band の印は元の絵にあった。notes/ATA-70-80.md §47）。その前は 2026-12-19 夕方（HYD-23 を確かめた：カスタム acf の舵面ごとの油圧の割り当ては、値のある舵面をすべてプラグインが書くので効かない。notes/ATA-29.md §19）。
+最終更新：2026-12-19 夕方（Fable のレビューの直し：notes の古い記述と推定の書き漏れ。ATA-26 §15、ATA-30 §11、ATA-36 §16）。その前は 2026-12-19 夕方（Fable のレビューの直し：RR の OVERSPEED のサイレンの試験）。
 
 ## いまどこか
 
+- **2026-12-19 の 8 コミットの Fable のレビュー（利用者の「エージェントFableに戻していいからね」）**：「高」は無し、「中」2 件・「低」数件（報告は手元にあり、コミットしない）。直したもの：
+  - 文書：APU 火災のホーンの古い記述と止め方（notes/ATA-26.md §15）、逆推力中の VALVE 灯を推定と明記（ATA-30.md §11）、読み込みの直後の `engine_rev_air`（ATA-36.md §16）。
+  - 見送ったもの：GE の始動弁が閉じて 15 秒の X-Plane での確かめ（モックだけ）。e2f67cf0 のメッセージの「Left: the APU fire horn」は fb9d1ea9 で済んでいる（コミットのメッセージは直さない）。
+  - 試験：RR の機体の OVERSPEED のサイレンは master リセットで止まらない（109 の表。`alerts_module` 82 件）。
+  - PILOT RESPONSE：入力の表を毎フレーム作らない。グルーの試験に、T/D を過ぎたとき 5 分を過ぎていればすぐ出ることを足した。高度の言い方（`altitude_ft_pilot`）。X-Plane：2026-12-19 の `s535`（PASS 35/35）
+  - FIRE/OVHT TEST のベルを、貨物室の火災の灯でも鳴らす（notes/ATA-31-warning.md §30。X-Plane では試していない）。
+  - MAWEA の電源が無い間の master リセットは、warning を「リセット済み」にしない（notes/ATA-31-warning.md §29）。X-Plane：2026-12-19 の `s536`（PASS 24/24）。電源が戻ると master WARNING とベル
+  - 段が変わったメッセージ（PILOT RESPONSE など）を新しい段の一番上に（notes/ATA-31-warning.md §28）。X-Plane：2026-12-19 の `s535`（PASS 35/35）で段の上がり方は合う。行の並びは模型の試験だけ
 - **下の EICAS の燃料投入の印と振動計の high band の印（N19-ENG-06・ENG-37・ENG-29 の残り、2026-12-19 夕方。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-70-80.md §47。
   - 燃料投入の印（FCOM p.851）：P&W と RR の組は N2（RR は N3）の 15.2 % にあった。GE の組は、N2 の目盛りが違うのに P&W と同じ位置で、16.2 % だった。GE の 4 つを 1 px 下げて 15.1 %（CF6 は 15 %：ATA70_80 p.346）。カスタム acf のパネルの 4 行（ACF_DIFF.md）。試験 `tests/engines/panel_fuel_on_marks_test.lua`（新しい、93 件）。
   - 振動計の high band の印（FCOM p.849、CF6 は 4.0：ATA70_80 p.395）：元の絵にあった（約 4.1 単位）。直すところは無かった。
@@ -35,9 +43,9 @@
 - **警告の WARN-22：警報の電源を MAWEA とスピーカーに（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §26。
   - 前：EIU の電源（main standby・CAPT transfer・F/O transfer bus のどれか）だけで、メッセージ・master の灯・音をまとめて出していた。
   - 今：master WARNING 灯は MAWEA（電源 A：AC standby bus、B：F/O instrument transfer bus。ATA31 p.100-101）に電源があるときだけ。bell・siren・wailer・caution の beeper は、MAWEA とスピーカー（機長：28 V DC main battery bus、副操縦士：DC bus 1。ATA31 p.101、p.146）の両方に電源があるときだけ。メッセージと master CAUTION は今までどおり EIU。
-  - 推定：master CAUTION 灯を EIU のものとしたこと（資料に無い）。MAWEA の電源が戻ると、リセットしていない warning の灯と音がまた出ること。
+  - 推定：MAWEA の電源が戻ると、リセットしていない warning の灯と音がまた出ること。電源が無い間の master リセットは warning に効かないこと（2026-12-19 のレビューから：notes §29）。master CAUTION 灯を EIU のものとしたことは、ATA31 p.222（31-51 p.140）にあった（§29）。
   - 違いが出るのは、中央の EIU だけが動くとき（STANDBY POWER OFF で AC 1・2 が無い）と、2 つのスピーカーの直流が無いときだけ。
-  - 残す：EIU が 3 台とも故障のときの MAWEA だけの警報、GPWS・高度警報・チャイム・TCAS の音の電源、.snd の火災ベルの試験ボタンの結線、P7 の CB。
+  - 残す：EIU が 3 台とも故障のときの MAWEA だけの警報、GPWS・高度警報・チャイム・TCAS の音の電源、P7 の CB（.snd の火災ベルの試験ボタンの結線は e2f67cf0 で外した）。
   - X-Plane：`s536` 22 合格・0 不合格（MAWEA の電源が無い間はメッセージだけ、電源が戻ると master WARNING とベル、リセットで止まる）。
 - **警告の WARN-20：GE の機体（570）の PILOT RESPONSE（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §25。
   - 前：警報の表に >PILOT RESPONSE があるだけで、出す所が無かった。
@@ -2236,7 +2244,7 @@ PLAN.md §3 に書いた。要点：
 |---|---|
 | WARN-01 CANC 後の新しいメッセージ | 済（メッセージごとの CANC 済みの印） |
 | WARN-02 サイレンの結線 | 済。サイレンは `warning_siren`（リセットの可否つき）で鳴る（`747-400_custom.snd` と手元の `747-400.snd`）。音そのものは利用者が耳で確かめる。2026-12-19 から、GE の機体（570）では OVERSPEED のサイレンも master リセットで止まる（FCOM p.1552、notes/ATA-31-warning.md §24） |
-| WARN-03 bell | 済。ベルは `warning_bell` で鳴り、master リセットで止まる。FIRE ENG・APU・CARGO・WHEEL WELL のメッセージは 2026-10-24 に火災 3-4 で済（689caa87、7cf2f9c3）、どれでもベルが鳴る。FIRE/OVHT TEST のベルは 2026-12-19 から警報のモデル（試験のメッセージと火災の灯。master リセットで止まる：notes/ATA-31-warning.md §27）。.snd の試験のボタンの結線は消した |
+| WARN-03 bell | 済（試験のベルは 2026-12-19 から貨物室の火災の灯でも：notes/ATA-31-warning.md §30）。ベルは `warning_bell` で鳴り、master リセットで止まる。FIRE ENG・APU・CARGO・WHEEL WELL のメッセージは 2026-10-24 に火災 3-4 で済（689caa87、7cf2f9c3）、どれでもベルが鳴る。FIRE/OVHT TEST のベルは 2026-12-19 から警報のモデル（試験のメッセージと火災の灯。master リセットで止まる：notes/ATA-31-warning.md §27）。.snd の試験のボタンの結線は消した |
 | WARN-04 caution ごとの beeper | 済（2026-10-23、aff02c60・51748975）。caution ごとの 1 秒の `master_caution_audio` は済（`747-400_XP11.snd` が使う）。beeper のある advisory（BLEED ISLN L・R、BLEED HP ENG。FCOM p.619）も同じ合図を出す（master CAUTION は点けない）。`.snd` の beeper もこの合図で鳴る（master CAUTION が点いたままでも次の caution で鳴る）。前は全部済でも「一部」のままだった。2026-12-04 にこの行を直した |
 | WARN-05 抑止 | 済（2026-11-04 に確かめた）。始動前・始動中・離陸・着陸は警報のモデル。他のメッセージによる抑止（notes/ATA-31-warning.md §4.4.1）は、各系統のモデルがメッセージを出す条件に入っている（燃料・油圧・電源・点火・脚・表示）。>ENG n CONTROL と >ENG CONTROLS も 2026-11-04 から EEC の故障の入力（故障の窓）で出る（9a068882。空中では出さない：FCOM p.899。前は故障のモデルが無く出なかった。>FUEL JETT A, B と >E/E CLNG CARD も 2026-11-04 に燃料と空調の故障の入力で出るようになった）。時間遅れは各系統のモデル。STATUS cue は 1-3 で済。2026-12-04 から、地上で STARTER CUTOUT n が出ると、ほかの新しい caution・advisory を 20 秒出さない（PW_PPM p.523、ATA70_80 p.558。FCOM には無い。`B747.87.alert_model.lua` の `CUTOUT_HOLD_S`。前から出ているものは消さない・空中では止めない：推定。notes/ATA-31-warning.md §22。X-Plane `s482`）。2026-12-04 にこの行を直した |
 | WARN-06 表のレベル | 済（表の `level`） |
@@ -2251,10 +2259,10 @@ PLAN.md §3 に書いた。要点：
 | WARN-15 OVERSPEED | 済（5-1 段 1：ADC の Vmo/Mmo だけ、フラップ・脚の制限では出さない。2026-12-19 から、GE の機体（570）ではサイレンが master リセットで止まる：FCOM p.1552、notes/ATA-31-warning.md §24、試験 `s534`。P&W・RR は 109 のまま止まらない：`s227`） |
 | WARN-16 高度警報 | 済（5-1 段 1：ALTITUDE ALERT と PFD の枠。2026-12-04 から ALT ALERT SYS は STATUS（機長側か副操縦士側の ADC のバスに有効な ADC が無いとき：推定。ATA34_1 p.194、p.196、N19-WARN-04。X-Plane `s482`）。前は advisory の >ALT ALERT SYS で、出す条件が無かった） |
 | WARN-19 GPWS の警報 | 済（5-1 段 4：PULL UP・WINDSHEAR で master WARNING） |
-| WARN-20 PILOT RESPONSE | 済（2026-12-19、notes/ATA-31-warning.md §25：GE の機体（570）だけ。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、最後の操作から巡航 54 分・降下 5 分で advisory（ATA34_2 p.480）、2.5 分ごとに caution・warning（推定）。20,000 ft より下では出さない。P&W・RR は 109 の SB の前なので無し。試験 `s535`） |
+| WARN-20 PILOT RESPONSE | 済（2026-12-19、notes/ATA-31-warning.md §25（段が変わったときの並びは §28：新しい段の一番上に）：GE の機体（570）だけ。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、最後の操作から巡航 54 分・降下 5 分で advisory（ATA34_2 p.480）、2.5 分ごとに caution・warning（推定）。20,000 ft より下では出さない。P&W・RR は 109 の SB の前なので無し。試験 `s535`） |
 | WARN-21 チャイム | 済（7-1c：CALL 灯とチャイム、COM-05） |
 | WARN-17 STATUS | 済。STATUS メッセージ（新しい順、11 行ずつ、STAT でページ送り）と STATUS cue（エンジン始動からリフトオフ 30 分後まで（2026-11-24 から地上でも 30 分で終わる：746e279c）、着陸の RA 800 ft〜75 kt は出さない）。カスタム acf の STATUS ページにメッセージ行と PG、主 EICAS に cue（ACF_DIFF.md §5）。メッセージは資料に出てくる分から、各系統の段で足した（油圧・空圧・電源のほか、空調・防氷・酸素・火災・操縦系統・脚など）。2026-11-20 から EIU の記憶（NVM）と CMC の ERASE>（5012a8fb、N19-WARN-03）。secondary engine exceedance cue は 2026-10-26 に 5-2 段 6b で作り（8856c12d）、出ている間はカスタム acf のパネルが STATUS cue を隠して同じ所に出す（FCOM p.839–840。前は cue が無く、これによる抑止は未だった）。2026-12-04 に資料に名前のある STATUS を枠 154〜171 に足した（N19-WARN-04・05、notes/ATA-31-warning.md §20：ALT ALERT SYS（前は advisory の >ALT ALERT SYS）、ELEC GEN SYS 1〜4、ELEC IDG 1〜4 VALVE、RADIO ALT LEFT・CENTER・RIGHT、NO LAND 3・NO AUTOLAND、ENG 1〜4 REVERSER。X-Plane `s482`・`s483`・`s12`）。STATUS BRAKE SOURCE（N19-WARN-06）は条件が資料に無いので作らない。同じ日に CMC の PRESENT LEG FAULTS を全部の FDE の記録にした（N19-CMC-02 の段 1、§21：storable な phase（空中か地上の 50 kt 超：推定）で active になったもの、分かるものは 8 桁の故障コード。EXISTING FAULTS・FAULT HISTORY・相関・REPORT> などの段 2 以降は残り）。2026-12-04 にこの行を直した |
-| WARN-22 警報系統の電源 | 済（2026-12-19、notes/ATA-31-warning.md §26：EIU は新しい電源のバス（1-1）。master WARNING 灯は MAWEA の電源（main standby bus か F/O transfer bus：ATA31 p.100-101）、音はさらにスピーカーの 28 V DC（main battery bus か DC bus 1：ATA31 p.101、p.146）。残す：EIU 3 台の故障のときの MAWEA だけの警報、GPWS・高度警報・チャイム・TCAS の音の電源） |
+| WARN-22 警報系統の電源 | 済（2026-12-19、notes/ATA-31-warning.md §26（電源が無い間の master リセットは §29）：EIU は新しい電源のバス（1-1）。master WARNING 灯は MAWEA の電源（main standby bus か F/O transfer bus：ATA31 p.100-101）、音はさらにスピーカーの 28 V DC（main battery bus か DC bus 1：ATA31 p.101、p.146）。残す：EIU 3 台の故障のときの MAWEA だけの警報、GPWS・高度警報・チャイム・TCAS の音の電源） |
 | WARN-23 quick start の未定義の global | 済（2026-11-04。NO SMOKING・SEAT BELTS は安全のモジュールがエンジン運転中の開始で AUTO にしている。警報のモジュールの、束ねていない global への代入を消した） |
 | WARN-24 新しい advisory の位置 | 済（2026-10-24。新しいメッセージを見ているページの先頭に入れていたので、新しい advisory が古い caution の上に出た。caution はページの先頭、advisory は caution の下に入れる：FCOM p.1548。4-1 段 2b の s28 の写真で見つけた） |
 

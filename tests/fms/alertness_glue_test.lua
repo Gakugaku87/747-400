@@ -129,6 +129,22 @@ key()
 VM.update = vnavUpdate
 frames(0.2)
 T.check(rt:get(PHASE) ~= 3, "the VNAV phase no longer DES")
+-- (2026-12-19 review) past the top of descent with more than 5 min since
+-- the last action: the advisory at once (T2 already run out)
+minutes(10)
+T.equal(lvl(), 0, "cruise: nothing at 10 min")
+VM.update = function(s, inp)
+    local out = vnavUpdate(s, inp)
+    out.phase = "DES"
+    return out
+end
+frames(0.5)
+T.equal(lvl(), 1, "past the top of descent 10 min after the last action: the advisory at once")
+key()
+T.equal(lvl(), 0, "an action: gone")
+VM.update = vnavUpdate
+frames(0.2)
+T.check(rt:get(PHASE) ~= 3, "the VNAV phase no longer DES (2)")
 
 -- the P&W and RR airplanes (the 109 before the SB): none
 rt:set(ENGINE, 0)
