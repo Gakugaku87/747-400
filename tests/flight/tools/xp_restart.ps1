@@ -59,8 +59,17 @@ if (-not $up) {
 # sent right as the Web API answers sometimes left the menus up (below):
 # some time for that first (estimate)
 Start-Sleep -Seconds 30
+# (2026-12-20) XP_RESTART_ACF: the throwaway flight's aircraft (a path from
+# X-Plane's folder; default the custom acf of this folder). A release check
+# loads the release copy here, so that it loads no other 747: on 2026-12-20
+# 00:19 and 02:26 X-Plane crashed loading this folder's acf with about 10 GB
+# of commit left (the page file at 12.8 GB). With the release copy the
+# restarts at 03:05, 03:19, 03:34 and 04:00 came up, X-Plane then at 14.2 GB
+# (no lighter than with this folder's acf: the memory was short either way)
+$restartAcf = 'custom'
+if ($env:XP_RESTART_ACF) { $restartAcf = $env:XP_RESTART_ACF }
 $init = @{
-    aircraft = @{ path = (Get-XPAircraftRel 'custom') }
+    aircraft = @{ path = (Get-XPAircraftRel $restartAcf) }
     runway_start = @{ airport_id = 'RJAA'; runway = '34L' }
     engine_status = @{ all_engines = @{ running = $true } }
 } | ConvertTo-Json -Depth 5
