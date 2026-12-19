@@ -203,4 +203,123 @@ cmd("laminar/B747/rtp_C/freq_txfr/sel_switch")
 T.equal(get(MEMO, 37), 1, "VHF C in voice mode: VHF DATA OFF")
 cmd("laminar/B747/rtp_C/freq_txfr/sel_switch")
 T.equal(get(MEMO, 37), 0, "VHF C back in data mode: gone")
+
+-- (COM-06) X-Plane's microphone: R/T with VHF L or R keys X-Plane's ATC
+-- (on COM1 or COM2: the pilot's transmit selector the keying seat's while
+-- keyed), INT or R/T with FLT its intercom; stuck microphone protection on
+-- the ground (FCOM p.715); the user's own X-Plane PTT the Captain's control
+-- wheel switch (FCOM p.691): the calls reset, the panel's switch not moved
+local ATC, ICM = "sim/operation/contact_atc_ptt", "sim/operation/intercom_ptt"
+local LUP, LDN, RUP = "laminar/B747/ap_L/ptt/sel_switch_up", "laminar/B747/ap_L/ptt/sel_switch_dn", "laminar/B747/ap_R/ptt/sel_switch_up"
+local function ph(name, phase, d)
+    local e = rt.commands[name]
+    local f = e.handler or e.before
+    f(phase, d or 0)
+end
+-- held: phase 1 each frame, as X-Plane sends while the switch is held
+local function hold_for(name, sec)
+    local t = 0
+    while t < sec do
+        rt:frame(1 / 30)
+        t = t + 1 / 30
+        ph(name, 1, t)
+    end
+end
+local function logged(name, phase, from)
+    local n = 0
+    for i = from, #rt.command_log do
+        local c = rt.command_log[i]
+        if c.name == name and c.phase == phase then n = n + 1 end
+    end
+    return n
+end
+rt:set("laminar/B747/freighter", 0)
+rt:set("laminar/B747/gear/air_ground/pri_gnd", 0)
+cmd("laminar/B747/ap_L/vhf_L/xmt_sel_switch")
+cmd("laminar/B747/ap_R/vhf_R/xmt_sel_switch")
+local n0 = #rt.command_log + 1
+ph(LUP, 0)
+hold_for(LUP, 0.5)
+T.equal(logged(ATC, "start", n0), 1, "the Captain's R/T with VHF L: X-Plane's ATC PTT pressed")
+T.equal(get(XA .. "audio_com_selection_man"), 6, "on COM1")
+T.equal(logged(ATC, "stop", n0), 0, "held: not let go")
+ph(LUP, 2)
+rt:frame(1 / 30)
+T.equal(logged(ATC, "stop", n0), 1, "released: X-Plane's PTT let go")
+T.equal(logged(ICM, "start", n0), 0, "no intercom")
+n0 = #rt.command_log + 1
+ph(RUP, 0)
+hold_for(RUP, 0.3)
+T.equal(logged(ATC, "start", n0), 1, "the F/O's R/T with VHF R: X-Plane's ATC PTT")
+T.equal(get(XA .. "audio_com_selection_man"), 7, "the pilot's transmit selector COM2 while the F/O keys (X-Plane's ATC has one user)")
+ph(RUP, 2)
+rt:frame(1 / 30)
+T.equal(logged(ATC, "stop", n0), 1, "released")
+T.equal(get(XA .. "audio_com_selection_man"), 6, "the pilot's selector back to the Captain's VHF L")
+cmd("laminar/B747/ap_L/hf_L/xmt_sel_switch")
+n0 = #rt.command_log + 1
+ph(LUP, 0)
+hold_for(LUP, 0.3)
+T.check(logged(ATC, "start", n0) == 0 and logged(ICM, "start", n0) == 0, "R/T with HF L: X-Plane has no HF, nothing pressed")
+ph(LUP, 2)
+rt:frame(1 / 30)
+n0 = #rt.command_log + 1
+ph(LDN, 0)
+hold_for(LDN, 0.3)
+T.check(logged(ICM, "start", n0) == 1 and logged(ATC, "start", n0) == 0, "INT: X-Plane's intercom PTT, not the ATC's")
+ph(LDN, 2)
+rt:frame(1 / 30)
+T.equal(logged(ICM, "stop", n0), 1, "INT released: let go")
+-- one-shot presses (a command without its release): the spring timer lets go
+cmd("laminar/B747/ap_L/vhf_L/xmt_sel_switch")
+n0 = #rt.command_log + 1
+ph(LUP, 0)
+for _ = 1, 30 do rt:frame(1 / 30) end
+T.check(logged(ATC, "start", n0) == 1 and logged(ATC, "stop", n0) == 1 and get("laminar/B747/ap/toggle_sw_pos", 0) < 0.5,
+    "pressed without a release: let go with the switch after 0.5 s")
+-- stuck microphone: on the ground, longer than 35 s
+rt:set("laminar/B747/gear/air_ground/pri_gnd", 1)
+rt:frame(1.1)
+n0 = #rt.command_log + 1
+ph(LUP, 0)
+hold_for(LUP, 34)
+T.check(logged(ATC, "start", n0) == 1 and logged(ATC, "stop", n0) == 0, "34 s keyed on the ground: transmitting")
+hold_for(LUP, 1.5)
+T.equal(logged(ATC, "stop", n0), 1, "longer than 35 s on the ground: X-Plane's PTT let go (FCOM p.715)")
+hold_for(LUP, 1)
+T.equal(logged(ATC, "start", n0), 1, "still held: not pressed again")
+ph(LUP, 2)
+rt:frame(1 / 30)
+ph(LUP, 0)
+hold_for(LUP, 0.2)
+T.equal(logged(ATC, "start", n0), 2, "released and keyed again: transmits")
+ph(LUP, 2)
+rt:frame(1.1)
+-- the user's own X-Plane PTT (their hardware): the Captain's wheel switch
+cmd(C .. "call/vhf_L")
+T.equal(ap("L", "vhf_L", "call_status"), 1, "a VHF L call")
+n0 = #rt.command_log + 1
+rt:command(ATC)
+rt:frame(1 / 30)
+T.equal(ap("L", "vhf_L", "call_status"), 0, "X-Plane's ATC PTT (the user's): the Captain's VHF L call reset (ATA23 p.112)")
+T.check(get("laminar/B747/ap/toggle_sw_pos", 0) == 0 and logged(ATC, "start", n0) == 0, "the panel's switch not moved, nothing pressed by the module")
+cmd(C .. "call/flt")
+rt:command(ICM)
+rt:frame(1 / 30)
+T.equal(ap("L", "flt", "call_status"), 0, "X-Plane's intercom PTT: the FLT call reset")
+-- X-Plane calls the wrapped command for the module's own press too: not the
+-- Captain's switch
+cmd(C .. "call/vhf_L")
+ph(RUP, 0)
+hold_for(RUP, 0.2)
+rt:command(ATC)
+T.equal(ap("L", "vhf_L", "call_status"), 1, "X-Plane's echo of the F/O's key: the Captain's call kept")
+ph(RUP, 2)
+rt:frame(1.1)
+-- the aircraft unloaded while keyed: let go
+n0 = #rt.command_log + 1
+ph(LUP, 0)
+hold_for(LUP, 0.2)
+rt:callout("aircraft_unload")
+T.check(logged(ATC, "start", n0) == 1 and logged(ATC, "stop", n0) == 1, "the aircraft unloaded while keyed: X-Plane's PTT let go")
 T.done()

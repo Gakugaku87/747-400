@@ -341,23 +341,16 @@ function checkFrequencies()
   else
     com_power=0
   end
+  -- (COM-06; notes/ATA-23.md §16) AutoATC's channel from the Captain's
+  -- microphone, read only: the PTT at INT the flight interphone (1)
+  -- whatever the transmitter, else the transmitter: VHF L or R the radio
+  -- (0), FLT the interphone (1) (FCOM p.683-684). Before, the PTT rewrote
+  -- the Captain's transmitter (INT to FLT, R/T to the left RTP's VHF; the
+  -- panel's PTT does not change it), which the com module wrote back each
+  -- frame, and printed a line to Log.txt each frame
   if B747DR_ap_toggle_switch_pos[0]<-0.5 then
-    print("INT mic")
-    B747DR_ap_L_vhf_L_xmt_status       = 0
-    B747DR_ap_L_vhf_R_xmt_status       = 0
-    B747DR_ap_L_flt_xmt_status         = 1
-  elseif B747DR_ap_toggle_switch_pos[0]>0.5 then
-    print("RT mic")
-    if activecom1 then
-      B747DR_ap_L_vhf_L_xmt_status       = 1
-      B747DR_ap_L_vhf_R_xmt_status       = 0
-    else
-      B747DR_ap_L_vhf_L_xmt_status       = 0
-      B747DR_ap_L_vhf_R_xmt_status       = 1
-    end
-    B747DR_ap_L_flt_xmt_status         = 0
-  end
-  if B747DR_ap_L_vhf_L_xmt_status==1 or B747DR_ap_L_vhf_R_xmt_status==1 then
+    comChannel=1
+  elseif B747DR_ap_L_vhf_L_xmt_status==1 or B747DR_ap_L_vhf_R_xmt_status==1 then
     comChannel=0
   elseif B747DR_ap_L_flt_xmt_status==1 then
     comChannel=1

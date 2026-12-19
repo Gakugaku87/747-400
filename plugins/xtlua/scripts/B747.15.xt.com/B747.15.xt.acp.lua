@@ -90,9 +90,64 @@ for _, ch in ipairs(AM.CALLS) do
         if phase == 0 then B747_acp_call(ch) end
     end)
 end
--- a PTT keyed (the com module's PTT handlers): R/T or INT resets a call
+-- a PTT keyed (the com module's PTT handlers): R/T or INT resets a call;
+-- (COM-06) the microphone keyed until released
 function B747_acp_ptt(seat, kind)
     AM.ptt(acpState, seat, kind)
+    AM.key(acpState, seat, kind, simDR_acp_time)
+end
+function B747_acp_ptt_hold(seat, kind)
+    AM.key(acpState, seat, kind, simDR_acp_time)
+end
+function B747_acp_ptt_release(seat)
+    AM.unkey(acpState, seat)
+end
+
+-- (COM-06) X-Plane's microphone: R/T with VHF L or R keys X-Plane's ATC
+-- (sim/operation/contact_atc_ptt) on COM1 or COM2, the pilot's transmit
+-- selector the keying seat's while it is keyed (X-Plane has one user); INT,
+-- or R/T with FLT, X-Plane's intercom (sim/operation/intercom_ptt). The
+-- user's own X-Plane PTT (their hardware on X-Plane's commands) is the
+-- Captain's control wheel MIC/INT switch (FCOM p.691): it resets the calls
+-- as the panel's R/T and INT (ATA23 p.112), the panel's switch not moved.
+-- Before, the PTT switches moved and reset the calls only
+simCMD_acp_atc_ptt = find_command("sim/operation/contact_atc_ptt")
+simCMD_acp_int_ptt = find_command("sim/operation/intercom_ptt")
+local xpAtcSeat, xpInt = nil, false
+local ownAtcT, ownIntT = -10, -10
+-- X-Plane calls these for our own starts too (a frame or more later): a
+-- press within 1 s of ours is ours
+local OWN_S = 1
+wrap_command("sim/operation/contact_atc_ptt", function(phase, duration)
+    if phase == 0 and xpAtcSeat == nil and simDR_acp_time - ownAtcT > OWN_S then AM.ptt(acpState, "L", "rt") end
+end, null_command)
+wrap_command("sim/operation/intercom_ptt", function(phase, duration)
+    if phase == 0 and not xpInt and simDR_acp_time - ownIntT > OWN_S then AM.ptt(acpState, "L", "int") end
+end, null_command)
+local function xp_ptt()
+    local seat, xmt = AM.xp_transmit(acpState, simDR_acp_time, B747DR_acp_pseu_gnd > 0.5, seat_powered)
+    if seat and not xpAtcSeat then
+        simCMD_acp_atc_ptt:start()
+        ownAtcT = simDR_acp_time
+    elseif xpAtcSeat and not seat then
+        simCMD_acp_atc_ptt:stop()
+    end
+    xpAtcSeat = seat
+    local int = AM.xp_intercom(acpState, seat_powered) ~= nil
+    if int and not xpInt then
+        simCMD_acp_int_ptt:start()
+        ownIntT = simDR_acp_time
+    elseif xpInt and not int then
+        simCMD_acp_int_ptt:stop()
+    end
+    xpInt = int
+    return xmt
+end
+-- the aircraft unloaded: X-Plane's microphone keys let go
+function B747_acp_unload()
+    if xpAtcSeat then simCMD_acp_atc_ptt:stop() end
+    if xpInt then simCMD_acp_int_ptt:stop() end
+    xpAtcSeat, xpInt = nil, false
 end
 
 -- (N19-COM-01) the freighter's call panel (FCOM p.697-698, p.720; COMM
@@ -193,6 +248,7 @@ function B747_acp_update()
         for _, ch in ipairs(AM.CALLS) do NS[dr .. ch .. "_call_status"] = flag(acpState.call[ch]) end
     end
     B747DR_acp_call_chime = flag(chimeT and simDR_acp_time - chimeT < CHIME_S)
+    local keyXmt = xp_ptt()
     for seat in pairs(XP_SIDE) do
         local x = "simDR_acp_" .. seat .. "_"
         local dr = "B747DR_ap_" .. seat .. "_"
@@ -203,6 +259,7 @@ function B747_acp_update()
         NS[x .. "audio_volume_com1"] = ratio(NS[dr .. "vhf_L_audio_vol"])
         NS[x .. "audio_volume_com2"] = ratio(NS[dr .. "vhf_R_audio_vol"])
         local xmt = acpState.seat[seat].xmt
+        if seat == "L" and keyXmt then xmt = keyXmt end -- (COM-06) the keying seat's
         if xmt == "vhf_L" then NS[x .. "audio_com_selection_man"] = 6
         elseif xmt == "vhf_R" then NS[x .. "audio_com_selection_man"] = 7 end
         sel.vor_adf = NS[dr .. "vor_adf_rcvr_sel_dial_pos"]

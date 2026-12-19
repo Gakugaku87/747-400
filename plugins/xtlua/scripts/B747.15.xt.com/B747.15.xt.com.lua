@@ -424,17 +424,28 @@ dofile("B747.15.xt.rtp.lua")
 dofile("B747.15.xt.acp.lua")
 B747_acp_bind(B747_ap_button_switch_position_target)
 
+-- (COM-06) the switch back in the centre releases the microphone
 function clear_PTT()
     B747_ap_toggle_switch_position_target[0] = 0
+    B747_acp_ptt_release("L")
 end
 -- (2026-11-12 review SM-2) the C and R seats' PTT switches back to the
 -- centre as the L seat's when the release never comes (FCOM p.683-684:
 -- spring-loaded); before, a one-shot press left them keyed
 function clear_PTT_C()
     B747_ap_toggle_switch_position_target[1] = 0
+    B747_acp_ptt_release("C")
 end
 function clear_PTT_R()
     B747_ap_toggle_switch_position_target[2] = 0
+    B747_acp_ptt_release("R")
+end
+-- (COM-06) a PTT command's phases: pressed (a call reset, the microphone
+-- keyed), held (keyed again if the spring timer released it), released
+local function ptt_phase(seat, kind, phase)
+    if phase == 0 then B747_acp_ptt(seat, kind)
+    elseif phase == 1 then B747_acp_ptt_hold(seat, kind)
+    else B747_acp_ptt_release(seat) end
 end
 local function ptt_spring(phase, clear)
     if phase <= 1 then
@@ -446,9 +457,9 @@ local function ptt_spring(phase, clear)
 end
 
 function B747_ap_L_ptt_sel_switch_up_CMDhandler(phase, duration)
-    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13)
-    if phase == 0 then B747_acp_ptt("L", "rt") end
-    print("B747_ap_L_ptt_sel_switch_up_CMDhandler "..phase)
+    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13); (COM-06)
+    -- the microphone keyed while held (before, a line in Log.txt each frame)
+    ptt_phase("L", "rt", phase)
     if phase <= 1 then
         --if B747_ap_toggle_switch_position_target[0] == 0 then
             B747_ap_toggle_switch_position_target[0] = 1
@@ -463,9 +474,9 @@ function B747_ap_L_ptt_sel_switch_up_CMDhandler(phase, duration)
 end
 
 function B747_ap_L_ptt_sel_switch_dn_CMDhandler(phase, duration)
-    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13)
-    if phase == 0 then B747_acp_ptt("L", "int") end
-    print("B747_ap_L_ptt_sel_switch_dn_CMDhandler "..phase)
+    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13); (COM-06)
+    -- the microphone keyed while held
+    ptt_phase("L", "int", phase)
     if phase <= 1 then
         --if B747_ap_toggle_switch_position_target[0] == 0 then
             B747_ap_toggle_switch_position_target[0] = -1
@@ -480,8 +491,9 @@ function B747_ap_L_ptt_sel_switch_dn_CMDhandler(phase, duration)
 end
 
 function B747_ap_C_ptt_sel_switch_up_CMDhandler(phase, duration)
-    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13)
-    if phase == 0 then B747_acp_ptt("C", "rt") end
+    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13); (COM-06)
+    -- the microphone keyed while held
+    ptt_phase("C", "rt", phase)
     ptt_spring(phase, clear_PTT_C)
     if phase == 0 then
         if B747_ap_toggle_switch_position_target[1] == 0 then
@@ -493,8 +505,9 @@ function B747_ap_C_ptt_sel_switch_up_CMDhandler(phase, duration)
 end
 
 function B747_ap_C_ptt_sel_switch_dn_CMDhandler(phase, duration)
-    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13)
-    if phase == 0 then B747_acp_ptt("C", "int") end
+    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13); (COM-06)
+    -- the microphone keyed while held
+    ptt_phase("C", "int", phase)
     ptt_spring(phase, clear_PTT_C)
     if phase == 0 then
         if B747_ap_toggle_switch_position_target[1] == 0 then
@@ -506,8 +519,9 @@ function B747_ap_C_ptt_sel_switch_dn_CMDhandler(phase, duration)
 end
 
 function B747_ap_R_ptt_sel_switch_up_CMDhandler(phase, duration)
-    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13)
-    if phase == 0 then B747_acp_ptt("R", "rt") end
+    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13); (COM-06)
+    -- the microphone keyed while held
+    ptt_phase("R", "rt", phase)
     ptt_spring(phase, clear_PTT_R)
     if phase == 0 then
         if B747_ap_toggle_switch_position_target[2] == 0 then
@@ -519,8 +533,9 @@ function B747_ap_R_ptt_sel_switch_up_CMDhandler(phase, duration)
 end
 
 function B747_ap_R_ptt_sel_switch_dn_CMDhandler(phase, duration)
-    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13)
-    if phase == 0 then B747_acp_ptt("R", "int") end
+    -- (7-1c) R/T or INT keyed: a call reset (notes/ATA-23.md §13); (COM-06)
+    -- the microphone keyed while held
+    ptt_phase("R", "int", phase)
     ptt_spring(phase, clear_PTT_R)
     if phase == 0 then
         if B747_ap_toggle_switch_position_target[2] == 0 then
@@ -1037,7 +1052,10 @@ end
 
 --function aircraft_load() end
 
---function aircraft_unload() end
+-- (COM-06) X-Plane's microphone keys let go with the aircraft
+function aircraft_unload()
+    B747_acp_unload()
+end
 
 local flightInit=false
 function flight_start()

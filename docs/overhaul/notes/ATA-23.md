@@ -396,3 +396,57 @@ GAP ID 接頭辞：`COM`。2026-10-23 調査。コード・acf・obj は変更�
   - 1 回目（07:57）：`s212` 19/4。先に下げを送ったため、音量は下限の 30 のままだった（試験の誤り）。続く上げでは 31 になった。
   - 試験を直した 2 回目（08:33）：`s212` 23/0。HF R と SAT R とも、上げで 30 → 31、下げで 31 → 30。
   - Lua の誤りなし、`Output/B747_xtlua_errors.txt` なし。
+
+## 16. COM-06 PTT と X-Plane の送信（2026-12-19）
+
+- 前：
+  - ACP の PTT（R/T・INT）は、スイッチが動いて CALL を消すだけだった（7-1c）。X-Plane の ATC の送信も intercom も押されなかった。
+  - 左の PTT のハンドラーが、押している間フレームごとに Log.txt に 1 行を書いていた。
+  - AutoATC の provider が、左の PTT で機長の送信選択を書き換えていた（INT で FLT、R/T で左の RTP の VHF）。実機の PTT は送信選択を変えない。通信のモジュールが毎フレーム書き戻すので、書き換えは provider の中だけで効いていた。provider も押している間、フレームごとに Log.txt に 1 行を書いていた。
+- 資料：
+  - FCOM p.683–684：R/T は、選んだ送信機か interphone にマイクをつなぐ。INT は、送信の選択によらず flight interphone。ばね式で中央に戻る。
+  - FCOM p.689・p.691：操縦輪の MIC/INT スイッチも同じ。どちらも、その席で選んだ系統で送信する。
+  - FCOM p.715（stuck mic）：地上で 35 秒を超えて送信した VHF は、警告音のあと止まる。その無線機のマイクのスイッチを離すと戻る。
+  - ATA23 p.31・p.60・p.112：PTT の処理。INT 以外の PTT が CALL 灯を消す。
+- 今：
+  - 席ごとに、PTT を押している間を覚える（`B747.15.acp_model.lua` の `key`・`unkey`）。
+    - ハンドラーは、押す（CALL を消す）、押し続ける、離すの 3 つ。
+    - ばねのタイマー（0.5 秒。離しの来ないコマンドのため）でスイッチが戻ったときも離す。
+  - R/T：その席の送信が VHF L か VHF R なら、X-Plane の ATC の PTT（`sim/operation/contact_atc_ptt`）を押す。
+    - X-Plane の送信機は COM1 と COM2 だけなので、VHF C・HF・SAT・CAB・PA では押さない。
+    - 押している間は、X-Plane の pilot の送信の選択（`audio_com_selection_man`）をその席の送信機にする。X-Plane の ATC の使い手は 1 人なので、副操縦士や observer が押したときも、その無線機で送る（推定の写し方）。離すと機長の選択に戻る。
+    - 2 席が同時に押したら、先に押した席（推定）。
+    - その席の ACP に電源が無ければ押さない。
+  - INT か、R/T で送信が FLT なら、X-Plane の intercom の PTT（`sim/operation/intercom_ptt`）を押す。
+  - stuck mic：
+    - 地上で 35 秒を超えて押し続けると、X-Plane の PTT を離す。スイッチを離すまで戻らない。
+    - 地上の時間は、押した時か接地した時の遅い方から数える（推定）。
+    - 警告音は無い（音は対象外）。
+  - 利用者の X-Plane の PTT（ハードの PTT を X-Plane のコマンドに割り当てたもの）は、機長の操縦輪の MIC/INT スイッチとして扱う。
+    - `contact_atc_ptt` で機長の送信の CALL を、`intercom_ptt` で FLT の CALL を消す。ACP のスイッチは動かさない。
+    - X-Plane は、このモジュールが押した PTT でも同じハンドラーを呼ぶ。そのため、このモジュールが押している間と、押してから 1 秒は無視する。
+  - 機体を降ろすとき、押している X-Plane の PTT を離す。
+  - AutoATC の provider は読むだけにした：INT を押していれば interphone（1）、そうでなければ機長の送信（VHF L・R はラジオ 0、FLT は interphone 1）。Log.txt への行も無くした。
+- 残すもの（COM-06 の残り）：
+  - スピーカーの消音（ATA23 p.60：PTT で両方のスピーカーを消す）：X-Plane にスピーカーの区別が無い。
+  - PILOT RESPONSE への入力（FCOM p.1559）：PILOT RESPONSE そのものを作っていない（APF の選択：notes/ATA-34-61-FMC.md）。
+  - stuck mic の警告音。
+- 試験：
+  - `acp_model` 50 件（+20）：PTT の保持、X-Plane の送信機の選び方、interphone、stuck mic。
+  - `acp_module` 79 件（+23）：
+    - R/T と INT で X-Plane の PTT を押して離す。
+    - 副操縦士の R/T の間、pilot の送信の選択が COM2。
+    - HF では押さない。ばねのタイマー。stuck mic。
+    - 利用者の X-Plane の PTT、自分の PTT の呼び返し、機体を降ろすとき。
+  - `acars_pages` 33 件（+5）：AutoATC の provider が送信選択を書き換えない。
+  - 新しいシナリオ `s532_acp_ptt`。押し続けには、FlyWithLua の新しい道具 `tests/flight/fwl/B747_cmd_hold.lua` を使う（押し始めと離しを別のコマンドにする）。
+- X-Plane（カスタム acf、2026-12-19。`tests/flight/runs/20261219_094311_s532_acp_ptt_747-400_custom`、`20261219_094817_s212_acp_747-400_custom`）：
+  - s532 は 20 件のうち 17 件が合格。
+    - 機長の R/T（VHF L）で X-Plane の ATC の PTT が -1、離すと 0。INT で intercom（1）、離すと 0。
+    - 副操縦士の R/T（VHF R）の間、pilot の送信の選択が COM2（7）。離すと COM1（6）。
+    - 利用者の X-Plane の PTT（`contact_atc_ptt` を 1 秒）で、機長の VHF L の CALL が消えた。ACP のスイッチは動かなかった。
+    - R/T を押している間の画面に、X-Plane の ATC の窓（Narita International Tower 118.200 MHz）が出た。離した後の画面には無い。
+  - 落ちた 3 件は stuck mic の段。Web API はコマンドを 10 秒までしか押し続けられず、40 秒の押し続けが HTTP 400 で始まらなかった。
+    - シナリオは、上の `B747_cmd_hold.lua` で押すように直した。次の X-Plane の枠で回し直す。
+    - それまで、stuck mic はオフラインの試験だけで確かめてある。
+  - s212（ACP 全般）は 23 件すべて合格。Lua の誤りは 0 件。
