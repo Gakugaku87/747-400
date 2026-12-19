@@ -154,4 +154,26 @@ T.check(line(5):find("^<MSG 5"), "the next line: MSG 5: " .. line(5))
 key("ls_key/L1")
 T.equal(cdu.currentPage, "VIEWACARSMSG", "L1: its page")
 T.check(line(13):find("REPLY>") ~= nil, "its page drawn, with REPLY> (no rr): " .. line(13))
+
+-- (COM-06) AutoATC's channel from the Captain's microphone, read only: the
+-- PTT at INT the interphone, else the transmitter (VHF the radio, FLT the
+-- interphone). Before, INT selected the Captain's FLT transmitter and R/T
+-- the left RTP's VHF (the panel's PTT does not change it: FCOM p.683-684)
+local CH = "autoatc/comChannel"
+local function xmt(ch) return rt:get("laminar/B747/ap_L/" .. ch .. "/xmt_status") end
+rt:set("laminar/B747/comm/rtp_L/vhf_L_status", 1)
+rt:set("laminar/B747/ap_L/vhf_R/xmt_status", 1)
+rt:set("laminar/B747/ap/toggle_sw_pos", 0, -1)
+fms.ns.checkFrequencies()
+T.equal(rt:get(CH), 1, "INT held: AutoATC on the interphone")
+T.check(xmt("flt") == 0 and xmt("vhf_R") == 1, "INT: the Captain's transmitter kept (before, FLT selected)")
+rt:set("laminar/B747/ap/toggle_sw_pos", 0, 1)
+fms.ns.checkFrequencies()
+T.equal(rt:get(CH), 0, "R/T with VHF R: the radio")
+T.check(xmt("vhf_L") == 0 and xmt("vhf_R") == 1, "R/T: kept (before, the left RTP's VHF L)")
+rt:set("laminar/B747/ap/toggle_sw_pos", 0, 0)
+rt:set("laminar/B747/ap_L/vhf_R/xmt_status", 0)
+rt:set("laminar/B747/ap_L/flt/xmt_status", 1)
+fms.ns.checkFrequencies()
+T.equal(rt:get(CH), 1, "FLT selected, no PTT: the interphone")
 T.done()

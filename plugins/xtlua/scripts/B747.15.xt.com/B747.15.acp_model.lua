@@ -31,6 +31,14 @@
 --    ground call lights the FLT CALL only (FCOM p.719); its own call panel
 --    (FCOM p.695-696) is not in the 3D cockpit, the freighter's lights stay
 --    out
+--  - (COM-06) each seat's PTT held: R/T keys the boom or oxygen mask
+--    microphone on the seat's transmitter, INT on the flight interphone
+--    whatever the transmitter (FCOM p.683-684; the control wheel MIC/INT
+--    switch the same: FCOM p.689, p.691; ATA23 p.31, p.60). X-Plane has
+--    two transmitters (COM1 VHF L, COM2 VHF R) and an intercom: the glue
+--    keys them. Stuck microphone protection (FCOM p.715): on the ground a
+--    VHF transmitting longer than 35 s is disabled until its microphone
+--    switch is released (its warning beep: no sound here)
 -- Pure: the glue gives the 121.5 VHF and maps the seats to X-Plane's
 -- audio panels (the Captain's the pilot's, the F/O's the copilot's).
 --   local A = B747_acp_model                     -- in XTLua, after dofile
@@ -61,6 +69,7 @@ function M.new()
     for _, seat in ipairs(M.SEATS) do s.seat[seat] = {xmt = nil, man = {}} end
     s.call = {}
     s.panel = {}
+    s.key = {}
     return s
 end
 
@@ -99,6 +108,58 @@ function M.ptt(s, seat, kind)
     elseif kind == "int" then
         flt_reset(s)
     end
+end
+
+-- (COM-06) a seat's PTT held from now (kind "rt" or "int"; held again, it
+-- keeps its start) and released
+M.STUCK_MIC_S = 35
+function M.key(s, seat, kind, now)
+    local k = s.key[seat]
+    if k and k.kind == kind then return end
+    s.key[seat] = {kind = kind, t = now}
+end
+function M.unkey(s, seat)
+    s.key[seat] = nil
+end
+
+-- (COM-06) X-Plane's transmitter at time now: the seat keying R/T first
+-- with VHF L or R its transmitter, and that transmitter; nil for none.
+-- ground true on the ground: a VHF keyed there longer than STUCK_MIC_S
+-- stays off until released (FCOM p.715; counted from the key or the
+-- landing, the later: estimate). powered(seat), if given, false for a
+-- panel without power
+function M.xp_transmit(s, now, ground, powered)
+    local best
+    for _, seat in ipairs(M.SEATS) do
+        local k, x = s.key[seat], s.seat[seat].xmt
+        if k and k.kind == "rt" and (x == "vhf_L" or x == "vhf_C" or x == "vhf_R") then
+            if ground then
+                k.gt = k.gt or now
+                if now - k.gt > M.STUCK_MIC_S then k.stuck = true end
+            else
+                k.gt = nil
+            end
+            if x ~= "vhf_C" and not k.stuck and (powered == nil or powered(seat))
+                and (best == nil or k.t < s.key[best].t) then
+                best = seat
+            end
+        end
+    end
+    if best then return best, s.seat[best].xmt end
+    return nil
+end
+
+-- (COM-06) the flight interphone keyed: the first seat with INT held, or
+-- R/T with FLT its transmitter; nil for none
+function M.xp_intercom(s, powered)
+    for _, seat in ipairs(M.SEATS) do
+        local k = s.key[seat]
+        if k and (k.kind == "int" or s.seat[seat].xmt == "flt")
+            and (powered == nil or powered(seat)) then
+            return seat
+        end
+    end
+    return nil
 end
 
 -- (N19-COM-01) a call from a station to the flight deck (grnd, cargo,
