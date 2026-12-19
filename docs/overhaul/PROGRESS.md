@@ -868,13 +868,13 @@
   - 発端：利用者の「20000ftを超えてもディレート推力がCLBに戻らなかった」。P&W の旅客機（109）は FCOM p.1273 (11.32.3) どおり、CLB 1 は 30,000 ft、CLB 2 は 35,000 ft で CLB に戻るので、FL200 ではまだ推力で 5・12 % 減（直す前から仕様どおり）。EICAS と THRUST LIM の「CLB 1」「CLB 2」は高度では変わらず、T/C か乗員の CLB> まで残る。
   - 直したこと：FCOM が 109 と 405・570 で分けている 2 つを、プロジェクトの決まり（EFFECTIVITY_405.md：405 は貨物機、570 は GE）どおりに。消え方（`B747.42.ref_thrust_model.lua`）：405・570（GE か `laminar/B747/freighter` 1）は 15,000 ft で CLB、109 は前のまま。待機させる上昇（`B747.68.thrlim_model.lua`）：405・570 は TO 1 で CLB 1、TO 2 で CLB 2（FCOM p.1315）、109 は前のまま離陸の減らし方。前はどちらもエンジン型式だけ（消え方）か全型式 109（選び方）で、P&W の貨物機（ICL 4X-ICB）は 109 の値、GE は assumed temperature や運航者の % で待機が変わった。推定：405・570 の TO で CLB、assumed temperature で変えない、10,000 ft から直線。
   - 試験（クラウドの LuaJIT 2.1、代わりの DataRefs.txt）：`ref_thrust_model_test` 56（+5）、`thrlim_model_test` 81（+12）、`eec_module_test` 192（+2）、`takeoff_ref_test` 70（+4）、`scenario_keys_test` 812（+4：新しいシナリオ 2 本）。全体 `checks 18774`・`passed 288, failed 1`（直す前 18747・288/1。落ちたのは両方とも `mutate_test`：Linux の終了コード）。構文 634 本。
-  - 気づいたこと（直していない）：GE の assumed temperature の N1 が TO の N1 より高くなる（海面・15 ℃ で SEL 30〜50 は 105〜107 % N1、TO は 103.9 %：§172 の最後）。
+  - 気づいたこと（直していない）：GE の assumed temperature の N1 が TO の N1 より高くなる（海面・15 ℃ で SEL 30〜50 は 105〜107 % N1、TO は 103.9 %：§172 の最後）。→ 2026-11-24 に直した（段 4 のレビューの ENG-3、0b6f9d18：表の N1 を SEL から今の TAT に直し、TO を上限に。notes/ATA-70-80.md §34）。
   - **開発 PC のセッションへの引き継ぎ**：
     1. PR を入れるかは利用者が決める。入れたら `overhaul`・`master` をそろえ、`bash docs/overhaul/tools/update_custom_branch.sh` で `custom` を更新して push。
     2. 回帰：`bash tests/run.sh` が `checks 18852`・`passed 289, failed 0`（11-14 の 18,825 に +27）か。構文 634 本。
     3. X-Plane（カスタム acf）：新しい `s336_clb_arm_405`（地上、ICL 4X-ICB の P&W 貨物機：TO 1・TO 2・D-TO・D-TO 1 の待機）と `s337_clb_washout_405`（FL200：CLB 2 の reference が CLB と同じ、EICAS の行は CLB 2）。回帰に `s141_vnav_takeoff`・`s152_eicas_thrust_ref`・`s154_eo_takeoff_thrlim`・`s184_page_auto_570_takeoff`（GE）。Log.txt の Lua の誤り。ICL 4X-ICB のリバリーが開発 PC で読めるか（テクスチャが無くても simconfig は読む）。
     4. FCOM の原文で確かめる（このセッションは notes の要約で作った）：p.1273 (11.32.3) で 405・570 も 10,000 ft から直線で戻すか、p.1315 で 405・570 の TO が CLB を待機させるか・assumed temperature で変わらないか。違えば直す（推定の印も外す）。
-    5. GE の assumed temperature の N1 を直すかを利用者に聞く（資料：FCOM PI の CF6 の assumed temperature の表があるか）。
+    5. GE の assumed temperature の N1 を直すかを利用者に聞く（資料：FCOM PI の CF6 の assumed temperature の表があるか）。→ 2026-11-24 に直した（段 4 のレビューの ENG-3。0b6f9d18、notes/ATA-70-80.md §34）。
 
 - **利用者の飛行で気づいた 8 件（7 件の食い違いと LNAV の旋回の行き過ぎ）と、同じ型の問題のフルレビューの依頼（2026-11-19、クラウドのセッション。どれも直していない。別の PC で続ける）**：利用者の写真と問いから、X-Plane も `_ref/` も無い所で、記録とコードから原因を読んだ。利用者の依頼「後で別のPCで見るから全部mdに記しといて。あと似たような属性の問題のフルレビューもさせたいからその旨も書いといて」で、フルレビューの依頼を [REVIEW_2026-11-19_request.md](REVIEW_2026-11-19_request.md) に書いた（前のレビューの型 A〜E に続く型 F〜J）。
   1. 離陸トリム（型 F、notes/AERO.md §3.23）：問い「軽い状態の離陸ではトリムをCDUに表示される値に合わせていてもピッチがなかなか上がらないのは仕様？」→ 仕様ではない。270 t・CG 31.6 %（既定の積み方）で CDU の TRIM は 2.5（`s256`）、離陸の試験で確かめたトリムは約 5 units（浮揚の後に A/P のオートトリムが落ち着く付近：`s109`、`aero_rotation`）。CDU の式（本家の `calc_stab_trim`、出典の記載なし）は軽いほど大きく下がり（CG 30 % で 270 t 3.0、200 t 1.5）、X-Plane の安定板は 1 unit 2°（実機 1°：ATA22 p.132）。利用者に伝えた回避：CDU の値でなく約 5 units（greenband のどの帯にも入る。軽い重さでの適値は未確認）。

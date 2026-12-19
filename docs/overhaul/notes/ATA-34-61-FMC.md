@@ -3112,7 +3112,7 @@ X-Plane も `_ref/` も無いクラウドのセッションで、コードとノ
 - X-Plane のシナリオ（開発 PC で回す。このセッションには X-Plane が無い）：
   - 新しい `s336_clb_arm_405`（地上、ICL 4X-ICB）：TO 1 で CLB 1、TO 2 で CLB 2、TO と SEL 50 で D-TO・CLB のまま、TO 1 と SEL 50 で D-TO 1・CLB 1、SEL を消して TO 1・CLB 1。CDU を撮る。
   - 新しい `s337_clb_washout_405`（FL200、ICL 4X-ICB）：CLB 2 の reference が CLB と同じ、EICAS の行は CLB 2 のまま。EICAS を撮る。
-- 気づいたこと（直していない）：GE の assumed temperature の N1 が TO の N1 より高くなる。`ref_thrust_model` の D- は GA の表を TAT＝SEL で引いた値をそのまま使う。CF6 の表の %N1 は外気温が高いほど上がる（その気温での回転数）ので、海面・TAT 15 ℃ で SEL 30〜50 は 106.5〜105.3 % N1 と、TO の 103.9 % より上になる（減らし方 −8〜−4 %）。SEL 60 で 2 % 減。P&W（EPR）は暑いほど下がるので減る。GE の D- の作り方（表の N1 を今の気温に直すなど）は資料で確かめてから。
+- 気づいたこと（直していない）：GE の assumed temperature の N1 が TO の N1 より高くなる。`ref_thrust_model` の D- は GA の表を TAT＝SEL で引いた値をそのまま使う。CF6 の表の %N1 は外気温が高いほど上がる（その気温での回転数）ので、海面・TAT 15 ℃ で SEL 30〜50 は 106.5〜105.3 % N1 と、TO の 103.9 % より上になる（減らし方 −8〜−4 %）。SEL 60 で 2 % 減。P&W（EPR）は暑いほど下がるので減る。GE の D- の作り方（表の N1 を今の気温に直すなど）は資料で確かめてから。→ 2026-11-24 に直した（段 4 のレビューの ENG-3、0b6f9d18：表の N1 を SEL から今の TAT に直し、TO を上限に。notes/ATA-70-80.md §34）。
 
 ## 173. 2026-11-19 の資料から（段取りの段 2。担当の報告の要約は [SOURCES_2026-11-19_reports.md](../SOURCES_2026-11-19_reports.md) の担当 3・10・12・13、GAP は GAP_ANALYSIS.md §7 の N19-NAV・N19-ATC・N19-WB）
 
