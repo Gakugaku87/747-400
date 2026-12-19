@@ -715,3 +715,11 @@ ND（2026-11-05：PLAN の絵を FCOM の 3 通りに。利用者の依頼「ND�
 | 2026-12-16・燃料 | FUEL synoptic の `GROUP Main 1 to Eng 1`〜`Main 4 to Eng 4`（主タンク N のポンプからエンジン N への線。acf の 161214・161259・161304・161349 行） | `SHOW_EQUAL 1.000000 laminar/B747/fuel/engineN_status`（エンジン N が自分の主タンクだけから吸う） | `SHOW_EQUAL 1.000000 laminar/B747/fuel/synoptic/main_flow[N-1]`（主タンク N のポンプに圧がある、またはエンジン N が自分の主タンクだけから吸う） | FCOM p.1447、p.1450〜1452（notes/ATA-28.md §19） |
 
 上の 1 行は sed で 4 行を書き換えた（行の数は 173,154 のまま）。変更前の acf は `D:\747-400-local-assets\acf_backup\747-400_custom.acf.20261216_before_main_lines`。
+
+エンジン（2026-12-19：下の EICAS の二次エンジン表示の、GE の燃料投入の印。notes/ATA-70-80.md §47）：
+
+| 日付・系統 | 場所（パネル） | 変更前 | 変更後 | 根拠 |
+|---|---|---|---|---|
+| 2026-12-19・エンジン（N19-ENG-06 の残り） | GE の組（`GROUP N2 GE`、`SHOW_EQUAL 1 laminar/B747/engines/type`）の `GROUP Fuel-On Ind` の `gen_rotary Engine 1`〜`Engine 4`（acf の 153499・153521・153543・153565 行の POS） | y 267（テープの窓の下端から 14 px。GE の N2 の目盛り（0〜112.5 % が 97 px）では 16.2 %） | y 266（13 px で 15.1 %）。x はそのまま | CF6 は 15 % N2（ATA70_80 p.346）。P&W の組（15.2 %：PW_PPM p.498）と RR の組（N3 の 15.2 %）は変えていない |
+
+上の 1 行は、行の番号を指定して 4 行を書き換えた（CRLF のまま）（行の数は 173,154 のまま）。変更前の acf は `D:\747-400-local-assets\acf_backup\747-400_custom.acf.20261219_before_ge_fuel_on_mark`。X-Plane の写真：2026-12-19 16:11 の `eicas_marks_ge`（PASS 6/6）で、GE の印は N2 の帯の 15 %（13.7 % の帯の端のすぐ上）に見えた。パネルの中だけの変更で、外から見た姿は変わらない。
