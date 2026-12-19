@@ -16,6 +16,8 @@ B747DR_reverser_hyd_psi_4       = find_dataref("laminar/B747/hydraulics/pressure
 -- plugin's: read a frame late, enough for a failure), 1 failed closed
 B747DR_reverser_fail_prv_closed   = find_dataref("laminar/B747/air/fail/prv_closed")
 B747DR_reverser_fail_hpsov_closed = find_dataref("laminar/B747/air/fail/hpsov_closed")
+-- (2026-12-19, PNEU-12) the bleed air model's air for the GE's reversers
+B747DR_reverser_rev_air           = find_dataref("laminar/B747/air/engine_rev_air")
 -- (2026-12-04, N19-FAIL-01) the failure window's reverse lever interlock not
 -- released (1 failed; created in the engines' init script), and the reverse
 -- levers the 3D and the EEC read (B747.01's animation moves them after
@@ -77,6 +79,7 @@ function B747_reverser()
         inp.fire_out[n] = fire_arm[n] > 0.5
         inp.prv_closed[n] = B747DR_reverser_fail_prv_closed[i] > 0.5
         inp.hpsov_closed[n] = B747DR_reverser_fail_hpsov_closed[i] > 0.5
+        inp.rev_air[n] = B747DR_reverser_rev_air[i] > 0.5
         inp.interlock_fail[n] = B747DR_reverser_fail_interlock[i] > 0.5
     end
     local out = R.update(reverser_state, inp, SIM_PERIOD)

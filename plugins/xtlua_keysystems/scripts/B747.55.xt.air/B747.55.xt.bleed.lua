@@ -62,6 +62,10 @@ B747CMD_ground_air_connect = deferred_command("laminar/B747/air/ground_air/conne
 B747DR_bleed_CAS_status         = find_dataref("laminar/B747/CAS/status_status")
 B747DR_bleed_start_valve_cmd    = find_dataref("laminar/B747/engines/start_valve_cmd")
 B747DR_bleed_ext_air            = find_dataref("laminar/B747/air/ext_air")
+-- (2026-12-19, PNEU-12) the GE airplane's thrust reversers (X-Plane's
+-- position), and the bleed air for them (read by B747.40.xt.reverser.lua)
+simDR_bleed_rev_deploy          = find_dataref("sim/flightmodel2/engines/thrust_reverser_deploy_ratio")
+B747DR_bleed_rev_air            = find_dataref("laminar/B747/air/engine_rev_air")
 -- X-Plane's ducts (left, centre, right) and bleed loss, while the pressurization is taken over
 simDR_bleed_available_L         = find_dataref("sim/cockpit2/bleedair/indicators/bleed_available_left")
 simDR_bleed_available_C         = find_dataref("sim/cockpit2/bleedair/indicators/bleed_available_center")
@@ -130,6 +134,7 @@ local function read_inputs(inp)
         inp.fuel_run[n] = B747DR_fuel_control_toggle_switch_pos[n - 1] > 0.95
         inp.start_cmd[n] = B747DR_bleed_start_valve_cmd[n - 1] > 0.5   -- the engine start model (manual or autostart)
         inp.fire_out[n] = fire_out(n)
+        inp.rev_out[n] = B747DR_bleed_engine_type == 1 and simDR_bleed_rev_deploy[n - 1] > 0.01
         inp.n2[n] = B747DR_bleed_engine_type == 2 and B747DR_bleed_display_N3[n - 1] or B747DR_display_N2[n - 1]
         inp.dc[n] = B747DR_bleed_elec_dc[n - 1] > 0.5
         inp.ac[n] = B747DR_bleed_elec_ac[n - 1] > 0.5
@@ -196,6 +201,7 @@ local function write_outputs(out)
         e.bleed_air_start_valve.target_pos = o.start_valve_open and 1 or 0
         e.bleed_air_start_valve.pos = B747_set_anim_value(e.bleed_air_start_valve.pos, e.bleed_air_start_valve.target_pos, 0.0, 1.0, VALVE_SPEED)
         B747DR_bleed_light_sys_fault[n - 1] = flag(o.sys_fault)
+        B747DR_bleed_rev_air[n - 1] = flag(o.rev_air)
         B747DR_CAS_advisory_status[ADV_OVHT + n - 1] = flag(o.ovht_alert)
         B747DR_CAS_advisory_status[ADV_OFF + n - 1] = flag(o.off_alert)
         -- (2026-11-04) the failures' messages

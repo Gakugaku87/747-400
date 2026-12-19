@@ -361,6 +361,57 @@ do
     T.check(not out.eng[1].sys_fault and out.eng[1].prsov_open, "switch off and ON: reset")
 end
 
+-- (2026-12-19, PNEU-12) the GE airplane: the thrust reverser out of its
+-- stowed position opens the HPSOV and the PRV with the bleed switch off
+-- (FCOM p.576; ATA30_32_35_36 p.54, p.68); bleed air for the reverser with
+-- the switch ON or off, but not with the PRV failed closed, closed by a
+-- bleed air overheat, while the start valve is not closed, or with the
+-- fire switch out (FCOM p.613)
+do
+    local s, inp = B.new(), B.inputs()
+    engines_idle(inp)
+    run(s, inp, 20)
+    for n = 1, 4 do inp.bleed_on[n] = false end
+    local out = run(s, inp, 1)
+    T.check(not out.eng[1].prv_open and not out.eng[1].hpsov_open, "PNEU-12, bleed 1 off: PRV and HPSOV closed")
+    T.check(out.eng[1].rev_air, "PNEU-12, bleed 1 off: air for reverser 1 (its PRV opens for the reverse)")
+    inp.rev_out[1] = true
+    out = run(s, inp, 1)
+    T.check(out.eng[1].prv_open and out.eng[1].hpsov_open and out.eng[1].psi > 50,
+        "PNEU-12, reverser 1 out with bleed 1 off: PRV and HPSOV open")
+    T.check(not out.eng[1].prsov_open and out.eng[1].rev_air, "PNEU-12, reverser 1 out: PRSOV still closed, air for it")
+    inp.rev_out[1] = false
+    out = run(s, inp, 1)
+    T.check(not out.eng[1].prv_open, "PNEU-12, reverser 1 stowed, bleed 1 off: PRV closed again")
+    -- the fire switch, the PRV failed closed, the ASCTU without its DC
+    -- (the PRV keeps its closed position)
+    inp.fire_out[2], inp.fail.prv_closed[3], inp.dc[4] = true, true, false
+    out = run(s, inp, 1)
+    T.check(not out.eng[2].rev_air, "PNEU-12, fire switch 2 out: no air for reverser 2")
+    T.check(not out.eng[3].rev_air, "PNEU-12, PRV 3 failed closed: no air for reverser 3")
+    T.check(not out.eng[4].rev_air, "PNEU-12, DC bus 4 lost with PRV 4 closed: no air for reverser 4")
+end
+do
+    local s, inp = B.new(), B.inputs()
+    engines_idle(inp)
+    run(s, inp, 20)
+    inp.overheat[2] = true
+    local out = run(s, inp, 6)
+    T.check(not out.eng[2].prv_open and not out.eng[2].rev_air, "PNEU-12, overheat 2 latched: PRV closed, no air for reverser 2")
+    inp.rev_out[2], inp.overheat[2] = true, false
+    out = run(s, inp, 1)
+    T.check(not out.eng[2].prv_open and not out.eng[2].hpsov_open and not out.eng[2].rev_air,
+        "PNEU-12, overheat 2 latched: the reverse does not open its PRV and HPSOV")
+    inp.fail.start_open[3] = true
+    out = run(s, inp, 1)
+    T.check(not out.eng[3].prv_open and not out.eng[3].rev_air, "PNEU-12, start valve 3 open: no air for reverser 3")
+    inp.fail.start_open[3] = false
+    out = run(s, inp, 14)
+    T.check(not out.eng[3].rev_air, "PNEU-12, start valve 3 closed 14 s: not yet (the PRV's 15 s)")
+    out = run(s, inp, 2)
+    T.check(out.eng[3].prv_open and out.eng[3].rev_air, "PNEU-12, start valve 3 closed 16 s: PRV open, air for reverser 3")
+end
+
 -- isolation valves: about 2 s to move; without their AC bus they stay put
 -- and BLEED ISLN comes after 10 s (FCOM p.619; ATA30_32_35_36 p.22)
 for _, fps in ipairs({20, 30, 45}) do

@@ -111,6 +111,10 @@ B747DR_bleed_light_isln_valve       = deferred_dataref("laminar/B747/air/light/i
 B747DR_bleed_light_apu_valve        = deferred_dataref("laminar/B747/air/light/apu_valve", "number")
 -- the ECS synoptic's EXT AIR (1 = shown)
 B747DR_bleed_ext_air                = deferred_dataref("laminar/B747/air/ext_air", "number")
+-- (2026-12-19, PNEU-12) bleed air for the GE airplane's thrust reverser n
+-- (1 = its engine's PRV open or opening on the reverse command: FCOM
+-- p.613), read by B747.40.xt.reverser.lua
+B747DR_bleed_rev_air                = deferred_dataref("laminar/B747/air/engine_rev_air", "array[4]")
 
 -- the pack model (B747.55.xt.packs.lua): valve 0 closed .. 1 open, high
 -- flow 1, the controller in use 0 none, 1 A, 2 B, the packs operating (the

@@ -250,13 +250,19 @@ rt:set("sim/flightmodel/engine/ENGN_running", 3, 0)
 -- (N19-ENG-25) engine 2's PRV failed closed (the bleed model's failure, the
 -- other plugin's dataref): no air for its reverser
 rt:set("laminar/B747/air/fail/prv_closed", 1, 1)
+-- (2026-12-19, PNEU-12) the bleed air model's air for the reversers (the
+-- other plugin's dataref): engine 3's PRV closed by a bleed air overheat
+-- (0), the others' open or opening for the reverse (1)
+for i = 0, 3 do rt:set("laminar/B747/air/engine_rev_air", i, i == 2 and 0 or 1) end
 frames(0.1)
 rt:command("sim/engines/thrust_reverse_toggle")
 frames(1)
 T.equal(rt:get(MODE, 0), 3, "GE: engine 1 in reverse with system 1 low")
 T.equal(rt:get(MODE, 3), 1, "GE: engine 4 stopped, kept out of reverse")
 T.equal(rt:get(MODE, 1), 1, "GE: PRV 2 failed closed, engine 2 kept out of reverse")
+T.equal(rt:get(MODE, 2), 1, "GE, PNEU-12: no bleed air for reverser 3, engine 3 kept out of reverse")
 frames(2)
 T.equal(rt:get(ADV, 127), 1, "GE: ENG 2 REVERSER after 2 s")
+T.equal(rt:get(ADV, 128), 1, "GE, PNEU-12: ENG 3 REVERSER after 2 s (no bleed air)")
 
 T.done()
