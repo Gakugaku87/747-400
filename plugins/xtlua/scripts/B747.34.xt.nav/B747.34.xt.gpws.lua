@@ -22,7 +22,20 @@ dofile("B747.34.gpws_rwy.lua")
 local RW = B747_gpws_rwy
 
 simDR_gpws_time                 = find_dataref("sim/time/total_running_time_sec")
-simDR_gpws_vs_inertial          = find_dataref("sim/flightmodel/position/vh_ind_fpm")
+-- (2026-12-19, notes/ATA-34.md §24's rest and §32) the L IRU's inertial
+-- vertical speed (FCOM p.1581: the GPWC's vertical speed, mode 1 and 3; the
+-- IRUs feed the GPWC: ATA34_2 p.266, p.281) as the TCAS's (§24) and the
+-- AFDS's (B747_afds_ivs) inertial V/S: X-Plane's local y velocity with the
+-- horizontal velocity along the earth's curve (the up vector (x/R, 1, z/R)
+-- to first order; estimate: the sim's IRUs model no vertical channel).
+-- Before, sim/flightmodel/position/vh_ind_fpm, which follows the Captain's
+-- static system (0 with that port blocked): a blocked port took mode 1's
+-- SINK RATE and PULL UP away with the IRU still at NAV.
+simDR_gpws_vy                   = find_dataref("sim/flightmodel/position/local_vy")
+simDR_gpws_vx                   = find_dataref("sim/flightmodel/position/local_vx")
+simDR_gpws_vz                   = find_dataref("sim/flightmodel/position/local_vz")
+simDR_gpws_px                   = find_dataref("sim/flightmodel/position/local_x")
+simDR_gpws_pz                   = find_dataref("sim/flightmodel/position/local_z")
 simDR_gpws_vs_baro              = find_dataref("sim/cockpit2/gauges/indicators/vvi_fpm_pilot")
 simDR_gpws_elevation            = find_dataref("sim/flightmodel/position/elevation")
 simDR_gpws_cas                  = find_dataref("sim/flightmodel/position/indicated_airspeed")
@@ -145,7 +158,8 @@ function B747_gpws()
     inp.ra, inp.ra_valid = ra, ra_valid
     -- the L IRU's inertial vertical speed and altitude (NAV), else the L ADC
     if B747DR_gpws_irs_nav_valid[0] > 0.5 then
-        inp.vs, inp.vs_valid = simDR_gpws_vs_inertial, true
+        inp.vs = (simDR_gpws_vy + (simDR_gpws_vx * simDR_gpws_px + simDR_gpws_vz * simDR_gpws_pz) / 6371000) * 196.850394
+        inp.vs_valid = true
     elseif B747DR_gpws_adc_valid[0] > 0.5 then
         inp.vs, inp.vs_valid = simDR_gpws_vs_baro, true
     else
