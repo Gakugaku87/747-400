@@ -153496,7 +153496,7 @@ GROUP LOWER EICAS POWER
               GROUP Fuel-On Ind
                 HIDE
                 gen_rotary Engine 4
-                  POS 1747.500000 267.000000
+                  POS 1747.500000 266.000000
                   IMAGE CRT Displays/EICAS Lower/fuel_on_ind
                   DATAREF 
                   SHOW_EQUAL 1.000000 laminar/B747/engines/fuel_on_indicator_status[3]
@@ -153518,7 +153518,7 @@ GROUP LOWER EICAS POWER
                   CLICK_DY 0
 
                 gen_rotary Engine 3
-                  POS 1642.500000 267.000000
+                  POS 1642.500000 266.000000
                   IMAGE CRT Displays/EICAS Lower/fuel_on_ind
                   DATAREF 
                   SHOW_EQUAL 1.000000 laminar/B747/engines/fuel_on_indicator_status[2]
@@ -153540,7 +153540,7 @@ GROUP LOWER EICAS POWER
                   CLICK_DY 0
 
                 gen_rotary Engine 2
-                  POS 1537.500000 267.000000
+                  POS 1537.500000 266.000000
                   IMAGE CRT Displays/EICAS Lower/fuel_on_ind
                   DATAREF 
                   SHOW_EQUAL 1.000000 laminar/B747/engines/fuel_on_indicator_status[1]
@@ -153562,7 +153562,7 @@ GROUP LOWER EICAS POWER
                   CLICK_DY 0
 
                 gen_rotary Engine 1
-                  POS 1432.500000 267.000000
+                  POS 1432.500000 266.000000
                   IMAGE CRT Displays/EICAS Lower/fuel_on_ind
                   DATAREF 
                   SHOW_EQUAL 1.000000 laminar/B747/engines/fuel_on_indicator_status[0]
