@@ -311,4 +311,30 @@ T.equal(get(AIR .. "engine2/bleed_start_valve_pos"), 1, "start valve 2 failed op
 rt:set(AIR .. "fail/start_valve_open", 1, 0)
 frames(3)
 T.equal(get(AIR .. "engine2/bleed_start_valve_pos"), 0, "repaired: closed")
+
+-- (2026-12-19, PNEU-12) the GE airplane: its thrust reverser out of its
+-- stowed position (X-Plane's) opens the PRV with the ENGINE BLEED switch
+-- off (engine 1's air), and the bleed air for each reverser goes to the
+-- reverser glue (laminar/B747/air/engine_rev_air): none while a start valve
+-- is open and 15 s after (FCOM p.613)
+rt:set("laminar/B747/electrical/bus/dc", 0, 1)       -- DC bus 1 back (lost above)
+rt:set("laminar/B747/engines/type", 1)
+rt:set("laminar/B747/engines/display_N2", 0, 65)
+rt:set(SW, 77, 0)
+frames(2)
+T.equal(get(AIR .. "engine1/bleed_air_psi"), 0, "PNEU-12, GE, bleed 1 off: no engine 1 air (PRV closed)")
+T.equal(get(AIR .. "engine_rev_air", 0), 1, "PNEU-12: air for reverser 1 (its PRV opens for the reverse)")
+rt:set("sim/flightmodel2/engines/thrust_reverser_deploy_ratio", 0, 0.5)
+frames(1)
+T.check(get(AIR .. "engine1/bleed_air_psi") > 20, "PNEU-12, GE, reverser 1 out with bleed 1 off: PRV open, engine 1 air")
+rt:set("laminar/B747/engines/type", 0)
+frames(1)
+T.equal(get(AIR .. "engine1/bleed_air_psi"), 0, "PNEU-12, P&W: the reverser does not open the PRV")
+rt:set("sim/flightmodel2/engines/thrust_reverser_deploy_ratio", 0, 0)
+rt:set(AIR .. "fail/start_valve_open", 1, 1)
+frames(1)
+T.equal(get(AIR .. "engine_rev_air", 1), 0, "PNEU-12: start valve 2 failed open: no air for reverser 2")
+rt:set(AIR .. "fail/start_valve_open", 1, 0)
+frames(16)
+T.equal(get(AIR .. "engine_rev_air", 1), 1, "PNEU-12: start valve 2 closed 15 s: air for reverser 2 again")
 T.done()

@@ -28,6 +28,11 @@ B747_reverser_model = M
 -- the HPSOV or the PRV secured closed (MMEL p.180, p.229-232): the HPSOV
 -- failed closed too (estimate: whether the low stage's air alone could move
 -- it is in no source). Before, any running engine's reverser moved.
+-- (2026-12-19, PNEU-12) and its air only with the PRV open or opening on
+-- the reverse command, whatever the BLEED switch: not with the PRV closed
+-- by a bleed air overheat or while the start valve is not closed (FCOM
+-- p.613), from the bleed air model (laminar/B747/air/engine_rev_air; the
+-- fire switch and the PRV failed closed there too)
 M.HYD_PSI = 1000
 -- only on the ground: TR 1 and 4 on the PSEU's primary ground relays, TR 2
 -- and 3 on the alternate (ATA29_32 p.299)
@@ -81,6 +86,7 @@ function M.inputs()
         fire_out = four(false),             -- (N19-ENG-20) the engine's fire switch pulled
         prv_closed = four(false),           -- (N19-ENG-25) the engine's PRV failed closed (the bleed failures)
         hpsov_closed = four(false),         -- and its HPSOV
+        rev_air = four(true),               -- (2026-12-19, PNEU-12) the bleed air model's: the GE's PRV open or opening for the reverse
         ias = 0,                            -- (N19-ENG-19) kt, the air data's
         interlock_fail = four(false),       -- (N19-FAIL-01) the reverse lever's interlock not released
     }
@@ -106,7 +112,7 @@ function M.update(s, inp, dt)
         local fire_in = not inp.fire_out[n]
         local powered
         if ge then
-            powered = inp.running[n] and fire_in and not inp.prv_closed[n] and not inp.hpsov_closed[n]
+            powered = inp.running[n] and fire_in and inp.rev_air[n] and not inp.prv_closed[n] and not inp.hpsov_closed[n]
         else powered = inp.hyd_psi[n] >= M.HYD_PSI end
         local commanded = ground and fire_in
         local want = inp.want[n] and commanded

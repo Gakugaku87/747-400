@@ -147,6 +147,31 @@ do
     T.check(o.reverse[2] and inp2.position[2] >= 0.99, "P&W: the PRV and HPSOV do not matter")
 end
 
+-- (2026-12-19, PNEU-12) GE: the bleed air model's air for the reverser,
+-- whatever the BLEED switch (FCOM p.613): none with the PRV closed by a
+-- bleed air overheat or the start valve not closed: the reverser does not
+-- move, ENG n REVERSER; with the air back it deploys. The P&W's does not
+-- use it
+do
+    local s, inp = R.new(), R.inputs()
+    inp.type = "GE"
+    inp.rev_air[4] = false
+    inp.want = {true, true, true, true}
+    local o = run(s, inp, 5)
+    T.check(o.reverse[3] and inp.position[3] >= 0.99, "GE, PNEU-12: reverser 3 with its air deploys")
+    T.check(not o.powered[4] and not o.can_deploy[4] and inp.position[4] == 0, "GE, PNEU-12: no air for reverser 4, it does not move")
+    T.check(o.message[4] and not o.message[3], "GE, PNEU-12: ENG 4 REVERSER only")
+    inp.rev_air[4] = true
+    o = run(s, inp, 5)
+    T.check(o.reverse[4] and inp.position[4] >= 0.99, "GE, PNEU-12: the air back, reverser 4 deploys")
+    local s2, inp2 = R.new(), R.inputs()
+    inp2.type = "PW"
+    inp2.rev_air = {false, false, false, false}
+    inp2.want = {true, true, true, true}
+    o = run(s2, inp2, 5)
+    T.check(o.reverse[4] and inp2.position[4] >= 0.99, "P&W, PNEU-12: the bleed air does not matter")
+end
+
 -- (N19-ENG-20) the fire switch out of its normal position: no deploy
 -- command (PW_PPM p.550, p.604, p.615), no ENG REVERSER for it
 do

@@ -114,6 +114,9 @@ function M.inputs()
         fire_out = {false, false, false, false},   -- engine fire switches
         n2 = {0, 0, 0, 0},                         -- %
         nai_on = {false, false, false, false},     -- NAI switches
+        -- (2026-12-19, PNEU-12) the GE airplane's thrust reverser out of its
+        -- stowed position (the glue gives none on the P&W and RR airplanes)
+        rev_out = {false, false, false, false},
         start_pulled = {false, false, false, false},
         autostart = true,                          -- AUTOSTART switch
         fuel_run = {false, false, false, false},   -- FUEL CONTROL RUN
@@ -171,6 +174,8 @@ function M.new()
         out.eng[n] = {psi = 0, prsov_open = false, prv_open = false, hpsov_open = false,
             start_valve_open = false, start_cmd = false, off_alert = false, sys_fault = false,
             ovht_alert = false, forward = false, flow = 0,
+            -- (2026-12-19, PNEU-12) bleed air for the GE airplane's thrust reverser
+            rev_air = true,
             -- (2026-11-04) BLEED n, BLEED HP ENG n; the STATUS messages
             bleed_alert = false, hp_alert = false,
             st_hp = false, st_ovpress = false, st_prv = false, st_ovht = false}
@@ -410,10 +415,19 @@ function M.update(s, inp, dt)
         -- opens the PRV for the NAI switch with the bleed switch off (FCOM
         -- p.576, p.612; LH36 p.26, p.48, p.53). Power back: they follow the
         -- switches again (simplified: the ASCTU pulses on switch changes).
+        -- (2026-12-19, PNEU-12) the GE airplane (570): the thrust reverser's
+        -- operation opens the HPSOV and the PRV with the bleed switch off too
+        -- (FCOM p.576; ATA30_32_35_36 p.54, p.68: the reverser's deployment
+        -- pulses their open solenoids, but not with the overheat latch), so
+        -- that the reverser has its engine's air whatever the switch (FCOM
+        -- p.613). Taken here while the reverser is out of its stowed position
+        -- (estimate: the reverse command pulses them; the latching valves
+        -- would then stay open with the switch off, simplified as above)
+        local rev = inp.rev_out[n]
         if asctu then
             local ok = not fire and not se.ovht_latch
-            se.hpsov_cmd = ok and on
-            se.prv_cmd = ok and (on or inp.nai_on[n]) and se.start_closed_t >= M.PRV_START_DELAY_S
+            se.hpsov_cmd = ok and (on or rev)
+            se.prv_cmd = ok and (on or inp.nai_on[n] or rev) and se.start_closed_t >= M.PRV_START_DELAY_S
             se.prsov_cmd = on and not fire
         end
         local f = inp.fail
@@ -423,6 +437,17 @@ function M.update(s, inp, dt)
         if f.hpsov_closed[n] then oe.hpsov_open = false elseif f.hpsov_open[n] then oe.hpsov_open = true end
         oe.prv_open = se.prv_cmd
         if f.prv_closed[n] then oe.prv_open = false elseif f.prv_open[n] then oe.prv_open = true end
+        -- (2026-12-19, PNEU-12) bleed air for the GE airplane's thrust
+        -- reverser, whose supply duct leaves the engine's manifold downstream
+        -- of the precooler (ATA70_80 p.440): with the ENGINE BLEED switch ON
+        -- or off, but not with the PRV failed closed, closed by a bleed air
+        -- overheat, or while the start valve is not closed (FCOM p.613; the
+        -- PRV's 15 s after it: p.612, ATA30_32_35_36 p.68), nor with the fire
+        -- switch out (it closes the PRV: LH36 p.26). The PRV open, or opening
+        -- on the reverse command; without the ASCTU's DC it keeps its position
+        local prv_can = asctu and not fire and not se.ovht_latch and se.start_closed_t >= M.PRV_START_DELAY_S
+        if f.prv_closed[n] then prv_can = false elseif f.prv_open[n] then prv_can = true end
+        oe.rev_air = oe.prv_open or prv_can
         if oe.prv_open then
             -- the HP stage's air missing at low power: the IP stage alone (estimate)
             local band = (hp_cmd and not oe.hpsov_open) and M.IP_PSI_N2 or M.ENG_PSI_N2
