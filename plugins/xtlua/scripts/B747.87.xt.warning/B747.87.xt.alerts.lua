@@ -345,6 +345,7 @@ function B747_alerts(mawea, speakers)
     alert_period = 0
     alert_time = alert_time + dt
     read_inputs(alert_inputs, alert_time)
+    alert_inputs.mawea = mawea and true or false
     local out = A.update(alert_state, alert_inputs, dt)
     write_outputs(out, alert_time, mawea, speakers)
 end

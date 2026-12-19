@@ -184,6 +184,11 @@ T.equal(get(MW), 0, "WARN-22: the MAWEA off: no master WARNING")
 T.equal(get(SIREN), 0, "WARN-22: the MAWEA off: no siren")
 T.equal(get("laminar/B747/warning/master_caution"), 1, "WARN-22: the MAWEA off: master CAUTION (the EIUs')")
 T.equal(get("laminar/B747/warning/master_caution_audio"), 0, "WARN-22: the MAWEA off: no beeper for the new caution")
+-- (2026-12-19 review) the master reset pushed for that master CAUTION: the
+-- MAWEA without power keeps no reset, the warning stays unreset
+rt:command("laminar/B747/button_switch/warn_caut_capt", 0.1)
+frames(0.5)
+T.equal(get("laminar/B747/warning/master_caution"), 0, "WARN-22: the MAWEA off: the master reset puts master CAUTION out (the EIUs')")
 -- the MAWEA's power back (the F/O transfer bus alone): the warning, never
 -- reset, lights master WARNING and sounds the siren again
 rt:set("laminar/B747/electrical/bus/xfr_fo", 1)

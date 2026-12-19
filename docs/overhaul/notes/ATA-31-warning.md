@@ -710,14 +710,14 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
 - 作り（`B747.87.xt.warning.lua`、`B747.87.xt.alerts.lua`）：
   - MAWEA の電源：main standby bus か F/O transfer bus。スピーカーの電源：main battery bus か DC bus 1（`laminar/B747/electrical/bus/bat_main`、`bus/dc[0]`）。
   - EIU が動いている間（今までどおり）、master WARNING 灯は MAWEA に電源があるときだけ点ける。音（bell・siren・wailer・caution の beeper）は、MAWEA とスピーカーの両方に電源があるときだけ出す。
-  - メッセージと master CAUTION 灯は今までどおり EIU（推定：master CAUTION 灯を点けるものは資料に無い。FCOM p.1532 は新しい caution のメッセージで点くとだけ書く）。
-  - 警報の状態（ラッチ・リセット）は止めない。MAWEA の電源が戻ると、リセットしていない warning で master WARNING と音がまた出る（推定：MAWEA の電源投入のリセットの後も、条件が残れば出るとした）。
+  - メッセージと master CAUTION 灯は今までどおり EIU（ATA31 p.222（31-51 p.140）：EIU が caution のメッセージを出し、master caution 灯を点ける。前は「資料に無い、推定」と書いていた：§29）。
+  - 警報の状態（ラッチ・リセット）は止めない（電源が無い間の master リセットは warning に効かない：§29）。MAWEA の電源が戻ると、リセットしていない warning で master WARNING と音がまた出る（推定：MAWEA の電源投入のリセットの後も、条件が残れば出るとした）。
   - 2 つのスピーカーは 1 つの音にまとめた（どちらかに電源があれば鳴る）。スピーカーごとの音量と、ASC 1 台の故障で残りが両方のスピーカーを鳴らすこと（ATA31 p.168）は作らない。
   - 違いが出る場面：MAWEA の電源は EIU の電源の一部なので、違いが出るのは、中央の EIU だけが動くとき（STANDBY POWER OFF で AC 1・2 が無い、など）と、2 つのスピーカーの直流が無いとき（BATTERY OFF で R7224 が消勢し、DC 1 も無い、など）だけ。
 - 残す：
   - EIU が 3 台とも故障（故障の窓）のときの、MAWEA だけの動き（level A の灯と音は MAWEA の機能なので出るはず）。警報のモジュールは EIU の故障を見ていないので、今はメッセージ・灯・音をそのまま出す（EICAS の表示は表示のモジュールが消す）。
   - GPWS の音声（`laminar/B747/gpws/voice`・`callout`）・高度警報の音（X-Plane の `baro_altimeter_alert_lit_pilot`）・チャイム・TCAS の音声も ASC とスピーカーを通るが、今はそれぞれのモジュールと .snd の結線のまま（MAWEA とスピーカーの電源を見ない）。
-  - .snd の火災ベルは、FIRE/OVHT TEST のボタン（`laminar/B747/fire/fire_ovht/button_pos`）にも直接結んである（電源によらず鳴る）。
+  - .snd の火災ベルは、FIRE/OVHT TEST のボタン（`laminar/B747/fire/fire_ovht/button_pos`）にも直接結んである（電源によらず鳴る）。→ 2026-12-19 に外した（e2f67cf0、§27）。
   - P7 の CB（MAWEA PWR A・B、AURAL WARN L・R）は無い。
 - 試験：
   - `alerts_module` 73 件（+13）：機長のスピーカー（main battery bus）でサイレン。両方のスピーカーに電源が無いとサイレンは無く、master WARNING とメッセージは残る。DC bus 1 だけでサイレン。MAWEA が無い（main standby・F/O transfer bus が無く、CAPT transfer bus だけ）と、メッセージ・新しい caution・master CAUTION は出て、master WARNING・サイレン・新しい caution の beeper は無い。F/O transfer bus が戻ると master WARNING とサイレンが戻る。
@@ -756,3 +756,19 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
 - X-Plane（カスタム acf、2026-12-19 17:53 の `s535`、PASS 35 / FAIL 0、Lua の誤り無し）：
   - PILOT RESPONSE は advisory → caution → warning と上がり、上がるたびに前の段のメッセージは消えた。
   - 同じ段にほかのメッセージが無かったので、EICAS の行の並びは X-Plane では確かめていない（模型の試験だけ）。
+
+## 29. MAWEA の電源が無い間の master リセット（2026-12-19：Fable のレビューの指摘。§26 の続き）
+
+- 前：master リセットの押しは MAWEA の電源によらず模型に渡り、warning も「リセット済み」になった。MAWEA の電源が無い間（中央の EIU だけが動く：§26）に新しい caution の master CAUTION を消そうと押すと、そのとき出ていた FIRE CARGO AFT などの warning は、電源が戻っても master WARNING も音も出なかった（一度も灯と音で知らせない）。
+- 資料：
+  - ATA31 p.132、p.144（31-51）：master WARNING 灯とそのリセットは MAWEA の master monitor card の働き。
+  - ATA31 p.100（31-51 p.18）：電源投入でリセットのパルスが全カードへ行く。
+  - ATA31 p.222（31-51 p.140）：EIU が caution のメッセージを出し、master caution 灯を点ける（SPEED BRAKES EXT の例）。
+- 今：模型の入力に MAWEA の電源（`mawea`）を足した。電源が無い間の押しは master CAUTION（EIU の灯）だけを消し、warning の「リセット済み」、master WARNING、試験のベルの止めは変えない（**推定**：電源の無いカードはリセットを受けられない）。電源が戻ると、§26 のとおり、リセットしていない warning で master WARNING と音が出る。
+- §26 の直し：master CAUTION 灯を EIU のものとした根拠は ATA31 p.222 にあった（推定ではなくなった）。「.snd の火災ベルの試験ボタンの結線」は e2f67cf0 で外してあった（§27）。
+- 試験：
+  - `alerts_module` 78 件（+1）：MAWEA の電源が無い間に master リセットを押すと master CAUTION は消え、電源が戻ると master WARNING とサイレンが出る。直す前は 2 件が落ちる。
+  - `s536` に、電源が無い間の master リセットを足した。
+- X-Plane（カスタム acf、2026-12-19 16:27 の `s536`、PASS 24 / FAIL 0、Lua の誤り無し）：
+  - MAWEA の電源が無い間に FIRE CARGO AFT を出して master リセットを押すと、master CAUTION は消え、master WARNING は出ないまま。
+  - STANDBY POWER を戻すと、リセットしていない FIRE CARGO AFT で master WARNING とベルが出た。master リセットで止まり、メッセージは残った。

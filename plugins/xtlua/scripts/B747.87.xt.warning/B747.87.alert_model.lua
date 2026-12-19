@@ -107,6 +107,7 @@ function M.inputs()
         -- "warning"|"caution"|"advisory"|"memo"}
         active = {},
         cancel = false, recall = false,          -- CANC and RCL pushed this frame
+        mawea = true,                            -- the MAWEA has power (WARN-22)
         recall_held = false,                     -- RCL held down
         master_reset = false,                    -- master WARNING/CAUTION reset pushed
         on_ground = true,                        -- PSEU
@@ -448,11 +449,23 @@ function M.update(s, inp, dt)
     -- ft). The landing inhibit as before (its >AUTOTHROT DISC reset)
     local inhibit = ph.to_caution or ph.to_warning
     if inp.master_reset and not inhibit then
-        s.master_warning, s.master_caution = false, false
-        s.fire_test_silenced = true
+        -- (2026-12-19 review) the MAWEA without power keeps no reset: the
+        -- push puts out the EIUs' master CAUTION only, and the warnings
+        -- light master WARNING and sound when it powers up (notes/
+        -- ATA-31-warning.md section 26; ATA31 p.132, p.144: the master
+        -- WARNING light and its reset are the master monitor card's).
+        -- Before, a push then left them silenced: never announced
+        local mawea = inp.mawea ~= false
+        s.master_caution = false
+        if mawea then
+            s.master_warning = false
+            s.fire_test_silenced = true
+        end
         for _, rec in pairs(s.seen) do
-            rec.pending = false
-            if rec.announced then rec.silenced = true end
+            if mawea or rec.level ~= "warning" then
+                rec.pending = false
+                if rec.announced then rec.silenced = true end
+            end
         end
     end
     local any_warning, any_caution = inp.gpws_warning, false
