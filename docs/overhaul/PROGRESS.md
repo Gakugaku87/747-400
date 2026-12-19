@@ -2,10 +2,14 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午後（APU 火災のホーンと地上呼出のホーンの音を .snd に結んだ。notes/ATA-26.md §15）。その前は 2026-12-19 午後（警告の WARN-03：FIRE/OVHT TEST のベルを .snd の直結から警報のモデルに移し、master リセットで止まるようにした。notes/ATA-31-warning.md §27）。
+最終更新：2026-12-19 午後（GE の機体（570）のクルーレストの煙を >SMOKE CREW REST で出す。notes/ATA-26.md §16）。その前は 2026-12-19 午後（APU 火災のホーンと地上呼出のホーンの音を .snd に結んだ。notes/ATA-26.md §15）。
 
 ## いまどこか
 
+- **GE の機体のクルーレストの煙：>SMOKE CREW REST（FIRE-16・WARN-08、2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-26.md §16。
+  - 前：クルーレストの煙は、どの機体でも 109 の SMOKE DR 5 REST だった。570 の >SMOKE CREW REST は表に無かった。
+  - 今：GE の機体（570 の表）は caution 83 の >SMOKE CREW REST（FCOM p.922）、P&W と RR の機体は今までどおり SMOKE DR 5 REST（p.923）。故障の窓の名前は「CREW REST SMOKE (DOOR 5, GE UPPER DECK)」。
+  - X-Plane：`s537` 12 合格・0 不合格（>SMOKE CREW REST と master CAUTION・beeper、SMOKE DR 5 REST は無い）。
 - **APU 火災のホーンと地上呼出のホーンの音（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-26.md §15。
   - 前：`laminar/B747/fire/apu_horn` と `laminar/B747/call_pnl/grnd/horn` は dataref だけで、音が無かった。
   - 今：音のバンクの唯一のホーン（`ground_horn`。IRS がバッテリーで動くときのホーンと同じ音）を、右の胴体脚の脚格納部（APU 火災：FCOM p.913）と前脚室（GND の呼出 3 秒：FCOM p.698、p.720）で鳴らす。`747-400_custom.snd` と手元の `747-400.snd`。
@@ -2224,7 +2228,7 @@ PLAN.md §3 に書いた。要点：
 | WARN-05 抑止 | 済（2026-11-04 に確かめた）。始動前・始動中・離陸・着陸は警報のモデル。他のメッセージによる抑止（notes/ATA-31-warning.md §4.4.1）は、各系統のモデルがメッセージを出す条件に入っている（燃料・油圧・電源・点火・脚・表示）。>ENG n CONTROL と >ENG CONTROLS も 2026-11-04 から EEC の故障の入力（故障の窓）で出る（9a068882。空中では出さない：FCOM p.899。前は故障のモデルが無く出なかった。>FUEL JETT A, B と >E/E CLNG CARD も 2026-11-04 に燃料と空調の故障の入力で出るようになった）。時間遅れは各系統のモデル。STATUS cue は 1-3 で済。2026-12-04 から、地上で STARTER CUTOUT n が出ると、ほかの新しい caution・advisory を 20 秒出さない（PW_PPM p.523、ATA70_80 p.558。FCOM には無い。`B747.87.alert_model.lua` の `CUTOUT_HOLD_S`。前から出ているものは消さない・空中では止めない：推定。notes/ATA-31-warning.md §22。X-Plane `s482`）。2026-12-04 にこの行を直した |
 | WARN-06 表のレベル | 済（表の `level`） |
 | WARN-07 文言・添字 | 済。文言は済。memo の添字の重複（41 の ACARS CALL と ACARS VOICE、28 と 42 の PRINTER MESSAGE）と、init 側の表（配列の大きさを決めている）の名前と IRS ALIGN MODE の L・C の入れ違いは、2026-11-05 のレビューで直して両方の表を同じにした（606d7f84、試験 `tests/static/cas_tables_test.lua`）。2026-12-04 にこの行を直した |
-| WARN-08 足りないメッセージ | 一部（各系統の作り直しで足した：>ENG n LIM PROT・ENG n EEC MODE・FUEL VLV・LOW IDLE・OIL PRESS・>AUTOSTART OFF（2-3、2026-10-23〜24）、OVHT ENG n NAC・>BTL LO R ENG A・B（3-4、2026-10-24）、ATC MESSAGE（2026-11-01）、>ENG CONTROLS・ENG n OIL FILT（2026-11-04）、570 の RADIO TRANSMIT（2026-12-19、GE の機体、notes/ATA-23.md §17）など。FCOM にあって表に無いのは 13 種類：SATCOM の 6 種類、405・570 の DOOR F/D OVHD・SUPRNMRY OXY ON、570 の DOOR NOSE CARGO・>HF DATA・>SMOKE CREW REST、405 の >EEC n TEST PWR・>FMC RUNWAY DIS（DIFFERENCES.md の警報の節）。2026-12-04 にこの行を直した） |
+| WARN-08 足りないメッセージ | 一部（各系統の作り直しで足した：>ENG n LIM PROT・ENG n EEC MODE・FUEL VLV・LOW IDLE・OIL PRESS・>AUTOSTART OFF（2-3、2026-10-23〜24）、OVHT ENG n NAC・>BTL LO R ENG A・B（3-4、2026-10-24）、ATC MESSAGE（2026-11-01）、>ENG CONTROLS・ENG n OIL FILT（2026-11-04）、570 の RADIO TRANSMIT（2026-12-19、GE の機体、notes/ATA-23.md §17）・>SMOKE CREW REST（2026-12-19、GE の機体、notes/ATA-26.md §16）など。FCOM にあって表に無いのは 12 種類：SATCOM の 6 種類、405・570 の DOOR F/D OVHD・SUPRNMRY OXY ON、570 の DOOR NOSE CARGO・>HF DATA、405 の >EEC n TEST PWR・>FMC RUNWAY DIS（DIFFERENCES.md の警報の節）。2026-12-04 にこの行を直した） |
 | WARN-09 ページ割り | 済。カスタム acf のパネルは 2 ページ目から PG を出し、10 ページまで描く（ACF_DIFF.md §5）。純正 acf は 2 ページまでのまま |
 | WARN-10 更新の遅れ | 済（0.1 秒ごと） |
 | WARN-11 離陸形態警報 | 済（2026-11-04、notes/ATA-31-warning.md §10：エンジン 2 か 3、N1 は型式ごと（ATA27 p.730）、V1 が無ければピッチ 5° まで、推力を外して 10 秒、CONFIG FLAPS は後縁 10・20 と前縁全展開とレバー。FMC のフラップとの比べは外した。2026-11-20 から離陸推力は、そのエンジンのレバーが閉でなく逆推力が格納のときだけ（4d92ef7a、N19-WARN-01：AOM_JP p.10。レバーと逆推力を N1 に重ねるのは推定。前は着陸の滑走で逆推力から戻すと武装した）。2026-11-22 から 10 秒はエンジン 2・3 の N1 が値を下回ってから（b2fd7116）。2026-12-04 にこの行を直した） |
@@ -2469,7 +2473,7 @@ PLAN.md §3 に書いた。要点：
 | FIRE-13 引いたときの作用 | 済（燃料弁・spar valve・抽気弁・油圧・発電機の GCR は各系統が読む。電源のグルーが GCR トリップの入力を渡していなかったのを結線し、GCR をラッチ式にした：LH24 p.108） |
 | FIRE-14 車輪格納部 | 済（単ループ、AC bus 2、FIRE WHEEL WELL。原因は失敗の dataref） |
 | FIRE-15 ダクトリーク | 済（BLD DUCT LEAK L/C/R と status、試験。2026-11-04：検知はリークの区画に空気がある間（ATA26_28 p.284）、隔離か故障が消えて 30 秒（推定）で消える。漏れが区画の空気を取るのは PNEU-03） |
-| FIRE-16 化粧室・クルーレストの煙 | 一部（>SMOKE LAVATORY、SMOKE DR 5 REST。クルーレストの給気弁とファンの停止は無い） |
+| FIRE-16 化粧室・クルーレストの煙 | 一部（>SMOKE LAVATORY、SMOKE DR 5 REST、GE の機体（570）の >SMOKE CREW REST（2026-12-19、notes/ATA-26.md §16、試験 `s537`）。クルーレストの給気弁とファンの停止は無い） |
 | FIRE-17 スクイブ試験 | 済（コマンドの TEST 1・2、発火済みの squib は点かない、ARM で貨物 A・B を抑止） |
 | FIRE-18 電源 | 済（検知は APU battery bus、解錠と squib は main hot battery bus、車輪格納部は AC bus 2、ダクトは DC bus 2 か main battery bus、FIRE/OVHT SYS。貨物の検知の電源は資料に無く APU battery bus とした：推定） |
 | FIRE-19 貨物機の主デッキ | 未（3D に操作部が無い） |

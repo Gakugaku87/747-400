@@ -196,7 +196,8 @@ B747_CAScautionMsg   = {
     {DRindex = 79, name = "OVHT ENG 1 NAC", status = 0},     -- FCOM p.922 (3-4)
     {DRindex = 80, name = "OVHT ENG 2 NAC", status = 0},
     {DRindex = 81, name = "OVHT ENG 3 NAC", status = 0},
-    {DRindex = 82, name = "OVHT ENG 4 NAC", status = 0}
+    {DRindex = 82, name = "OVHT ENG 4 NAC", status = 0},
+    {DRindex = 83, name = ">SMOKE CREW REST", status = 0}     -- FCOM p.922, the 570's: the GE airplane's (2026-12-19, FIRE-16)
 }
 
 B747_CASadvisoryMsg   = {

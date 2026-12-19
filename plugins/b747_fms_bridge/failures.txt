@@ -177,7 +177,7 @@ F laminar/B747/fire/fail/cargo_smoke[2] on AFT CARGO SMOKE
 F laminar/B747/fire/fail/cargo_smoke[3] on BULK CARGO SMOKE
 F laminar/B747/fire/fail/wheel_well on MAIN WHEEL WELL FIRE
 F laminar/B747/fire/fail/lav_smoke on LAVATORY SMOKE
-F laminar/B747/fire/fail/rest_smoke on CREW REST SMOKE (DOOR 5)
+F laminar/B747/fire/fail/rest_smoke on CREW REST SMOKE (DOOR 5, GE UPPER DECK)
 G DETECTOR LOOPS A
 F laminar/B747/fire/fail/loop_a[0] on LOOP A ENGINE 1 FIRE
 F laminar/B747/fire/fail/loop_a[1] on LOOP A ENGINE 2 FIRE

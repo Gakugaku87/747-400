@@ -423,3 +423,22 @@ MMEL（p.123–124、26-13・26-14）の消火ボトルの品目から、squib �
   - 音そのものは IRS のホーンと同じ（バンクに別の音が無い）。APU 火災のホーンが実機でどんな音かは資料に無い。
 - 試験：`snd_names`（33 件）と `snd_format`（28 件。音のバンクのある木で）。dataref の側は前からの `s22`（地上の APU 火災でホーン）と `s482`（GND のホーン 3 秒）。音は利用者が耳で確かめる（外の視点で右の胴体脚の辺り、前脚の辺り）。
 - X-Plane：（2026-12-19）起動し直しと 5 本のシナリオで、カスタム acf を 6 回読み込んだ。どの回も音のバンクは FMOD の full mode で読まれ、Log.txt に音の系統（SND・FMOD）の警告や誤りの行は無かった。`s22` の地上の APU 火災で `apu_horn` が 1。音そのものは利用者が耳で確かめる。
+
+## 16. GE の機体（570）のクルーレストの煙：>SMOKE CREW REST（FIRE-16・WARN-08、2026-12-19）
+
+- 前：クルーレストの煙の故障（`laminar/B747/fire/fail/rest_smoke`、§11）は、どの機体でも 109 の SMOKE DR 5 REST（caution 52）を出した。570 の >SMOKE CREW REST は警報の表に無かった（WARN-08 の「FCOM にあって表に無い」13 種類の 1 つ）。
+- 資料：
+  - FCOM p.922（8.30.2、570）：>SMOKE CREW REST。caution、beeper。上階のクルーレストで煙を検知。
+  - FCOM p.923（8.30.3、109）：SMOKE DR 5 REST。caution、beeper。ドア 5 のクルーレストで煙を検知。
+  - GE の機体は 570 の表、P&W と RR の機体は 109 の表に合わせる（RADIO TRANSMIT：ATA-23.md §17、PILOT RESPONSE：ATA-31-warning.md §25 と同じ）。
+- 作り：
+  - 警報の表（init と xt の `B747.87.warning`）の caution 83 に >SMOKE CREW REST を足した。
+  - 火災のモジュール（`B747.35.xt.fire.lua`）：エンジンの型式（`laminar/B747/engines/type`）が 1（GE）なら、クルーレストの煙で caution 83 を出し、52 は出さない。ほかの機体は今までどおり 52。故障の dataref は同じ（場所の違いはメッセージの名前だけ）。
+  - master CAUTION と beeper は、警報のモデルが新しい caution として出す（変えていない）。
+  - 故障の窓の名前を「CREW REST SMOKE (DOOR 5, GE UPPER DECK)」にした（`plugins/b747_fms_bridge/failures.txt`。dataref は同じ）。
+- 残す：クルーレストの給気弁とファンの停止（FIRE-16 の残り）。
+- 試験：
+  - `fire_module` 112 件（+6）：P&W は caution 52 だけ、GE は 83 だけ、RR は 52、煙を消すと両方無い。`cas_tables` 16 件（2 つの表の caution 83 が同じ）、`failures_txt` 43 件。
+  - 新しいシナリオ `s537_smoke_crew_rest_ge`（Saudia の GE の機体。RJAA の地上でエンジン運転中）：>SMOKE CREW REST と master CAUTION・beeper、SMOKE DR 5 REST は無い。master リセットで master CAUTION が消え、メッセージは残る。煙を消すと消える。
+  - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
+- X-Plane：（2026-12-19、`s537`）12 合格・0 不合格。Saudia の GE の機体でクルーレストの煙を出すと、>SMOKE CREW REST（caution 83）と beeper の 1 秒のパルスと master CAUTION が出て、SMOKE DR 5 REST は無かった。master リセットで master CAUTION が消え、メッセージは残った。煙を消すと消えた。スクリーンショットでは、上の EICAS の caution の一番上に amber で出た。Lua の誤りは 0。
