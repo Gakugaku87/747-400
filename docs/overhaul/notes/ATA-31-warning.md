@@ -772,3 +772,11 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
 - X-Plane（カスタム acf、2026-12-19 16:27 の `s536`、PASS 24 / FAIL 0、Lua の誤り無し）：
   - MAWEA の電源が無い間に FIRE CARGO AFT を出して master リセットを押すと、master CAUTION は消え、master WARNING は出ないまま。
   - STANDBY POWER を戻すと、リセットしていない FIRE CARGO AFT で master WARNING とベルが出た。master リセットで止まり、メッセージは残った。
+
+## 30. FIRE/OVHT TEST のベルに貨物室の火災の灯も（2026-12-19：Fable のレビューの指摘。§27 の続き）
+
+- 前：試験のベルは、試験のメッセージと、エンジン・APU の火災の灯（`laminar/B747/annunciators/engine_fires`）で決めていた。エンジンと APU のループが全部だめで、貨物室の検知器だけが試験で警報を出すと、ベルが鳴らなかった。
+- 資料：FCOM p.919（8.20.7、109）・p.920（8.20.8、405・570）：試験で FWD・AFT の貨物室の火災の灯が点き、火災のベルが鳴る。
+- 今：グルー（`B747.87.xt.alerts.lua`）が、貨物室の火災の灯（`laminar/B747/fire/light/cargo` の FWD・AFT。DISCH は入れない）も読む。
+- 試験：`alerts_module` 80 件（+2）：試験で貨物室の灯だけが点いてもベルが鳴り、master リセットで止まる。直す前は 1 件が落ちる。
+- X-Plane：ループを全部だめにして試す故障が無いので、この場面は試していない。グルーの変更を入れた 2026-12-19 16:27 の `s536`（PASS 24/24）と、同じ枠の回で、Lua の誤りは無かった。

@@ -40,6 +40,7 @@ B747DR_alert_gpws_warning       = find_dataref("laminar/B747/gpws/warning")
 -- (2026-12-19, WARN-03) the engine and APU fire lights: the fire detection's
 -- alarms, the FIRE/OVHT TEST's too (B747.35.xt.fire.lua)
 B747DR_alert_fire_lights        = find_dataref("laminar/B747/annunciators/engine_fires")
+B747DR_alert_cargo_fire_lights  = find_dataref("laminar/B747/fire/light/cargo")   -- FWD, AFT, DISCH
 -- the engine type (the simconfig's: 1 GE): the 570's >AUTOPILOT DISC siren
 B747DR_alert_engine_type        = find_dataref("laminar/B747/engines/type")
 -- (2026-11-20, N19-WARN-02) CONFIG GEAR by a closed thrust lever only (the
@@ -199,6 +200,13 @@ local function read_inputs(inp, t)
     local fire_lit = false
     for i = 0, 4 do
         if B747DR_alert_fire_lights[i] > 0.5 then fire_lit = true end
+    end
+    -- (2026-12-19 review) the cargo fire lights too: a test with the
+    -- engine and APU loops all failed lights only them (FCOM p.919-920:
+    -- the test lights the cargo fire lights with the bell). Before, the
+    -- bell then stayed silent
+    for i = 0, 1 do
+        if B747DR_alert_cargo_fire_lights[i] > 0.5 then fire_lit = true end
     end
     inp.fire_lights = fire_lit
     local afds = B747DR_alert_afds_status

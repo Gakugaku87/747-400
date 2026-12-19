@@ -2,11 +2,12 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 夕方（Fable のレビューの直し：MAWEA の電源が無い間の master リセットは warning に効かない。notes/ATA-31-warning.md §29）。その前は 2026-12-19 夕方（Fable のレビューの直し：段が変わった EICAS のメッセージを新しい段の一番上に。notes/ATA-31-warning.md §28）。
+最終更新：2026-12-19 夕方（Fable のレビューの直し：FIRE/OVHT TEST のベルを貨物室の火災の灯でも。notes/ATA-31-warning.md §30）。その前は 2026-12-19 夕方（Fable のレビューの直し：MAWEA の電源が無い間の master リセットは warning に効かない。notes/ATA-31-warning.md §29）。
 
 ## いまどこか
 
 - **2026-12-19 の 8 コミットの Fable のレビュー（利用者の「エージェントFableに戻していいからね」）**：「高」は無し、「中」2 件・「低」数件（報告は手元にあり、コミットしない）。直したもの：
+  - FIRE/OVHT TEST のベルを、貨物室の火災の灯でも鳴らす（notes/ATA-31-warning.md §30。X-Plane では試していない）。
   - MAWEA の電源が無い間の master リセットは、warning を「リセット済み」にしない（notes/ATA-31-warning.md §29）。X-Plane：2026-12-19 の `s536`（PASS 24/24）。電源が戻ると master WARNING とベル
   - 段が変わったメッセージ（PILOT RESPONSE など）を新しい段の一番上に（notes/ATA-31-warning.md §28）。X-Plane：2026-12-19 の `s535`（PASS 35/35）で段の上がり方は合う。行の並びは模型の試験だけ
 - **下の EICAS の燃料投入の印と振動計の high band の印（N19-ENG-06・ENG-37・ENG-29 の残り、2026-12-19 夕方。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-70-80.md §47。
@@ -2239,7 +2240,7 @@ PLAN.md §3 に書いた。要点：
 |---|---|
 | WARN-01 CANC 後の新しいメッセージ | 済（メッセージごとの CANC 済みの印） |
 | WARN-02 サイレンの結線 | 済。サイレンは `warning_siren`（リセットの可否つき）で鳴る（`747-400_custom.snd` と手元の `747-400.snd`）。音そのものは利用者が耳で確かめる。2026-12-19 から、GE の機体（570）では OVERSPEED のサイレンも master リセットで止まる（FCOM p.1552、notes/ATA-31-warning.md §24） |
-| WARN-03 bell | 済。ベルは `warning_bell` で鳴り、master リセットで止まる。FIRE ENG・APU・CARGO・WHEEL WELL のメッセージは 2026-10-24 に火災 3-4 で済（689caa87、7cf2f9c3）、どれでもベルが鳴る。FIRE/OVHT TEST のベルは 2026-12-19 から警報のモデル（試験のメッセージと火災の灯。master リセットで止まる：notes/ATA-31-warning.md §27）。.snd の試験のボタンの結線は消した |
+| WARN-03 bell | 済（試験のベルは 2026-12-19 から貨物室の火災の灯でも：notes/ATA-31-warning.md §30）。ベルは `warning_bell` で鳴り、master リセットで止まる。FIRE ENG・APU・CARGO・WHEEL WELL のメッセージは 2026-10-24 に火災 3-4 で済（689caa87、7cf2f9c3）、どれでもベルが鳴る。FIRE/OVHT TEST のベルは 2026-12-19 から警報のモデル（試験のメッセージと火災の灯。master リセットで止まる：notes/ATA-31-warning.md §27）。.snd の試験のボタンの結線は消した |
 | WARN-04 caution ごとの beeper | 済（2026-10-23、aff02c60・51748975）。caution ごとの 1 秒の `master_caution_audio` は済（`747-400_XP11.snd` が使う）。beeper のある advisory（BLEED ISLN L・R、BLEED HP ENG。FCOM p.619）も同じ合図を出す（master CAUTION は点けない）。`.snd` の beeper もこの合図で鳴る（master CAUTION が点いたままでも次の caution で鳴る）。前は全部済でも「一部」のままだった。2026-12-04 にこの行を直した |
 | WARN-05 抑止 | 済（2026-11-04 に確かめた）。始動前・始動中・離陸・着陸は警報のモデル。他のメッセージによる抑止（notes/ATA-31-warning.md §4.4.1）は、各系統のモデルがメッセージを出す条件に入っている（燃料・油圧・電源・点火・脚・表示）。>ENG n CONTROL と >ENG CONTROLS も 2026-11-04 から EEC の故障の入力（故障の窓）で出る（9a068882。空中では出さない：FCOM p.899。前は故障のモデルが無く出なかった。>FUEL JETT A, B と >E/E CLNG CARD も 2026-11-04 に燃料と空調の故障の入力で出るようになった）。時間遅れは各系統のモデル。STATUS cue は 1-3 で済。2026-12-04 から、地上で STARTER CUTOUT n が出ると、ほかの新しい caution・advisory を 20 秒出さない（PW_PPM p.523、ATA70_80 p.558。FCOM には無い。`B747.87.alert_model.lua` の `CUTOUT_HOLD_S`。前から出ているものは消さない・空中では止めない：推定。notes/ATA-31-warning.md §22。X-Plane `s482`）。2026-12-04 にこの行を直した |
 | WARN-06 表のレベル | 済（表の `level`） |

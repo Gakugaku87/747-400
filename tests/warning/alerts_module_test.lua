@@ -291,5 +291,19 @@ T.equal(get(BELL), 0, "fire test: PASS, the bell stays off")
 rt:set(WARNING, 20, 0)
 for i = 0, 4 do rt:set(FIRE_LIGHTS, i, 0) end
 frames(0.5)
+-- (2026-12-19 review) the engine and APU loops all failed: the test lights
+-- only the cargo fire lights (fire/light/cargo FWD, AFT); the bell too
+rt:set(WARNING, 24, 1)              -- >TEST IN PROG
+rt:set("laminar/B747/fire/light/cargo", 0, 1)
+rt:set("laminar/B747/fire/light/cargo", 1, 1)
+frames(0.5)
+T.equal(get(BELL), 1, "fire test, only the cargo fire lights lit: the bell")
+rt:command("laminar/B747/button_switch/warn_caut_capt", 0.1)
+frames(1)
+T.equal(get(BELL), 0, "fire test, cargo: the master reset stops the bell")
+rt:set(WARNING, 24, 0)
+rt:set("laminar/B747/fire/light/cargo", 0, 0)
+rt:set("laminar/B747/fire/light/cargo", 1, 0)
+frames(0.5)
 
 T.done()
