@@ -2,10 +2,14 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午前（FMS ブリッジが、計画の出発と到着の空港の手順のファイルを別のスレッドで先に読み、読み終わってから X-Plane に読み込ませるようにした。notes/ATA-34-61-FMC.md §225）。その前は 2026-12-19 午前（警告の WARN-08：GE の機体で、VHF か HF を 30 秒以上キーすると EICAS に RADIO TRANSMIT を出すようにした。X-Plane で COM-06 の stuck mic の段も回し直した。notes/ATA-23.md §17）。
+最終更新：2026-12-19 午後（警告の WARN-02・15：GE の機体（570）では、OVERSPEED のサイレンが master リセットで止まるようにした。notes/ATA-31-warning.md §24）。その前は 2026-12-19 午前（FMS ブリッジが、計画の出発と到着の空港の手順のファイルを別のスレッドで先に読み、読み終わってから X-Plane に読み込ませるようにした。notes/ATA-34-61-FMC.md §225）。
 
 ## いまどこか
 
+- **警告の WARN-02・15：GE の機体（570）の OVERSPEED のサイレンを master リセットで止める（2026-12-19 午後。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-31-warning.md §24。
+  - 前：OVERSPEED のサイレンは、どの機体でも速度が下がるまで鳴り、master リセットでは止まらなかった（109 の SB の前の形：FCOM p.1551）。
+  - 今：GE の機体（`laminar/B747/engines/type` が 1：570）では、CABIN ALTITUDE と同じく master リセットでサイレンが止まる（FCOM p.1552）。メッセージが消えてまた出たら、新しい警報としてまた鳴る。P&W と RR（109）は前のまま。
+  - X-Plane：`s227`（P&W）は OVERSPEED の分が合格（不合格 1 は前からあるシェーカーのちらつき）。`s534`（GE）は、本家の初期化が空中開始の 2 秒後に master リセットを押して開始の OVERSPEED を消音していたので、開始の後で推力を手で上げて越える形に直した。直した形で 18 合格・0 不合格（リセットでサイレンが止まり、もう一度越えるとまた鳴る）。
 - **FMS ブリッジが、計画の空港の手順のファイルを先に読んでから X-Plane に読み込ませる（2026-12-19 午前、§224 の「次」。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-34-61-FMC.md §225。
   - FMC の計画の `ADEP`・`ADES` の空港のうち、この起動でまだ読んでいないものの手順のファイル（`Custom Data/CIFP/<ICAO>.dat`、無ければ default data）を、別のスレッドで丸ごと読む。計画の読み込みは、読み終わった次のフレームまで待つ（0.8 秒まで。FMC の 1 秒より短く）。
   - 待っている間に書かれた現在の点と ND の表示の点は、読み込みの後に渡す。読んだ時間・空港・バイト数は、止まりの記録（`Output/B747_hitches.txt`）に書く。
@@ -2191,7 +2195,7 @@ PLAN.md §3 に書いた。要点：
 | ID | 状態 |
 |---|---|
 | WARN-01 CANC 後の新しいメッセージ | 済（メッセージごとの CANC 済みの印） |
-| WARN-02 サイレンの結線 | 済。サイレンは `warning_siren`（リセットの可否つき）で鳴る（`747-400_custom.snd` と手元の `747-400.snd`）。音そのものは利用者が耳で確かめる |
+| WARN-02 サイレンの結線 | 済。サイレンは `warning_siren`（リセットの可否つき）で鳴る（`747-400_custom.snd` と手元の `747-400.snd`）。音そのものは利用者が耳で確かめる。2026-12-19 から、GE の機体（570）では OVERSPEED のサイレンも master リセットで止まる（FCOM p.1552、notes/ATA-31-warning.md §24） |
 | WARN-03 bell | 一部。ベルは `warning_bell` で鳴り、master リセットで止まる。FIRE ENG・APU・CARGO・WHEEL WELL のメッセージは 2026-10-24 に火災 3-4 で済（689caa87、7cf2f9c3）、どれでもベルが鳴る。FIRE/OVHT TEST のベルは 3-4 でも `.snd` の試験ボタンの結線のまま（notes/ATA-26.md §10。master リセットでは止まらない）。2026-12-04 にこの行を直した |
 | WARN-04 caution ごとの beeper | 済（2026-10-23、aff02c60・51748975）。caution ごとの 1 秒の `master_caution_audio` は済（`747-400_XP11.snd` が使う）。beeper のある advisory（BLEED ISLN L・R、BLEED HP ENG。FCOM p.619）も同じ合図を出す（master CAUTION は点けない）。`.snd` の beeper もこの合図で鳴る（master CAUTION が点いたままでも次の caution で鳴る）。前は全部済でも「一部」のままだった。2026-12-04 にこの行を直した |
 | WARN-05 抑止 | 済（2026-11-04 に確かめた）。始動前・始動中・離陸・着陸は警報のモデル。他のメッセージによる抑止（notes/ATA-31-warning.md §4.4.1）は、各系統のモデルがメッセージを出す条件に入っている（燃料・油圧・電源・点火・脚・表示）。>ENG n CONTROL と >ENG CONTROLS も 2026-11-04 から EEC の故障の入力（故障の窓）で出る（9a068882。空中では出さない：FCOM p.899。前は故障のモデルが無く出なかった。>FUEL JETT A, B と >E/E CLNG CARD も 2026-11-04 に燃料と空調の故障の入力で出るようになった）。時間遅れは各系統のモデル。STATUS cue は 1-3 で済。2026-12-04 から、地上で STARTER CUTOUT n が出ると、ほかの新しい caution・advisory を 20 秒出さない（PW_PPM p.523、ATA70_80 p.558。FCOM には無い。`B747.87.alert_model.lua` の `CUTOUT_HOLD_S`。前から出ているものは消さない・空中では止めない：推定。notes/ATA-31-warning.md §22。X-Plane `s482`）。2026-12-04 にこの行を直した |
@@ -2204,7 +2208,7 @@ PLAN.md §3 に書いた。要点：
 | WARN-12 CONFIG GEAR のレバー | 済（4-1 段 3 でレバーを 1 本ずつ、2026-11-04 に保持と GND PROX GEAR OVRD：GEAR-17。この行は 2026-11-04 に直した。その後、保持はやめた：フラップの分は 2026-11-13 からフラップが着陸の範囲を出ると消え（01999261：ATA31 p.212）、レバーの分は 2026-11-24 から 800 ft を超えても消え、別のレバーを閉じると新しい警報（31b0b859：ATA31 p.209、p.214）。レバーだけが原因の間は master リセットでサイレンが止まる（2026-11-20、57cdcdc0、N19-WARN-02：FCOM p.1556）。2026-12-04 にこの行を直した） |
 | WARN-13 SPEEDBRAKES EXT | 済（4-1 段 3、スピードブレーキのモデル：FCOM p.958、ATA27 p.740） |
 | WARN-14 グリーンバンド | 一部（4-1 段 2c：3 帯と CONFIG STAB。>STAB GREENBAND と STATUS の STAB GREENBAND は 2026-11-04 から（c2c8554a）：前脚の圧力スイッチと選んだ帯が食い違うと出る。残り：帯の選び方の表（推定：FMC の離陸トリムから）とスイッチの設定値は資料に無い。スイッチは故障の窓で FWD・AFT に固定したときだけ食い違う：FCTL-10。2026-12-04 にこの行を直した） |
-| WARN-15 OVERSPEED | 済（5-1 段 1：ADC の Vmo/Mmo だけ、フラップ・脚の制限では出さない） |
+| WARN-15 OVERSPEED | 済（5-1 段 1：ADC の Vmo/Mmo だけ、フラップ・脚の制限では出さない。2026-12-19 から、GE の機体（570）ではサイレンが master リセットで止まる：FCOM p.1552、notes/ATA-31-warning.md §24、試験 `s534`。P&W・RR は 109 のまま止まらない：`s227`） |
 | WARN-16 高度警報 | 済（5-1 段 1：ALTITUDE ALERT と PFD の枠。2026-12-04 から ALT ALERT SYS は STATUS（機長側か副操縦士側の ADC のバスに有効な ADC が無いとき：推定。ATA34_1 p.194、p.196、N19-WARN-04。X-Plane `s482`）。前は advisory の >ALT ALERT SYS で、出す条件が無かった） |
 | WARN-19 GPWS の警報 | 済（5-1 段 4：PULL UP・WINDSHEAR で master WARNING） |
 | WARN-20 PILOT RESPONSE | 未（405/570 と SB 後の 109 の機能。FMC 側で操作の監視が要る） |

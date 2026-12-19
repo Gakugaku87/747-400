@@ -565,6 +565,33 @@ do
     T.check(not out.aural.siren and not out.aural.wailer, "570: it stops with the message (no 1 s minimum)")
 end
 
+-- (2026-12-19) OVERSPEED's siren: the 109 before the SB not silenced by
+-- the master reset (FCOM p.1551), the 405 and 570 silenced (p.1552), and
+-- again when the message comes back
+do
+    local s, inp = flying()
+    alerts(inp, {{">OVERSPEED", "warning"}})
+    local out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "109, OVERSPEED: siren and master WARNING")
+    out = push(s, inp, "master_reset")
+    T.check(out.aural.siren and not out.master_warning, "109: the master reset puts the light out, not the siren")
+
+    s, inp = flying()
+    inp.overspeed_reset = true
+    alerts(inp, {{">OVERSPEED", "warning"}})
+    out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "570, OVERSPEED: siren and master WARNING")
+    out = push(s, inp, "master_reset")
+    T.check(not out.aural.siren and not out.master_warning, "570: the master reset silences the siren, the light out")
+    out = run(s, inp, 1)
+    T.check(not out.aural.siren, "570: silent while the overspeed goes on")
+    alerts(inp, {})
+    run(s, inp, 0.3)
+    alerts(inp, {{">OVERSPEED", "warning"}})
+    out = run(s, inp, 0.3)
+    T.check(out.aural.siren and out.master_warning, "570: a new overspeed sounds again")
+end
+
 -- a fire past V1 rings when the takeoff inhibit ends (FCOM p.1594)
 do
     local s, inp = A.new(), A.inputs()

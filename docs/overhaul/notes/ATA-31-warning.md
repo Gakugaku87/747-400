@@ -636,3 +636,22 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - 故障の窓の故障を CMCS の故障メッセージに結ぶ一覧（FIM の CMCS message index：LH_MAN p.58。相関の規則は FIM の fault code index：p.62）が資料に無い。
   - 資料にあるのは例だけ：LH_MAN p.49 の 6 つ（23004、23063、24472、29004、29101、38001）、p.67・p.69 の 36102、LH36 p.87 の 36057・36058（ISOLATION VALVE-L/R FAIL）など。文だけの一覧が一部の系統にある（FMCS：ATA34_2 p.704、p.706、W/B の計算機：ATA31 p.560）が、番号は無い。
   - 作ると、故障の窓の約 600 行のほとんどで文・番号・相関が推定になる。画面の作り（LH_MAN p.54〜71）は分かるので、一覧の資料が見つかれば作れる。
+
+## 24. GE の機体（570）の OVERSPEED のサイレンを、master リセットで止める（2026-12-19）
+
+- 前：OVERSPEED のサイレンは、どの機体でも条件が無くなるまで鳴り、master リセットでは止まらなかった（109 の SB の前の形：FCOM p.1551）。
+- 資料：
+  - FCOM p.1551（15.20.5）：109 は、OVERSPEED のサイレンは master リセットで灯だけが消える（SB の前は、リセットで止まる OVERSPEED のサイレンが無い）。
+  - FCOM p.1552（15.20.6）：405・570 は、CABIN ALTITUDE・OVERSPEED・PILOT RESPONSE のサイレンが、Master WARNING/CAUTION Reset を押すと止まる。
+- 今：
+  - 警報のモデル（`B747.87.alert_model.lua`）の入力に `overspeed_reset` を足した。真のとき、OVERSPEED のサイレンを CABIN ALTITUDE と同じく、master リセットで止める。メッセージが消えてまた出たら、新しい警報としてまた鳴る（CABIN ALTITUDE と同じ）。
+  - 警報のモジュール（`B747.87.xt.alerts.lua`）は、エンジンの型式が GE（`laminar/B747/engines/type` が 1）のとき真にする（P&W と RR は 109 に、GE は 570 に合わせる。RADIO TRANSMIT（notes/ATA-23.md §17）と同じ）。
+- 試験：
+  - `alert_model` 175 件（+6）：109 はリセットで灯だけ消える、570 はリセットでサイレンも止まる、越えている間は止まったまま、新しい OVERSPEED でまた鳴る。
+  - `alerts_module` 60 件（+4）：P&W ではリセットで止まらない、GE では止まる。
+  - 新しいシナリオ `s534_overspeed_siren_ge`（GE）。`s227` に、P&W ではリセットでサイレンが止まらないことを足した。
+- X-Plane（2026-12-19）：
+  - `s227`（P&W）25 合格・1 不合格。OVERSPEED のサイレンは master リセットでも鳴り続け、master WARNING は消えた（109）。不合格は、終わりの方の失速の手前のスティックシェーカーが、鳴り始めから 3 秒の間に一度ちらついたもの（11-04・11-21・12-04 は合格。シェーカーは最小速度のモデル `B747.60.minspeed_model.lua` で決まり、この変更とは関係しない）。
+  - `s534`（GE）の 1 回目は 12 合格・5 不合格。開始の OVERSPEED のサイレンと master WARNING が、始めから消えていた。本家の初期化（`B747.01.xt.manipulators.lua` の `B747_flight_start_DeferredInit`）が飛行の開始の 2 秒後に機長側の master リセットを 1 回押し、電源の切れない空中開始では EIU が動いたまま押されるため（P&W の `s227` でも 12-04 から、開始の master WARNING は 0 だった。docs/overhaul/TESTING.md に書いた）。後半の「もう一度越える」は、A/T の SPD が Vmo を越えない（目標が 365 kt に抑えられて 360 kt 前後）ため越えなかった（FCOM p.673、p.675 のとおり）。
+  - `s534` を、SPD 320 kt で Vmo を切ってから A/T を切り、推力を手で上げて越える形に直した。2 回目（13:43）は 18 合格・0 不合格。推力を上げて 15 秒で OVERSPEED が出て、サイレンと master WARNING。master リセットでサイレンが止まって master WARNING が消え、メッセージは残った（3 秒後も止まったまま）。Vmo を切るとメッセージが消え、また越えると新しい OVERSPEED としてサイレンと master WARNING が出た。切ると消えて止まった。Lua の誤りは 0。
+  - 回帰の試験：388 本・27,466 件（PILOT RESPONSE と合わせて、11:29）、27,519 件（この日の後の 5 つの変更も合わせて、13:22）、すべて合格。

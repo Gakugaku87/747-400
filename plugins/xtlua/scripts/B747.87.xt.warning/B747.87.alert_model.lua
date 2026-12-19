@@ -57,6 +57,9 @@ M.LANDING_SHOWN = {["AUTOPILOT"] = true, ["AUTOTHROT DISC"] = true, ["NO AUTOLAN
 -- siren comes back when the flaps become a cause after the reset.
 M.BELL = {["FIRE APU"] = true, ["FIRE CARGO AFT"] = true, ["FIRE CARGO FWD"] = true,
     ["FIRE ENG"] = true, ["FIRE WHEEL WELL"] = true}
+-- (2026-12-19) The 405 and 570 silence OVERSPEED's siren with the master
+-- reset too (FCOM p.1552; the 109 before the SB not: p.1551), the GE
+-- airplane's (`inp.overspeed_reset`); before, never (the 109's for all).
 M.SIREN_RESETTABLE = {["CABIN ALTITUDE"] = true}
 M.SIREN = {["CONFIG FLAPS"] = true, ["CONFIG GEAR"] = true, ["CONFIG GEAR CTR"] = true,
     ["CONFIG PARK BRK"] = true, ["CONFIG SPOILERS"] = true, ["CONFIG STAB"] = true,
@@ -108,6 +111,7 @@ function M.inputs()
         status_page_shown = false,               -- the STATUS page on the secondary EICAS
         gpws_warning = false,                    -- PULL UP or WINDSHEAR on the PFDs (the GPWS)
         ap_siren = false,                        -- the 570 (GE): >AUTOPILOT DISC sounds the siren
+        overspeed_reset = false,                 -- the 570 (GE): the master reset silences OVERSPEED's siren
         config_gear_lever = false,               -- CONFIG GEAR caused by a closed thrust lever only
     }
 end
@@ -426,6 +430,7 @@ function M.update(s, inp, dt)
             local class = M.classify(name)
             if M.BELL[class] and not rec.silenced then bell = true end
             local resettable = M.SIREN_RESETTABLE[class] or (class == "CONFIG GEAR" and inp.config_gear_lever)
+                or (class == "OVERSPEED" and inp.overspeed_reset)
             if resettable then
                 if not rec.silenced then siren = true end
             elseif M.SIREN[class] then
