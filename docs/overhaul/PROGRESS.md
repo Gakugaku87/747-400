@@ -2,10 +2,15 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 午前（燃料の FUEL-20：燃料温度を FCTM p.131 の冷え方（毎時約 3 ℃、最大 12 ℃）にし、X-Plane の時間で数えるようにした。notes/ATA-28.md §20）。その前は 2026-12-19 午前（X-Plane の計画の読み込みは、2 つの空港の手順のファイルを先に読んでおくと 1〜2 ms になる。そのままでは 31〜85 ms。notes/ATA-34-61-FMC.md §224）。
+最終更新：2026-12-19 午前（警告の WARN-08：GE の機体で、VHF か HF を 30 秒以上キーすると EICAS に RADIO TRANSMIT を出すようにした。X-Plane で COM-06 の stuck mic の段も回し直した。notes/ATA-23.md §17）。その前は 2026-12-19 午前（燃料の FUEL-20：燃料温度を FCTM p.131 の冷え方（毎時約 3 ℃、最大 12 ℃）にし、X-Plane の時間で数えるようにした。notes/ATA-28.md §20）。
 
 ## いまどこか
 
+- **警告の WARN-08：GE の機体の RADIO TRANSMIT（2026-12-19 午前。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-23.md §17。
+  - 前：EICAS の表に RADIO TRANSMIT が無かった（FCOM にあって表に無い 14 種類の 1 つ）。
+  - 今：VHF（L・C・R）か HF（L・R）を、ACP の R/T か機長の操縦輪のスイッチ（利用者の X-Plane の PTT）で 30 秒以上キーすると、GE の機体（`laminar/B747/engines/type` が 1）で advisory の RADIO TRANSMIT を出す（FCOM p.775：570 だけ。QRH_CA p.103）。P&W と RR では出さない（109 に合わせる）。
+  - 推定：押している間に送信の選択を変えたら数え直す。地上の stuck mic で VHF が止まった後も、押している間は出したまま。利用者の PTT は、押し続けが 0.5 秒来なければ離したとみなす。
+  - X-Plane（10:55〜11:03）：`s533`（GE）は 16/0。R/T と利用者の PTT で約 30 秒で出て、離すと消える。`s532`（P&W）は 22/0 で、出ない。
 - **燃料の FUEL-20：燃料温度を資料の冷え方に（2026-12-19 午前。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-28.md §20。
   - 前：TAT への 1 段の遅れ（係数 0.0001、根拠なし）を XTLua のフレームで数えていた。50 フレーム毎秒なら時定数 2.8 時間で、72 ℃ の差では最初の 1 時間に 22 ℃ 下がった（FCTM の最大は毎時 12 ℃）。
   - 今：タンクの外板が TAT へ、燃料が外板へ近づく 2 段の遅れにした（FCTM p.131：毎時約 3 ℃、最大 12 ℃、TAT を上げてから落ち着くまで 15 分〜1 時間）。時間は X-Plane の時間。
@@ -28,7 +33,7 @@
   - 残す：スピーカーの消音（ATA23 p.60）、PILOT RESPONSE への入力、stuck mic の警告音。
   - X-Plane（09:43〜09:49）：
     - `s532` は 17/3。R/T で ATC の PTT、INT で intercom、副操縦士の R/T の間は COM2、利用者の PTT で CALL が消える。R/T を押している間、X-Plane の ATC の窓が出た。
-    - 落ちた 3 件は stuck mic の段。Web API はコマンドを 10 秒までしか押し続けられず、40 秒の押し続けが HTTP 400 で始まらなかった。FlyWithLua の新しい道具 `B747_cmd_hold.lua`（`Scripts/` に置いた）で押すように直し、次の枠で回し直す。
+    - 落ちた 3 件は stuck mic の段。Web API はコマンドを 10 秒までしか押し続けられず、40 秒の押し続けが HTTP 400 で始まらなかった。FlyWithLua の新しい道具 `B747_cmd_hold.lua`（`Scripts/` に置いた）で押すように直した。回し直し（2026-12-19 10:55）は 22/0：30 秒では押されたまま、37 秒で離れた（notes/ATA-23.md §17）。
     - `s212` は 23/0。Lua の誤りは 0 件。
 - **通信の COM-16：副操縦士の ACP の HF R と SAT R の音量ノブが、3D で下げられるようにした（2026-12-19 朝。利用者の「OBJが読むdatarefの変更もやっていいよ」と「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-23.md §15。
   - 前：`747-400_cockpit.obj` の 2 つのノブ（23229・23235 行）が、上げにも下げにも `vol_up` を指していて、音量を下げられなかった（FCOM p.685：受信の音量ノブは回して音量を変える）。
@@ -2188,7 +2193,7 @@ PLAN.md §3 に書いた。要点：
 | WARN-05 抑止 | 済（2026-11-04 に確かめた）。始動前・始動中・離陸・着陸は警報のモデル。他のメッセージによる抑止（notes/ATA-31-warning.md §4.4.1）は、各系統のモデルがメッセージを出す条件に入っている（燃料・油圧・電源・点火・脚・表示）。>ENG n CONTROL と >ENG CONTROLS も 2026-11-04 から EEC の故障の入力（故障の窓）で出る（9a068882。空中では出さない：FCOM p.899。前は故障のモデルが無く出なかった。>FUEL JETT A, B と >E/E CLNG CARD も 2026-11-04 に燃料と空調の故障の入力で出るようになった）。時間遅れは各系統のモデル。STATUS cue は 1-3 で済。2026-12-04 から、地上で STARTER CUTOUT n が出ると、ほかの新しい caution・advisory を 20 秒出さない（PW_PPM p.523、ATA70_80 p.558。FCOM には無い。`B747.87.alert_model.lua` の `CUTOUT_HOLD_S`。前から出ているものは消さない・空中では止めない：推定。notes/ATA-31-warning.md §22。X-Plane `s482`）。2026-12-04 にこの行を直した |
 | WARN-06 表のレベル | 済（表の `level`） |
 | WARN-07 文言・添字 | 済。文言は済。memo の添字の重複（41 の ACARS CALL と ACARS VOICE、28 と 42 の PRINTER MESSAGE）と、init 側の表（配列の大きさを決めている）の名前と IRS ALIGN MODE の L・C の入れ違いは、2026-11-05 のレビューで直して両方の表を同じにした（606d7f84、試験 `tests/static/cas_tables_test.lua`）。2026-12-04 にこの行を直した |
-| WARN-08 足りないメッセージ | 一部（各系統の作り直しで足した：>ENG n LIM PROT・ENG n EEC MODE・FUEL VLV・LOW IDLE・OIL PRESS・>AUTOSTART OFF（2-3、2026-10-23〜24）、OVHT ENG n NAC・>BTL LO R ENG A・B（3-4、2026-10-24）、ATC MESSAGE（2026-11-01）、>ENG CONTROLS・ENG n OIL FILT（2026-11-04）など。FCOM にあって表に無いのは 14 種類：SATCOM の 6 種類、405・570 の DOOR F/D OVHD・SUPRNMRY OXY ON、570 の DOOR NOSE CARGO・>HF DATA・RADIO TRANSMIT・>SMOKE CREW REST、405 の >EEC n TEST PWR・>FMC RUNWAY DIS（DIFFERENCES.md の警報の節）。2026-12-04 にこの行を直した） |
+| WARN-08 足りないメッセージ | 一部（各系統の作り直しで足した：>ENG n LIM PROT・ENG n EEC MODE・FUEL VLV・LOW IDLE・OIL PRESS・>AUTOSTART OFF（2-3、2026-10-23〜24）、OVHT ENG n NAC・>BTL LO R ENG A・B（3-4、2026-10-24）、ATC MESSAGE（2026-11-01）、>ENG CONTROLS・ENG n OIL FILT（2026-11-04）、570 の RADIO TRANSMIT（2026-12-19、GE の機体、notes/ATA-23.md §17）など。FCOM にあって表に無いのは 13 種類：SATCOM の 6 種類、405・570 の DOOR F/D OVHD・SUPRNMRY OXY ON、570 の DOOR NOSE CARGO・>HF DATA・>SMOKE CREW REST、405 の >EEC n TEST PWR・>FMC RUNWAY DIS（DIFFERENCES.md の警報の節）。2026-12-04 にこの行を直した） |
 | WARN-09 ページ割り | 済。カスタム acf のパネルは 2 ページ目から PG を出し、10 ページまで描く（ACF_DIFF.md §5）。純正 acf は 2 ページまでのまま |
 | WARN-10 更新の遅れ | 済（0.1 秒ごと） |
 | WARN-11 離陸形態警報 | 済（2026-11-04、notes/ATA-31-warning.md §10：エンジン 2 か 3、N1 は型式ごと（ATA27 p.730）、V1 が無ければピッチ 5° まで、推力を外して 10 秒、CONFIG FLAPS は後縁 10・20 と前縁全展開とレバー。FMC のフラップとの比べは外した。2026-11-20 から離陸推力は、そのエンジンのレバーが閉でなく逆推力が格納のときだけ（4d92ef7a、N19-WARN-01：AOM_JP p.10。レバーと逆推力を N1 に重ねるのは推定。前は着陸の滑走で逆推力から戻すと武装した）。2026-11-22 から 10 秒はエンジン 2・3 の N1 が値を下回ってから（b2fd7116）。2026-12-04 にこの行を直した） |
@@ -2666,7 +2671,7 @@ PLAN.md §3 に書いた。要点：
 | COM-03 VHF C と HF | 済（7-1a：Lua の中の無線機。X-Plane に COM3 が無く音は出ない） |
 | COM-04 AM スイッチ | 済（7-1a：選んだ HF の AM・USB） |
 | COM-05 CALL 灯とチャイム | 済（7-1c：呼び出しはコマンドで立てる。FLT CALL は旅客機 30 秒・貨物機 60 秒（FCOM p.719、p.720）。呼出パネル `call_pnl/*` は 2026-12-04 に作った：COM-15） |
-| COM-06 PTT | 済（2026-12-19、notes/ATA-23.md §16：R/T で X-Plane の ATC の PTT（VHF L・R）、INT と FLT で intercom の PTT、地上の stuck mic、利用者の X-Plane の PTT で CALL を消す。スピーカーの消音・PILOT RESPONSE・警告音は残す。X-Plane の stuck mic の段は回し直し待ち） |
+| COM-06 PTT | 済（2026-12-19、notes/ATA-23.md §16：R/T で X-Plane の ATC の PTT（VHF L・R）、INT と FLT で intercom の PTT、地上の stuck mic、利用者の X-Plane の PTT で CALL を消す。スピーカーの消音・PILOT RESPONSE・警告音は残す。X-Plane の stuck mic の段は 2026-12-19 に FlyWithLua の押し続けで回し直し、22/0：37 秒で X-Plane の PTT が離れた） |
 | COM-07 航法受信の音声 | 済（7-1b：VOR は NAV3/4、APP は NAV1/2 とマーカー、フィルター） |
 | COM-08 電源 | 済（7-1a・7-1c：RTP、ACP、COM1/2） |
 | COM-09 通信の EICAS | 済（FMC 段 12d1 のデータリンクの EICAS と、7-1c の VHF DATA OFF） |

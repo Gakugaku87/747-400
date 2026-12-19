@@ -70,6 +70,12 @@ simDR_acp_ias = find_dataref("sim/cockpit2/gauges/indicators/airspeed_kts_pilot"
 simDR_acp_vs = find_dataref("sim/flightmodel/position/vh_ind_fpm")
 B747DR_acp_to_thrust_range = find_dataref("laminar/B747/flt_ctrls/takeoff_thrust_range")
 B747DR_acp_pseu_gnd = find_dataref("laminar/B747/gear/air_ground/pri_gnd")
+-- (WARN-08) RADIO TRANSMIT, advisory slot 328 (the warning scripts' tables):
+-- the GE airplane's (FCOM p.775: the 570's; P&W and RR fly the 109, without
+-- it: the engine type 0 PW, 1 GE, 2 RR)
+B747DR_acp_engine_type = find_dataref("laminar/B747/engines/type")
+B747DR_acp_CAS_advisory = find_dataref("laminar/B747/CAS/advisory_status")
+local ADV_RADIO_TRANSMIT = 328
 local CHIME_S = 1
 local chimeT = nil
 local function chime_inhibited()
@@ -118,8 +124,17 @@ local ownAtcT, ownIntT = -10, -10
 -- X-Plane calls these for our own starts too (a frame or more later): a
 -- press within 1 s of ours is ours
 local OWN_S = 1
+-- (WARN-08) the user's press keys the Captain's wheel switch until released
+-- (RADIO TRANSMIT; the module's own presses' hold and release find none)
 wrap_command("sim/operation/contact_atc_ptt", function(phase, duration)
-    if phase == 0 and xpAtcSeat == nil and simDR_acp_time - ownAtcT > OWN_S then AM.ptt(acpState, "L", "rt") end
+    if phase == 0 and xpAtcSeat == nil and simDR_acp_time - ownAtcT > OWN_S then
+        AM.ptt(acpState, "L", "rt")
+        AM.wheel_key(acpState, simDR_acp_time)
+    elseif phase == 1 then
+        AM.wheel_hold(acpState, simDR_acp_time)
+    elseif phase == 2 then
+        AM.wheel_unkey(acpState)
+    end
 end, null_command)
 wrap_command("sim/operation/intercom_ptt", function(phase, duration)
     if phase == 0 and not xpInt and simDR_acp_time - ownIntT > OWN_S then AM.ptt(acpState, "L", "int") end
@@ -148,6 +163,7 @@ function B747_acp_unload()
     if xpAtcSeat then simCMD_acp_atc_ptt:stop() end
     if xpInt then simCMD_acp_int_ptt:stop() end
     xpAtcSeat, xpInt = nil, false
+    AM.wheel_unkey(acpState)
 end
 
 -- (N19-COM-01) the freighter's call panel (FCOM p.697-698, p.720; COMM
@@ -249,6 +265,9 @@ function B747_acp_update()
     end
     B747DR_acp_call_chime = flag(chimeT and simDR_acp_time - chimeT < CHIME_S)
     local keyXmt = xp_ptt()
+    -- (WARN-08) RADIO TRANSMIT (counted on every airplane, shown on the GE)
+    local radioTx = AM.radio_transmit(acpState, simDR_acp_time, seat_powered)
+    B747DR_acp_CAS_advisory[ADV_RADIO_TRANSMIT] = flag(radioTx and B747DR_acp_engine_type == 1)
     for seat in pairs(XP_SIDE) do
         local x = "simDR_acp_" .. seat .. "_"
         local dr = "B747DR_ap_" .. seat .. "_"

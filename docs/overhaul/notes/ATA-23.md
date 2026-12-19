@@ -450,3 +450,30 @@ GAP ID 接頭辞：`COM`。2026-10-23 調査。コード・acf・obj は変更�
     - シナリオは、上の `B747_cmd_hold.lua` で押すように直した。次の X-Plane の枠で回し直す。
     - それまで、stuck mic はオフラインの試験だけで確かめてある。
   - s212（ACP 全般）は 23 件すべて合格。Lua の誤りは 0 件。
+
+## 17. WARN-08 の RADIO TRANSMIT（2026-12-19）
+
+- 前：EICAS の表に RADIO TRANSMIT が無く、出なかった（WARN-08、DIFFERENCES.md の警報の節）。
+- 資料：
+  - FCOM p.775（5.40.1）：RADIO TRANSMIT は advisory。VHF か HF の無線機が 30 秒以上キーされている。570 だけ（GE の機体：P&W と RR は 109 に合わせる）。
+  - QRH_CA p.103（NNC 5.1）：同じ条件。手順の段は無い。QRH_CA p.104（NNC 5.2）の Radio Transmit Continuous (Stuck Microphone Switch)：すべての ACP の送信の選択を FLT にして、無線の送信を止める（中国国際航空の QRH。FCOM に無い所の参考）。
+  - ATA23 に、この表示の論理は見つからなかった。
+- 今：
+  - キーされている：その席の R/T を押していて、送信が VHF（L・C・R）か HF（L・R）。または、機長の操縦輪のスイッチ（利用者の X-Plane の PTT、COM-06）で、機長の送信が VHF か HF。FLT・CAB・PA・SAT と INT は数えない。
+  - 30 秒は、そのスイッチがその無線機をキーした時から数える。押している間に送信の選択を変えると、数え直す（推定）。
+  - 地上の stuck mic で VHF が止まった後も、スイッチを押している間は出したままにする（推定：VHF は止まるが、マイクのスイッチはキーされたまま）。
+  - ACP に電源が無い席は数えない。
+  - 利用者の X-Plane の PTT は、X-Plane の押し続け（phase 1）が 0.5 秒来ず、離し（phase 2）も来なければ、離したとみなす（離しの来ないコマンドのため）。このモジュールが押した PTT への X-Plane の呼び返しは数えない（COM-06 と同じ）。
+  - 数えるのはどの機体でも同じ。EICAS の advisory（`laminar/B747/CAS/advisory_status[328]`）に書くのは、エンジンの型式が GE（`laminar/B747/engines/type` が 1）のときだけ。
+  - 警告の表（init と xt の 2 つ）に 328 番として足した。
+- 残すもの：
+  - 手のマイク・酸素マスクのマイクなど、ほかのマイクのスイッチ（シムに無い）。
+- 試験：
+  - `acp_model` 76 件（+26）：30 秒の境、HF・VHF C、ほかの送信、INT、押している間の選択の変更、電源、stuck mic の後、操縦輪のスイッチ（離しの来ない押し方）。
+  - `acp_module` 91 件（+12）：GE で R/T と利用者の PTT の 30 秒、F/O の VHF R、HF L（X-Plane の PTT は押さない）、P&W と RR では出ない。
+  - `cas_tables` 16 件：2 つの表の 328 番がそろう。
+  - 新しいシナリオ `s533_radio_transmit_ge`（GE）。`s532` に、P&W では 37 秒押しても出ないことを足した。FlyWithLua の `B747_cmd_hold.lua` v2 に、X-Plane の PTT（`user_ptt`）を足した。
+- X-Plane（2026-12-19、カスタム acf。ブリッジの §225 のビルドと試験全部の後に起動し直して）：
+  - `s533`（11:00、GE の Saudia、地上）は 16/0：ACP の R/T で VHF L を押し続けると、28 秒では出ず、約 30 秒で advisory の RADIO TRANSMIT が出た。地上の stuck mic（35 秒）で X-Plane の PTT が離れた後も、押している間は出たまま、離すと消えた。利用者の PTT（FlyWithLua の `user_ptt`）でも約 30 秒で出て、離すと消えた。
+  - `s532`（10:55、P&W）は 22/0：COM-06 の段は前と同じ。stuck mic の段（FlyWithLua の押し続け）は、30 秒では X-Plane の PTT が押されたまま、37 秒で離れ、ACP のスイッチは押されたまま。P&W なので RADIO TRANSMIT は出ない。
+  - Log.txt と `B747_xtlua_errors.txt` に Lua の誤りは無い。
