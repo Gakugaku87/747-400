@@ -2,10 +2,12 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 夕方（下の EICAS の GE の燃料投入の印を N2 の 15 % に（1 px 下げた）。振動計の high band の印は元の絵にあった。notes/ATA-70-80.md §47）。その前は 2026-12-19 夕方（HYD-23 を確かめた：カスタム acf の舵面ごとの油圧の割り当ては、値のある舵面をすべてプラグインが書くので効かない。notes/ATA-29.md §19）。
+最終更新：2026-12-19 夕方（Fable のレビューの直し：段が変わった EICAS のメッセージを新しい段の一番上に。notes/ATA-31-warning.md §28）。その前は 2026-12-19 夕方（下の EICAS の GE の燃料投入の印を N2 の 15 % に（1 px 下げた）。振動計の high band の印は元の絵にあった。notes/ATA-70-80.md §47）。
 
 ## いまどこか
 
+- **2026-12-19 の 8 コミットの Fable のレビュー（利用者の「エージェントFableに戻していいからね」）**：「高」は無し、「中」2 件・「低」数件（報告は手元にあり、コミットしない）。直したもの：
+  - 段が変わったメッセージ（PILOT RESPONSE など）を新しい段の一番上に（notes/ATA-31-warning.md §28）。X-Plane：2026-12-19 の `s535`（PASS 35/35）で段の上がり方は合う。行の並びは模型の試験だけ
 - **下の EICAS の燃料投入の印と振動計の high band の印（N19-ENG-06・ENG-37・ENG-29 の残り、2026-12-19 夕方。利用者の「僕の許可取らずに勝手に開発続けてていいよ」）**：notes/ATA-70-80.md §47。
   - 燃料投入の印（FCOM p.851）：P&W と RR の組は N2（RR は N3）の 15.2 % にあった。GE の組は、N2 の目盛りが違うのに P&W と同じ位置で、16.2 % だった。GE の 4 つを 1 px 下げて 15.1 %（CF6 は 15 %：ATA70_80 p.346）。カスタム acf のパネルの 4 行（ACF_DIFF.md）。試験 `tests/engines/panel_fuel_on_marks_test.lua`（新しい、93 件）。
   - 振動計の high band の印（FCOM p.849、CF6 は 4.0：ATA70_80 p.395）：元の絵にあった（約 4.1 単位）。直すところは無かった。
@@ -2251,7 +2253,7 @@ PLAN.md §3 に書いた。要点：
 | WARN-15 OVERSPEED | 済（5-1 段 1：ADC の Vmo/Mmo だけ、フラップ・脚の制限では出さない。2026-12-19 から、GE の機体（570）ではサイレンが master リセットで止まる：FCOM p.1552、notes/ATA-31-warning.md §24、試験 `s534`。P&W・RR は 109 のまま止まらない：`s227`） |
 | WARN-16 高度警報 | 済（5-1 段 1：ALTITUDE ALERT と PFD の枠。2026-12-04 から ALT ALERT SYS は STATUS（機長側か副操縦士側の ADC のバスに有効な ADC が無いとき：推定。ATA34_1 p.194、p.196、N19-WARN-04。X-Plane `s482`）。前は advisory の >ALT ALERT SYS で、出す条件が無かった） |
 | WARN-19 GPWS の警報 | 済（5-1 段 4：PULL UP・WINDSHEAR で master WARNING） |
-| WARN-20 PILOT RESPONSE | 済（2026-12-19、notes/ATA-31-warning.md §25：GE の機体（570）だけ。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、最後の操作から巡航 54 分・降下 5 分で advisory（ATA34_2 p.480）、2.5 分ごとに caution・warning（推定）。20,000 ft より下では出さない。P&W・RR は 109 の SB の前なので無し。試験 `s535`） |
+| WARN-20 PILOT RESPONSE | 済（2026-12-19、notes/ATA-31-warning.md §25（段が変わったときの並びは §28：新しい段の一番上に）：GE の機体（570）だけ。FMC が MCP・EFIS と EICAS の操作パネル・CDU・VHF/HF の送信を見て、最後の操作から巡航 54 分・降下 5 分で advisory（ATA34_2 p.480）、2.5 分ごとに caution・warning（推定）。20,000 ft より下では出さない。P&W・RR は 109 の SB の前なので無し。試験 `s535`） |
 | WARN-21 チャイム | 済（7-1c：CALL 灯とチャイム、COM-05） |
 | WARN-17 STATUS | 済。STATUS メッセージ（新しい順、11 行ずつ、STAT でページ送り）と STATUS cue（エンジン始動からリフトオフ 30 分後まで（2026-11-24 から地上でも 30 分で終わる：746e279c）、着陸の RA 800 ft〜75 kt は出さない）。カスタム acf の STATUS ページにメッセージ行と PG、主 EICAS に cue（ACF_DIFF.md §5）。メッセージは資料に出てくる分から、各系統の段で足した（油圧・空圧・電源のほか、空調・防氷・酸素・火災・操縦系統・脚など）。2026-11-20 から EIU の記憶（NVM）と CMC の ERASE>（5012a8fb、N19-WARN-03）。secondary engine exceedance cue は 2026-10-26 に 5-2 段 6b で作り（8856c12d）、出ている間はカスタム acf のパネルが STATUS cue を隠して同じ所に出す（FCOM p.839–840。前は cue が無く、これによる抑止は未だった）。2026-12-04 に資料に名前のある STATUS を枠 154〜171 に足した（N19-WARN-04・05、notes/ATA-31-warning.md §20：ALT ALERT SYS（前は advisory の >ALT ALERT SYS）、ELEC GEN SYS 1〜4、ELEC IDG 1〜4 VALVE、RADIO ALT LEFT・CENTER・RIGHT、NO LAND 3・NO AUTOLAND、ENG 1〜4 REVERSER。X-Plane `s482`・`s483`・`s12`）。STATUS BRAKE SOURCE（N19-WARN-06）は条件が資料に無いので作らない。同じ日に CMC の PRESENT LEG FAULTS を全部の FDE の記録にした（N19-CMC-02 の段 1、§21：storable な phase（空中か地上の 50 kt 超：推定）で active になったもの、分かるものは 8 桁の故障コード。EXISTING FAULTS・FAULT HISTORY・相関・REPORT> などの段 2 以降は残り）。2026-12-04 にこの行を直した |
 | WARN-22 警報系統の電源 | 済（2026-12-19、notes/ATA-31-warning.md §26：EIU は新しい電源のバス（1-1）。master WARNING 灯は MAWEA の電源（main standby bus か F/O transfer bus：ATA31 p.100-101）、音はさらにスピーカーの 28 V DC（main battery bus か DC bus 1：ATA31 p.101、p.146）。残す：EIU 3 台の故障のときの MAWEA だけの警報、GPWS・高度警報・チャイム・TCAS の音の電源） |

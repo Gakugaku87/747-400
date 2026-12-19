@@ -344,6 +344,14 @@ function M.update(s, inp, dt)
         if rec and rec.level ~= level then
             s.seen[name] = nil
             rec = nil
+            -- (2026-12-19 review) out of the kept order too: the new
+            -- message goes to the top of its own group (FCOM p.1548).
+            -- Before, it kept the old one's place (a caution left under
+            -- newer advisories). s.order is last frame's list, handed
+            -- out nowhere
+            for i = #s.order, 1, -1 do
+                if s.order[i] == name then table.remove(s.order, i) end
+            end
         end
         if not rec then
             local held = start_held(name, level)

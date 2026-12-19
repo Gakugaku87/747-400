@@ -746,3 +746,13 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
   - `s22_fire_engine_apu`：試験中のベル、master リセットで止まる、PASS でも止まったまま、を足した。
   - 回帰の試験：388 本・27,519 件、すべて合格（この日のほかの 6 つの変更と合わせた作業ツリー、2026-12-19 13:22）。
 - X-Plane：（2026-12-19、`s22`）48 合格・0 不合格。FIRE/OVHT TEST でエンジンと APU の火災の灯が点き、TEST IN PROG と master WARNING とベル。master リセットでベルが止まり、FIRE TEST PASS に変わっても止まったまま。試験の後のエンジン 2 の火災で、ベルがまた鳴った。Lua の誤りは 0。
+
+## 28. 段が変わったメッセージの並び（2026-12-19：Fable のレビューの指摘。§25 の続き）
+
+- 前：同じ文で段の違うメッセージ（PILOT RESPONSE、NO AUTOLAND など：§25）が段を変えると、模型は新しいメッセージとして記録を作り直したが、一覧の並び（前のフレームの順）では元の位置に残った。advisory から caution に上がった PILOT RESPONSE が、後から出た advisory の下に出た（caution が advisory の下）。caution から advisory に下がるときも同じ。
+- 資料：FCOM p.1548（15.20.2）：caution は warning の下、advisory は一番下の caution の下、新しいものがその段の一番上。
+- 今：段が変わったら、その名前を並びからも外す。新しいメッセージとして、新しい段の一番上に入る（`B747.87.alert_model.lua`）。
+- 試験：`alert_model` 195 件（+4）：caution の HYD PRESS SYS 1 のあとに advisory の >PILOT RESPONSE と ELEC GEN OFF 1。PILOT RESPONSE が caution に上がると caution の一番上、advisory に戻ると advisory の一番上。直す前の模型では 2 件が落ちる。
+- X-Plane（カスタム acf、2026-12-19 17:53 の `s535`、PASS 35 / FAIL 0、Lua の誤り無し）：
+  - PILOT RESPONSE は advisory → caution → warning と上がり、上がるたびに前の段のメッセージは消えた。
+  - 同じ段にほかのメッセージが無かったので、EICAS の行の並びは X-Plane では確かめていない（模型の試験だけ）。

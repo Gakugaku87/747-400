@@ -615,6 +615,27 @@ do
     T.check(not out.aural.siren, "PILOT RESPONSE: silent while the message stays")
 end
 
+-- (2026-12-19 review) a message changing its level is a new message at its
+-- new level: at the top of that group, not in the old one's place (FCOM
+-- p.1548: cautions above the advisories, the newest on top)
+do
+    local s, inp = flying()
+    alerts(inp, {{"HYD PRESS SYS 1", "caution"}})
+    run(s, inp, 0.3)
+    add(inp, ">PILOT RESPONSE", "advisory")
+    run(s, inp, 0.3)
+    add(inp, "ELEC GEN OFF 1", "advisory")
+    local out = run(s, inp, 0.3)
+    T.equal(table.concat(texts(out.pages[1]), "|"):match("^[^|]*|[^|]*|[^|]*"), "HYD PRESS SYS 1|ELEC GEN OFF 1|>PILOT RESPONSE", "before: the caution, then the advisories newest first")
+    alerts(inp, {{"HYD PRESS SYS 1", "caution"}, {">PILOT RESPONSE", "caution"}, {"ELEC GEN OFF 1", "advisory"}})
+    out = run(s, inp, 0.3)
+    T.equal(table.concat(texts(out.pages[1]), "|"):match("^[^|]*|[^|]*|[^|]*"), ">PILOT RESPONSE|HYD PRESS SYS 1|ELEC GEN OFF 1", "PILOT RESPONSE up to a caution: at the top of the cautions")
+    T.equal(out.pages[1][1].level, "caution", "PILOT RESPONSE: shown as a caution")
+    alerts(inp, {{"HYD PRESS SYS 1", "caution"}, {">PILOT RESPONSE", "advisory"}, {"ELEC GEN OFF 1", "advisory"}})
+    out = run(s, inp, 0.3)
+    T.equal(table.concat(texts(out.pages[1]), "|"):match("^[^|]*|[^|]*|[^|]*"), "HYD PRESS SYS 1|>PILOT RESPONSE|ELEC GEN OFF 1", "back down to an advisory: at the top of the advisories")
+end
+
 -- a fire past V1 rings when the takeoff inhibit ends (FCOM p.1594)
 do
     local s, inp = A.new(), A.inputs()
