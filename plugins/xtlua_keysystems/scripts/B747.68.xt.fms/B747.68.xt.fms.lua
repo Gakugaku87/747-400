@@ -7596,6 +7596,7 @@ local alertness=nil
 local crewSeen=nil
 local alertShown,alertWritten=AL.NONE,nil
 local PR_ADV,PR_CAUT,PR_WARN=257,51,23
+local alertInp={}  -- (2026-12-19 review) one table, filled each frame
 B747DR_fms_crew_action=find_dataref("laminar/B747/fms/crew_action")
 B747DR_fms_pr_warning=find_dataref("laminar/B747/CAS/warning_status")
 function B747_fms_crew_action()
@@ -7609,8 +7610,11 @@ function update_alertness()
     if crewSeen~=nil then AL.activity(alertness,now) end
     crewSeen=c
   end
-  local lvl=AL.update(alertness,{on=B747DR_fms_engine_type==1 and B747_fms_any_fmc(),
-    alt_ft=simDR_pressureAlt1,descent=B747DR_fms_vnav_phase==3,now=now})
+  alertInp.on=B747DR_fms_engine_type==1 and B747_fms_any_fmc()
+  alertInp.alt_ft=simDR_pressureAlt1
+  alertInp.descent=B747DR_fms_vnav_phase==3
+  alertInp.now=now
+  local lvl=AL.update(alertness,alertInp)
   if lvl~=alertShown or alertWritten==nil or now-alertWritten>=1 or now<alertWritten then
     alertShown,alertWritten=lvl,now
     B747DR_CAS_advisory_status[PR_ADV]=lvl==AL.ADVISORY and 1 or 0

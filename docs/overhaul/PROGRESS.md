@@ -2,11 +2,12 @@
 
 次のセッションは、ここと [PLAN.md](PLAN.md) を読んでから続きに入る。
 
-最終更新：2026-12-19 夕方（Fable のレビューの直し：FIRE/OVHT TEST のベルを貨物室の火災の灯でも。notes/ATA-31-warning.md §30）。その前は 2026-12-19 夕方（Fable のレビューの直し：MAWEA の電源が無い間の master リセットは warning に効かない。notes/ATA-31-warning.md §29）。
+最終更新：2026-12-19 夕方（Fable のレビューの直し：PILOT RESPONSE の入力の表を使い回す、T/D の試験。notes/ATA-31-warning.md §25）。その前は 2026-12-19 夕方（Fable のレビューの直し：FIRE/OVHT TEST のベルを貨物室の火災の灯でも。notes/ATA-31-warning.md §30）。
 
 ## いまどこか
 
 - **2026-12-19 の 8 コミットの Fable のレビュー（利用者の「エージェントFableに戻していいからね」）**：「高」は無し、「中」2 件・「低」数件（報告は手元にあり、コミットしない）。直したもの：
+  - PILOT RESPONSE：入力の表を毎フレーム作らない。グルーの試験に、T/D を過ぎたとき 5 分を過ぎていればすぐ出ることを足した。高度の言い方（`altitude_ft_pilot`）。X-Plane：2026-12-19 の `s535`（PASS 35/35）
   - FIRE/OVHT TEST のベルを、貨物室の火災の灯でも鳴らす（notes/ATA-31-warning.md §30。X-Plane では試していない）。
   - MAWEA の電源が無い間の master リセットは、warning を「リセット済み」にしない（notes/ATA-31-warning.md §29）。X-Plane：2026-12-19 の `s536`（PASS 24/24）。電源が戻ると master WARNING とベル
   - 段が変わったメッセージ（PILOT RESPONSE など）を新しい段の一番上に（notes/ATA-31-warning.md §28）。X-Plane：2026-12-19 の `s535`（PASS 35/35）で段の上がり方は合う。行の並びは模型の試験だけ

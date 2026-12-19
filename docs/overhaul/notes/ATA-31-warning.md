@@ -671,7 +671,7 @@ GAP ID 接頭辞：`WARN`。2026-10-23 調査。コード・acf・snd は変更�
     - 働くのは GE の機体（`laminar/B747/engines/type` が 1。570 に合わせる）で、FMC のどちらかが働いているときだけ。P&W と RR（109 の SB の前）では出ない。
     - 最後の操作から数える。VNAV の段階が降下（`laminar/B747/fms/vnav/phase` が 3）なら 5 分、ほかは 54 分で advisory（ATA34_2 p.480 の KLM の値）。T/D を過ぎたとき、最後の操作から 5 分を過ぎていれば、すぐ出る。
     - advisory の 2.5 分後に caution、さらに 2.5 分後に warning（**推定**。advisory から warning までを特許の 5 分にして、caution をその半ばに置いた）。
-    - 20,000 ft（機長の気圧高度）より下では出さない。上がったときから数え直す。
+    - 20,000 ft（機長の高度計の高度：X-Plane の `altitude_ft_pilot`。気圧補正つきで、STD なら気圧高度。2026-12-19 のレビューで言い方を直した）より下では出さない。上がったときから数え直す。
     - 段は 1 つだけ出す（advisory 257、caution 51、warning 23 のどれか）。
   - 操作の集め方：
     - CDU のキーは、FMS の `keyDown`（`B744.createfms.lua`）で数える。3 台とも。
